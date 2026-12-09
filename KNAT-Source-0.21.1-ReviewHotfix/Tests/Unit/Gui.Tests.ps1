@@ -120,6 +120,25 @@ Describe 'KNAT WPF GUI workspace' {
         $text.Contains('Header="Session History"') | Should Be $true
     }
 
+    It 'keeps tab spacing inside the TabItem template so TabPanel does not clip the selected chip' {
+        # TabPanel takes a TabItem's Margin off its arrange slot twice, so a TabItem margin clips
+        # the right edge of the selected tab's highlight by that amount.
+        [xml]$xaml = [IO.File]::ReadAllText($xamlPath)
+        $tabItemStyles = @($xaml.SelectNodes("//*[local-name()='Style'][@TargetType='TabItem']"))
+        $tabItemStyles.Count | Should BeGreaterThan 0
+        foreach ($style in $tabItemStyles) {
+            @($style.SelectNodes("*[local-name()='Setter'][@Property='Margin']")).Count | Should Be 0
+        }
+        @($xaml.SelectNodes("//*[local-name()='TabItem'][@Margin]")).Count | Should Be 0
+        $workspaceStyle = @($tabItemStyles | Where-Object { [string]::IsNullOrEmpty($_.GetAttribute('Key', 'http://schemas.microsoft.com/winfx/2006/xaml')) })
+        $workspaceStyle.Count | Should Be 1
+        $chip = @($workspaceStyle[0].SelectNodes(".//*[local-name()='Border'][@*[local-name()='Name']='Chip']"))
+        $chip.Count | Should Be 1
+        $chip[0].GetAttribute('Margin') | Should Be '0,0,3,0'
+        $focusSetter = @($workspaceStyle[0].SelectNodes("*[local-name()='Setter'][@Property='FocusVisualStyle']"))
+        $focusSetter[0].GetAttribute('Value') | Should Be '{StaticResource FocusRingWorkspaceTab}'
+    }
+
     It 'exposes core operational network device and event inventory choices' {
         [xml]$xaml = [IO.File]::ReadAllText($xamlPath)
         $text = $xaml.OuterXml

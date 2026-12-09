@@ -205,6 +205,20 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- Workspace tabs keep their 3 px gap inside the template (see the TabItem style), so the ring
+         leaves the same gap on the right and follows the chip. -->
+    <Style x:Key="FocusRingWorkspaceTab">
+      <Setter Property="Control.Template">
+        <Setter.Value>
+          <ControlTemplate>
+            <Grid Margin="0,0,3,0">
+              <Border Margin="-4" BorderThickness="4" CornerRadius="12" BorderBrush="{DynamicResource FocusHaloBrush}"/>
+              <Border BorderThickness="{DynamicResource FocusRingThickness}" CornerRadius="8" BorderBrush="{DynamicResource FocusBrush}"/>
+            </Grid>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
     <Style x:Key="FocusRingCell">
       <Setter Property="Control.Template">
         <Setter.Value>
@@ -760,15 +774,16 @@
         </Setter.Value>
       </Setter>
     </Style>
+    <!-- The 3 px gap between workspace tabs is a margin on the Chip, not on the TabItem: TabPanel
+         takes a TabItem's Margin off its slot twice, which cut 3 px off the right of the selected chip. -->
     <Style TargetType="TabItem">
-      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingTab}"/>
+      <Setter Property="FocusVisualStyle" Value="{StaticResource FocusRingWorkspaceTab}"/>
       <Setter Property="Foreground" Value="{DynamicResource MutedBrush}"/>
       <Setter Property="FontSize" Value="13"/>
-      <Setter Property="Margin" Value="0,0,3,0"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="TabItem">
-            <Border x:Name="Chip" Height="32" Padding="10,0" CornerRadius="8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
+            <Border x:Name="Chip" Height="32" Margin="0,0,3,0" Padding="10,0" CornerRadius="8" Background="Transparent" BorderBrush="Transparent" BorderThickness="1">
               <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                 <Path x:Name="Icon" Style="{StaticResource Icon}" Data="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Margin="0,0,7,0"/>
                 <ContentPresenter ContentSource="Header" VerticalAlignment="Center" RecognizesAccessKey="True"/>

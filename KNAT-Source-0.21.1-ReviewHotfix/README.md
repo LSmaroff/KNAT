@@ -47,7 +47,7 @@ Data-contract changes. No property was removed or renamed:
 
 Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
 
-- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 467 tests, and all 467 pass in both hosts.
+- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 468 tests, and all 468 pass in both hosts.
 - Self-tests: `Tests\Invoke-KNATAllSelfTests.ps1` prints 170 PASS messages (158 foundation and 12 runtime) in both hosts.
 - `.\Launcher\KNAT.ps1 -Mode Gui -NoGuiShow -PassThru` succeeds in both hosts.
 

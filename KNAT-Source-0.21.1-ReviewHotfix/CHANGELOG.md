@@ -4,6 +4,7 @@ Code-review hotfix for 0.21.0. A full review of the package found defects in the
 
 ### GUI
 
+- The highlight on the selected workspace tab is no longer cut off on the right. The gap between tabs moved from the TabItem margin, which WPF's TabPanel subtracts twice, into the tab template, and the keyboard focus ring follows it.
 - The GUI window no longer closes when a background action fails without result rows (worker could not start, could not be read, or could not import the KNAT module). The failure is shown and the window always leaves its busy state, even if displaying a result fails.
 - The GUI worker reports 'The KNAT module could not be imported in the GUI worker' with the reason, instead of a confusing '&' expression error.
 - PowerShell 7 now exits after the GUI is closed during a running action or after a cancel that did not stop in time (the worker runs each action on its own STA thread).
