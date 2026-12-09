@@ -2,28 +2,28 @@
   "files": [
     {
       "path": "Build/README.md",
-      "sha256": "87eaff60dd91e04571ae9453c26275c2938551d47105aba48dafd67386027573",
-      "size": 7548
+      "sha256": "dd31b4bb205264b82de3d3b7783573c2dbfc00a2419e4f2a459dd8ba506b7b41",
+      "size": 8228
     },
     {
       "path": "CHANGELOG.md",
-      "sha256": "a8fd7bd1da3dee4134b568ab00fb9cd11f6306d3ab97a4dc198a432f7855c1ce",
-      "size": 26698
+      "sha256": "3486e5a36e761905fd679c6f56397c45c97671b2cb95b13630e362f31ad322e7",
+      "size": 50238
     },
     {
       "path": "Documentation/DEVELOPMENT.md",
-      "sha256": "ae75acb4bf699271830d4e3c0cb5c5b9afd70dca3833518bc40a6a4670f97284",
-      "size": 27099
+      "sha256": "e17376fd5f8478f514327706a19acd172baf61642038b4783d146aa8a43474a0",
+      "size": 39826
     },
     {
       "path": "Documentation/DRA-GROUP-MOVE.md",
-      "sha256": "b809c19bd5c4fcb35e3e130a93eb46e40ffda5c0ae0fd6af891461c6f98be1cf",
-      "size": 3687
+      "sha256": "2d610dc71cd407a129d216d4f9ad05013391908542b362b762874c74a6405b5d",
+      "size": 8618
     },
     {
       "path": "Documentation/UI-DESIGN-GUIDE.md",
-      "sha256": "e5ecdba70fe26a14d37407b1e238244a2c522443486392f1dc1b075407bf85c7",
-      "size": 42886
+      "sha256": "95eb60396ed9533e7c174918c919fd7c5f472b67a55197673d73f6d98fa9f118",
+      "size": 44565
     },
     {
       "path": "Examples/DRA/MoveToOU_Grps.csv",
@@ -32,18 +32,18 @@
     },
     {
       "path": "Launcher/KNAT.ps1",
-      "sha256": "d3663f3a5336117d2fb7c8c6a8d20b932dff85267c92199dabdcf80bf4e0bb31",
-      "size": 4551
+      "sha256": "e0c8ad6d9eef7c92bf951e5344b6f0680e50268e4442f967bc47b4fadcc04ee2",
+      "size": 9579
     },
     {
       "path": "Launcher/README.md",
-      "sha256": "88c941a18baa6a7a14df5227811e4c2794792ac7abfa84c6ae936839daea3480",
-      "size": 369
+      "sha256": "79d7a095c24d3a067503e6e310ede8363a41bb7af0b01682e02ab460e4323c87",
+      "size": 1242
     },
     {
       "path": "README.md",
-      "sha256": "da406ceddc865f999917085d3be509a9ffe83b42c313b85af528a08a6f9a46b1",
-      "size": 36311
+      "sha256": "91408e1d31e262f0ca4c373ce6d52eaf094b0a1a7943ba5abd2e3f56559e3e96",
+      "size": 44217
     },
     {
       "path": "Source/KNAT/Config/default.settings.json",
@@ -52,13 +52,13 @@
     },
     {
       "path": "Source/KNAT/Config/README.md",
-      "sha256": "2676e80780f04136157d4b20cffb3790526fc0f263ac1de75505bf9451f66ae8",
-      "size": 961
+      "sha256": "95007687cb5ce7a5bc5905d26d72f7522d9c2ee26a2bf76a4c88e1fc42a92775",
+      "size": 6485
     },
     {
       "path": "Source/KNAT/KNAT.psd1",
-      "sha256": "fe7ded41bb21b5bc92c62ae701666a3b0140b5d124ba553db15930d7f3bb3369",
-      "size": 17404
+      "sha256": "f9b3aa1ee52fab39f2ae2a681e1f2850a32aa1cda10103f1c2ce21cc8af98572",
+      "size": 18239
     },
     {
       "path": "Source/KNAT/KNAT.psm1",
@@ -82,13 +82,13 @@
     },
     {
       "path": "Source/KNAT/Private/Capabilities/Test-KNATDnsCapability.ps1",
-      "sha256": "88f1aab25ac3de1ed04b1d1057bfcf4476058b5b0a0c19a77439bd8b8f10173c",
-      "size": 1296
+      "sha256": "0dba1aefb64ca6faad8eb4aa6b364795eb175fa3163d4a1c3d31f1e52d8e101e",
+      "size": 2303
     },
     {
       "path": "Source/KNAT/Private/Capabilities/Test-KNATIcmpCapability.ps1",
-      "sha256": "0808192b65f9814e5059c2d7e15b7b47710c92ddf8dd6513053494018399ac92",
-      "size": 1583
+      "sha256": "5f10913e7998b018f82f18d0942158324d7552ca27eb26574c680134018003c6",
+      "size": 2609
     },
     {
       "path": "Source/KNAT/Private/Capabilities/Test-KNATSmbCapability.ps1",
@@ -107,13 +107,18 @@
     },
     {
       "path": "Source/KNAT/Private/Configuration/ConvertTo-KNATDictionary.ps1",
-      "sha256": "3eb22c5b55f1151b1f24aa040cdd304624050007b3fbc471d18705edeb0a0709",
-      "size": 1098
+      "sha256": "0e372503e4592d9690da8c8dfc76e9c2e6a1a68a76071243f65525489ff6b15d",
+      "size": 1304
+    },
+    {
+      "path": "Source/KNAT/Private/Configuration/ConvertTo-KNATSafeJsonErrorDetail.ps1",
+      "sha256": "931d6bfed92fd0a9062ee65b4fdc58516865705a59c310b7666ba35cdcfd5ef1",
+      "size": 2112
     },
     {
       "path": "Source/KNAT/Private/Configuration/Import-KNATConfiguration.ps1",
-      "sha256": "4f25e424a91ff636041eaeb7fff3dd1108bf9baa287f24c4fc8505491083e600",
-      "size": 3961
+      "sha256": "47500058b42f4627c5c78cec9feab2d918446ce7ae3a787469405c9571c094d2",
+      "size": 5838
     },
     {
       "path": "Source/KNAT/Private/Configuration/Merge-KNATConfigurationData.ps1",
@@ -122,18 +127,23 @@
     },
     {
       "path": "Source/KNAT/Private/Configuration/Read-KNATJsonFile.ps1",
-      "sha256": "d93e930f8d29f13c517259b86c5eda450d2fb3ebadb712425132834727fe2a92",
-      "size": 727
+      "sha256": "a4af98304ef5a4df0ef2a9b1931d026a0285cd824b0bcdde36bd639e23e8ff23",
+      "size": 2527
+    },
+    {
+      "path": "Source/KNAT/Private/Configuration/Read-KNATSharedTextFile.ps1",
+      "sha256": "ab1b6b8bdcc1afeb49bf32ba6ddf5a3b867d6864736465f0e3773e5a35e1a527",
+      "size": 1865
     },
     {
       "path": "Source/KNAT/Private/Configuration/Test-KNATConfigurationData.ps1",
-      "sha256": "fa15aa093255d5d3b62543ea0ac155d00d2fcd5c92943fcd8910276f943536d9",
-      "size": 13791
+      "sha256": "63eba2f697cbbe2da5b9c7e2323aa1cc807da048823bafce5818a888e9e8ab34",
+      "size": 17711
     },
     {
       "path": "Source/KNAT/Private/Configuration/Write-KNATJsonFile.ps1",
-      "sha256": "42220d5dac0078262aa054e1dd542bc1aa670f2271dbc05d8cb8f34a4fc9e6c0",
-      "size": 1662
+      "sha256": "1e72f5a925269ca16b0f2d05c624a43a661e6430fc6ecb5f8e11153da6a0d1e0",
+      "size": 3518
     },
     {
       "path": "Source/KNAT/Private/Directory/Compare-KNATADMembershipCollection.ps1",
@@ -157,8 +167,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADDateTime.ps1",
-      "sha256": "a342ad97129044f5c098767124dd367cc27dc83e661b81e28d6c474e9b4f5f53",
-      "size": 507
+      "sha256": "71dbfb2e26fb9e58ee70ce0d6175f7929b5d9f5c1830d06e62d75388cee584f4",
+      "size": 1810
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADDisplayValue.ps1",
@@ -167,8 +177,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADGroupMemberRecord.ps1",
-      "sha256": "842708d1fa2bde9f036c9b3ebedc46e0d5cae72c2982519909addfc36c71e8e2",
-      "size": 1483
+      "sha256": "d0218d7502c09b55dbd4e07e5f6da883763511efd28693c49141d496ad31f61b",
+      "size": 2171
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADGroupSearchResult.ps1",
@@ -187,8 +197,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADObjectDetail.ps1",
-      "sha256": "d8cf4c8501a0631cab5ca1121b34bb3c81780116efe88f02c48b01ab2f4e1485",
-      "size": 2194
+      "sha256": "b9b9e43fb02bf4be0229fb2485408e534ae6e9216734b12842136cfc8667aa45",
+      "size": 3622
     },
     {
       "path": "Source/KNAT/Private/Directory/ConvertTo-KNATADOrganizationalMailboxResult.ps1",
@@ -242,8 +252,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/Get-KNATADDomainProfile.ps1",
-      "sha256": "2be9f0e364f7d72b924ffc56f89df47cde3dc764a50c1455fe24f8e62bcd2372",
-      "size": 2348
+      "sha256": "86b0e0feeec41d21596fb76e029c705cd10cff71d77ea8c11c9aa20557b42774",
+      "size": 3217
     },
     {
       "path": "Source/KNAT/Private/Directory/Get-KNATADFirstAttribute.ps1",
@@ -252,8 +262,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/Get-KNATADGroupMembershipInternal.ps1",
-      "sha256": "d9cee0598a5842d754e2399fa5f8a7491f2ce560e5ce115648212a20cbcb55cf",
-      "size": 5496
+      "sha256": "543e572bbc76a8b28e29b3ce36b624bf153d0a34971fe0a2f4e35a7a2a85034d",
+      "size": 10134
     },
     {
       "path": "Source/KNAT/Private/Directory/Get-KNATADGroupType.ps1",
@@ -287,13 +297,13 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/Invoke-KNATADSearch.ps1",
-      "sha256": "881f05458aba3d7e64a248e94d9ffb8f27c6f827ead17329038122825d2ff00f",
-      "size": 2835
+      "sha256": "c38cfe765f89e70336800206846638544b8bfb8558c92e06230377dc7976ca72",
+      "size": 4103
     },
     {
       "path": "Source/KNAT/Private/Directory/Invoke-KNATNativeLdapSearch.ps1",
-      "sha256": "e32c8c36e1f3e4fd4e11002cc61f81effbc14f2f3cedcf21a5ecb68441cc408f",
-      "size": 4046
+      "sha256": "ed0ebb81c482c3576db3574bf5324ca4d69a24bf77c3c5878cfd32d23578e210",
+      "size": 6617
     },
     {
       "path": "Source/KNAT/Private/Directory/New-KNATADAccountReportFilter.ps1",
@@ -317,8 +327,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/New-KNATADGroupMemberFilter.ps1",
-      "sha256": "50a2e9e504f4e0d00372ab07c5ca9fa83328fd5231125b779afa15fb580293a6",
-      "size": 806
+      "sha256": "65ab672027358f9f8b8acec127482f9cd6818198448d584ce95b3c51080a0afe",
+      "size": 919
     },
     {
       "path": "Source/KNAT/Private/Directory/New-KNATADIdentityFilter.ps1",
@@ -347,8 +357,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/Resolve-KNATADGroupDistinguishedNames.ps1",
-      "sha256": "4b3bf06627408b2959911c4adc21b91ecc3064d6ad8183e38bc26feaf7256a99",
-      "size": 4158
+      "sha256": "92d714dcde3097e6094ddff1cc39944bf2cf5adebd5ba0ddc8d6b17beb2a6dbc",
+      "size": 4652
     },
     {
       "path": "Source/KNAT/Private/Directory/Resolve-KNATADGroupSecurityIdentifier.ps1",
@@ -357,8 +367,8 @@
     },
     {
       "path": "Source/KNAT/Private/Directory/Select-KNATADProvider.ps1",
-      "sha256": "67c43e2a96ea57fcde35c874404ce5bf653f1021783e6b632c37a72f5291865d",
-      "size": 1436
+      "sha256": "924c23e0a7cbdc0ae7984912ce0031729bacfd61be6964b53e633a91ea73a123",
+      "size": 1474
     },
     {
       "path": "Source/KNAT/Private/DRA/Get-KNATDnsDomainFromDistinguishedName.ps1",
@@ -442,8 +452,8 @@
     },
     {
       "path": "Source/KNAT/Private/Execution/Invoke-KNATExecutionPlan.ps1",
-      "sha256": "42738e7f939e26c2d137f841cc06f2dc8916622cc01c9d568e700cb664ed9624",
-      "size": 20516
+      "sha256": "007450dd5ebd50eead324b57183f3485497fb8c5f568155387718df44c2ae514",
+      "size": 31255
     },
     {
       "path": "Source/KNAT/Private/Execution/New-KNATExecutionPlan.ps1",
@@ -482,58 +492,58 @@
     },
     {
       "path": "Source/KNAT/Private/Health/ConvertTo-KNATHealthReportRow.ps1",
-      "sha256": "bf5afd43549c52042ffaae87f54f2e0154c0d916592aff9b6441d0588b869ba6",
-      "size": 5840
+      "sha256": "16a8cc391a23688c725412f9c29b8d1886853b269156e2766ee9f053a9e7aff0",
+      "size": 8608
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATConfigMgrClientHealthTarget.ps1",
-      "sha256": "6c25e180668f0b2df910f8623ab335553b045687cf53a17196bd1eb9739cfa55",
-      "size": 2552
+      "sha256": "6ffc384a19255e3d6f920d5dd810528bbbb3522feb81d5a314a4922af4183f30",
+      "size": 2679
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATEndpointHealthTarget.ps1",
-      "sha256": "fd97c28ca59f0bfbd71d7a586b1025bb350017ac4ba6551d82ee851814dc1c79",
-      "size": 3185
+      "sha256": "fc98849c4ed7379dc2d28e05b4370634c02eb4ac5db479c52f428835e27e1a2e",
+      "size": 3837
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATEndpointSecurityHealthTarget.ps1",
-      "sha256": "efd19b1adfb20f73a86c445679ae2468ebe59b93e1be6e48806eacedd532ee95",
-      "size": 8539
+      "sha256": "07d2205f667d4cc08f53b461f2ba59bdfe84391567c20af3e131c3d9edb8648f",
+      "size": 8681
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATHealthAssessmentTarget.ps1",
-      "sha256": "003c9d372f07a0e295039acf02b6ca6371ce1ee1174dcc3c31944baf1bfc69c0",
-      "size": 5474
+      "sha256": "c2925ae324a9140b93fd2d1b0c7b39861525877fc6da48e55669d7327e7c84b0",
+      "size": 7256
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATTaniumClientHealthTarget.ps1",
-      "sha256": "1d9b335399600d4f1497e904203e202f2b6a356f4b58319170e599071d5f38ae",
-      "size": 3609
+      "sha256": "b291eac853ba1453d8f781a2bfd480ff4e94fa65d8893f6d8bab8bb564c2fd03",
+      "size": 3751
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATWindowsBaselineTarget.ps1",
-      "sha256": "746ec5be5918a85fe4a3bdaa6156f72fcc106a9fcaccd8c5ebb0dbf5952f63d1",
-      "size": 3196
+      "sha256": "70188a1009aebf3047a27650fab5f7b8a667142fa1517bc2cd3f5a8a19c1361a",
+      "size": 3860
     },
     {
       "path": "Source/KNAT/Private/Health/Get-KNATWindowsUpdateStatusTarget.ps1",
-      "sha256": "5aa198b01930ac0e4b193f35dcba1cf74be742f14750443252cea0dcd648ca6d",
-      "size": 4552
+      "sha256": "1477017452df49718f526d29f31dfde06914cf83dca4eaf5ba2dd56274901f76",
+      "size": 4752
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATConfigMgrClientHealthData.ps1",
-      "sha256": "40360b0be2350a9bd47fe430a7756ee6fde8575dcb46672dce82a8068b99aa18",
-      "size": 2943
+      "sha256": "6c1e0830d40628e84f05f69dd00427fef84e1f3b7a02ecd569734a6c0a8d8d42",
+      "size": 3282
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATEndpointHealthData.ps1",
-      "sha256": "cfa0a7a3d57cc43a5b5505514cbb4f86565ae0fc22d70e7fdb136ddfcc019fe8",
-      "size": 4276
+      "sha256": "893fdb12b7d5d09b60d656e7f7314abc9909448f19faf8ce0b36ff10db89a0aa",
+      "size": 4973
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATEndpointSecurityHealthData.ps1",
-      "sha256": "1f1cf04e84d1e5b9c9edbd6f5de2ff87a005cf3a6332dc7d632e5a07e3eed433",
-      "size": 6081
+      "sha256": "32784f10e9fb334e12859189702f25fcb504e054f3c58615f4c01471e1079e52",
+      "size": 7200
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATHealthAssessmentData.ps1",
@@ -542,8 +552,8 @@
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATTaniumClientHealthData.ps1",
-      "sha256": "529f0c0c27c05eb473efccf79b073d2ae0e37d286014e1c677eae13ad195bd31",
-      "size": 3245
+      "sha256": "9113b5229b5a7294ea290ef2294901365d57d7afc03149635ff6d142f6d7bd5a",
+      "size": 3602
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATWindowsBaselineData.ps1",
@@ -552,13 +562,13 @@
     },
     {
       "path": "Source/KNAT/Private/Health/New-KNATWindowsUpdateStatusData.ps1",
-      "sha256": "42edf6db581f404f73952828cd1396fd83762fecacb16e61f2dfcee1b0d515d3",
-      "size": 3758
+      "sha256": "f7f4e4eb424d60cd856d3603dde99e027974d7efecd219014203a63c39073d73",
+      "size": 4740
     },
     {
       "path": "Source/KNAT/Private/Health/Resolve-KNATLocalHealthReportPath.ps1",
-      "sha256": "ca5346ecb1e8b96264aab556fb4c41c96ee376c88f4e2d30113b97d07c11ebf9",
-      "size": 2652
+      "sha256": "394045a7dfe1c1be1ab859b727b14b89454ea215abb2e65850fa1760730c0b04",
+      "size": 3569
     },
     {
       "path": "Source/KNAT/Private/Identity/Get-KNATInteractiveIdentity.ps1",
@@ -567,8 +577,13 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/ConvertFrom-KNATEventXmlData.ps1",
-      "sha256": "0a24a6fe6430c1bf438d6819c220c81bbe72ec277f686f631e04c808a66ff78e",
-      "size": 946
+      "sha256": "f73f12e38a42dbe79e0bc447a4fec3ff853f4bd2b9351c8bbbcafac6d2cec3ba",
+      "size": 1607
+    },
+    {
+      "path": "Source/KNAT/Private/Inventory/ConvertTo-KNATCimTimeoutException.ps1",
+      "sha256": "5f52fc45226a733d61cb7fe5467bbcb470ab7d957319cc89de5e486e75b1e426",
+      "size": 1331
     },
     {
       "path": "Source/KNAT/Private/Inventory/ConvertTo-KNATDateTime.ps1",
@@ -582,23 +597,28 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATBitLockerStatusTarget.ps1",
-      "sha256": "c318b2b00f0625f506ad103f3f8bda0b570fbfd6aff86996b70f661a4614724f",
-      "size": 10487
+      "sha256": "ed19731a625dcc117d26fb9e3d632a234bfad571b2b01eb4d24fbbbc84d9f4f8",
+      "size": 10903
+    },
+    {
+      "path": "Source/KNAT/Private/Inventory/Get-KNATCimOperationTimeout.ps1",
+      "sha256": "36c3d325a8bac7f656a50eb573fc1cbd8ad398d1fd26fa72ff1d531cc010de03",
+      "size": 1582
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATCimRegistryMultiStringValue.ps1",
-      "sha256": "0ee00bb7c3b4c8fd46826be3bd252354ba285ebfa5d9f49ee4e47a0595c3c59d",
-      "size": 695
+      "sha256": "dc5b6b0cb08ccfcd817b4cff0bd4e74ae72749cf49a992bcdbb6341e83bb01fd",
+      "size": 922
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATCimRegistryValue.ps1",
-      "sha256": "445a35876f4d6bfb2ee0fdbc81bc8e9bde44edf317970a3c076378698410938f",
-      "size": 1244
+      "sha256": "86259b2dbdd13d907811657fbe6d4f29818e2867c66181bad7be46fbb46925cd",
+      "size": 1633
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATComputerSummaryTarget.ps1",
-      "sha256": "685246c1d0858af49b372e70983614f649df37b06488bd50d16a069dd5d5a659",
-      "size": 5778
+      "sha256": "66d9a3440c3e862d44050ea2fd13ab1b9f2bd78d190e64bc1eb58062d77933d7",
+      "size": 7085
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATEventDataValue.ps1",
@@ -607,33 +627,33 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATEventInventoryTarget.ps1",
-      "sha256": "e104c9353235d11062266e8139901fd82efbe336d3dbfa7b83588a0e3d0a8c4e",
-      "size": 4990
+      "sha256": "63b2b5237972fa94e6d59f8055547564373369b29235d214e8808d4d20b810d1",
+      "size": 6715
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATHardwareInventoryTarget.ps1",
-      "sha256": "3e3a6b7fd4abbac3b4c753e78409856becf44932520a66eb221c04e959376d1f",
-      "size": 6915
+      "sha256": "816c70d9dbec1de5a2fdd474220aa61955a3107df7419f5cd477aed3de279489",
+      "size": 7068
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATInstalledSoftwareTarget.ps1",
-      "sha256": "6591a9da2a160be197f660b3dbc3757a9aeba731cf81b171846da44b08198740",
-      "size": 9084
+      "sha256": "04d6497f59c9ead4972604cd1c73dc55031351ec0b29702e9ba83d8b08b42c62",
+      "size": 13034
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATLogonEventTarget.ps1",
-      "sha256": "683d1053b4290716e97022d54e930d14545c5180f5496e1e5e95ad6f3ae28149",
-      "size": 2351
+      "sha256": "b6ba1229cdbfe4c091abda9fe1bfaaf6f9f9191754687782f868064db63f3203",
+      "size": 4344
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATNetworkConnectionInventoryTarget.ps1",
-      "sha256": "ebc6ab272868e31d0fe1ab843b676c2fe3f27737d5e6fec31fb32785237867bb",
-      "size": 10790
+      "sha256": "29c059aa81dd678574fc828a164adefdc8c9aa0d9ae71409e30201a537f12a74",
+      "size": 12439
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATNetworkInventoryTarget.ps1",
-      "sha256": "19df6280637b7d23e37987a84c4fd87d43d6e712381f0f5dcf8606718147f01c",
-      "size": 5690
+      "sha256": "c52617fe87f5a6097cb9035e800e6aef26b53db7a5fa17ace6d7d7e697e264b8",
+      "size": 6724
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATObjectPropertyValue.ps1",
@@ -642,33 +662,33 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATOperatingSystemInventoryTarget.ps1",
-      "sha256": "0a948b9b53e5bc38676d139bfb10ef819eaa27995e7530bdacd90e3ec9c02e0c",
-      "size": 5434
+      "sha256": "2ee17786dc1979bc01ff201cb34e6d6c5494e1ddb91820e52fe6cc72366d02ed",
+      "size": 5657
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATPendingRestartTarget.ps1",
-      "sha256": "a6f2439ad23e1d1d29b16bd945f91f27a47099e02441ffa2ffc22429b71806a5",
-      "size": 6073
+      "sha256": "aff937549a4fd0ee560134702e2adacb0092352bd726a4617a070ba33d7e936a",
+      "size": 6254
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATPrinterInventoryTarget.ps1",
-      "sha256": "76e88b19433ffdea8bc13b51d2e801d32d6899dc8e8ba0e8843159bf571ce308",
-      "size": 4926
+      "sha256": "2b9021c301c86b36d1709f97bdc4a43e770b371668bf2e0f75b3e7a94e14e3c7",
+      "size": 7374
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATPrintJobInventoryTarget.ps1",
-      "sha256": "014546b392621eb6008ecdcf2159a0dfb9beb134c8441dcdb59c13cf590bf115",
-      "size": 5875
+      "sha256": "498bbc0296e5f94e8329b08fea0a0485ddd1312ae4e7561778ffc3e0cea5fb74",
+      "size": 6166
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATProcessInventoryTarget.ps1",
-      "sha256": "04d39c7aac570211aea675ff612b1f1d59ffb504c9bc11014b6fff8e08bded68",
-      "size": 5089
+      "sha256": "d297b2355cc97044648285e76d57ac9c995334ef72b0732fdfac5607e3e026df",
+      "size": 5348
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATRemoteRegistryValue.ps1",
-      "sha256": "a43bf3ad410957a103164fb43cccad1fcd3365af3e335b0a7bcae96454d7fa6b",
-      "size": 898
+      "sha256": "f4307ee3c5c346854a4d7bb26cc2cc19f65768e5a350e10478f7e82b58a9fde0",
+      "size": 1134
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATServiceInventoryTarget.ps1",
@@ -677,13 +697,13 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATSessionInventoryTarget.ps1",
-      "sha256": "10050c6ec96097512cabc8d118f5c9f6035960d56497a0ce7ee9d01c460c3b2e",
-      "size": 4174
+      "sha256": "7ea6568d6c8ae36f5646f24f509789d38b2627d07ae6d2b23d028576c5ae8e1e",
+      "size": 6145
     },
     {
       "path": "Source/KNAT/Private/Inventory/Get-KNATWindowsUpdateEventTarget.ps1",
-      "sha256": "e949f5054fbf809f04ed81c23abd893039038be908ee398ae586d72ebbbf9d22",
-      "size": 1600
+      "sha256": "0be81aaea3d2c2fcb0857fd3cfee458f614a4310adc287ee7e41c3e694ff04ac",
+      "size": 1662
     },
     {
       "path": "Source/KNAT/Private/Inventory/Initialize-KNATWtsApi.ps1",
@@ -692,23 +712,23 @@
     },
     {
       "path": "Source/KNAT/Private/Inventory/Invoke-KNATCimQuery.ps1",
-      "sha256": "3ba423c44b9ddee1585dad26390c84c8c6901ed549467866350f39b6a24e40b0",
-      "size": 952
+      "sha256": "c921d5cea9b53676c91af9f4ff105a0f202503513e271001fe00c07d275584af",
+      "size": 1341
     },
     {
       "path": "Source/KNAT/Private/Inventory/Invoke-KNATCimRegistryMethod.ps1",
-      "sha256": "b36cab9d7757e62f2934d46e3406cfab550d09c737d1e9c5fd285d07118a08bd",
-      "size": 1222
+      "sha256": "f0d2bbb8b4764f5c070ccf9253d93b44e0e8ece9e55bb0fdfec91c393e2b80d3",
+      "size": 1611
     },
     {
       "path": "Source/KNAT/Private/Inventory/Invoke-KNATInventoryOperation.ps1",
-      "sha256": "0890447b848122167c03381505377f8ad6fb7ba010450a65a6ad3f3b8d876686",
-      "size": 4803
+      "sha256": "e223fa2a4c79ad545e47fa561ce6b48344d3d6e84d991377b8d9a82cbde8289d",
+      "size": 6342
     },
     {
       "path": "Source/KNAT/Private/Inventory/New-KNATCimQueryContext.ps1",
-      "sha256": "404b4049940a29145c0dd7742c31f7aba8744adcc189798732b3a441e8fdae8b",
-      "size": 1668
+      "sha256": "02ac42eeb51e4d75aec9b37ed68d69911811cae2d93291647747c28af5b90203",
+      "size": 1848
     },
     {
       "path": "Source/KNAT/Private/Inventory/New-KNATInventoryProviderResult.ps1",
@@ -737,23 +757,23 @@
     },
     {
       "path": "Source/KNAT/Private/Logging/Protect-KNATLogData.ps1",
-      "sha256": "17bb278a5a305553832227162f21b19eab713972d4ba1fdca49539d0f15eecfd",
-      "size": 2470
+      "sha256": "f0c14d8d8437879f98576b09acd2b0561dbc5da6461770c71ee904b3719bae8a",
+      "size": 2914
     },
     {
       "path": "Source/KNAT/Private/Logging/Test-KNATSensitiveLogName.ps1",
-      "sha256": "7c7d49f75ebbcd15a22c740ab6032bd76a922dc1af6375a8e75267e1e2212465",
-      "size": 746
+      "sha256": "f0c6eea557a0d15c958754cffe09f1ab8a2ec1e1fd64b6a048afe836f2b3f572",
+      "size": 1685
     },
     {
       "path": "Source/KNAT/Private/Logging/Write-KNATJsonLine.ps1",
-      "sha256": "bb3bd607b13a7f534bf88db9d49e7fedb50f58d54e8c791283110c09a3e9b14a",
-      "size": 1345
+      "sha256": "318b07baa563cb0004f32dd338b7a61f7e6dc7bbbd54c6cdab6eca4f8cadbc38",
+      "size": 4355
     },
     {
       "path": "Source/KNAT/Private/Logging/Write-KNATLogEvent.ps1",
-      "sha256": "9d9f7181d806c68175a295ade2829729042010df627e13c2f38ed695a3320804",
-      "size": 2349
+      "sha256": "748ca61a1ec6fd1238a072edd212de42ca8c747bda279f449ed713f58f6b9318",
+      "size": 2627
     },
     {
       "path": "Source/KNAT/Private/Operations/ConvertFrom-KNATOperationStorageRecord.ps1",
@@ -769,6 +789,11 @@
       "path": "Source/KNAT/Private/Operations/Get-KNATOperationRoot.ps1",
       "sha256": "8c57bf66cf28e22d0d42c8a7ca952f2baf191c2a3d681d2663681046f7ac44f0",
       "size": 744
+    },
+    {
+      "path": "Source/KNAT/Private/Operations/Read-KNATJsonLinesFile.ps1",
+      "sha256": "824584b3bb7c7753fb0b697e40c3e36c2363eff5006d188d94914f4e4eaa5bc7",
+      "size": 6425
     },
     {
       "path": "Source/KNAT/Private/Operations/Read-KNATOperationRecord.ps1",
@@ -796,9 +821,19 @@
       "size": 1654
     },
     {
+      "path": "Source/KNAT/Private/Paths/Resolve-KNATFileSystemPath.ps1",
+      "sha256": "5828ab051a789e17cfaefcca78803a873013b2162d1f7fb942befc769e9bf7ca",
+      "size": 1634
+    },
+    {
       "path": "Source/KNAT/Private/README.md",
       "sha256": "bb5a5e44484f0ccce62bd11db615c8de4a13a1354b8d5a6e9c66f37e3b158adf",
       "size": 73
+    },
+    {
+      "path": "Source/KNAT/Private/Results/ConvertTo-KNATCsvSafeValue.ps1",
+      "sha256": "b234459cd7bd6face9e84979228c4ec87444849d383964ce33f6234a34a64514",
+      "size": 941
     },
     {
       "path": "Source/KNAT/Private/Results/New-KNATErrorRecord.ps1",
@@ -807,8 +842,8 @@
     },
     {
       "path": "Source/KNAT/Private/Results/New-KNATOperation.ps1",
-      "sha256": "0a12b5258e71f44770035340321ac6f00edd800001e0c829cb3114b8503f1e53",
-      "size": 5407
+      "sha256": "da49b3ffe4f86334d79c1e5bee73d51decd17d07fa89782e5a6fa1998cea9950",
+      "size": 5576
     },
     {
       "path": "Source/KNAT/Private/Results/New-KNATTargetResult.ps1",
@@ -827,23 +862,28 @@
     },
     {
       "path": "Source/KNAT/Private/Support/Resolve-KNATLocalSupportBundlePath.ps1",
-      "sha256": "7a2bb0905d3a36137cd374cce76a871dff26b62bb15cece9e54bfc8e591c3e36",
-      "size": 2491
+      "sha256": "000d79c5a789d6b152dd1f7794e7533deec05f736c982dc8fb0c4d5c5abbb57b",
+      "size": 3443
     },
     {
       "path": "Source/KNAT/Private/Targets/ConvertTo-KNATTarget.ps1",
-      "sha256": "b6cd75d890d89b350d977dc39970b4d0c48128b8a94ffbe166d94cd7d5cc8b20",
-      "size": 4348
+      "sha256": "8ae2e6cc7f19643389bf4bea3be93b19e57192668510acf4528dd9211f91a50c",
+      "size": 4775
+    },
+    {
+      "path": "Source/KNAT/Private/Targets/Get-KNATCsvRecordLineNumber.ps1",
+      "sha256": "b2dc31bc292c87492549093f748abcfb1ca497cfbfbccb88e44aa81ce3468357",
+      "size": 2563
     },
     {
       "path": "Source/KNAT/Private/Targets/Get-KNATTargetInput.ps1",
-      "sha256": "67873efe165f12bb1d670cbb7fd30475b39e611ce2f2fd1eb660e2129e327cc0",
-      "size": 1822
+      "sha256": "ef4d37a684f1408716676a8d93ded56180e84f942cff1ffa398811997319b7db",
+      "size": 3009
     },
     {
       "path": "Source/KNAT/Private/Targets/Resolve-KNATTargetCollection.ps1",
-      "sha256": "be5461466bd74550de85b42797e39810700834dc8b443f3f3c971c018c60d782",
-      "size": 1711
+      "sha256": "ce8b1987798f62103b6354d22c7fb249ec5d7a5dad69edaa5f956dbb0238e76b",
+      "size": 2309
     },
     {
       "path": "Source/KNAT/Private/UI/Close-KNATGuiActionWorker.ps1",
@@ -852,8 +892,8 @@
     },
     {
       "path": "Source/KNAT/Private/UI/ConvertFrom-KNATGuiDRAParameters.ps1",
-      "sha256": "a069bf6382fb55d33f2bf7ab0a1ade3a5d5064d713bdb1e89ceb6ffee42318ed",
-      "size": 1528
+      "sha256": "6cb0226716f6f196effcd3804fdb7e23b41cd291b8a7c60e07b3c490bac6782c",
+      "size": 2197
     },
     {
       "path": "Source/KNAT/Private/UI/ConvertFrom-KNATGuiOperationRequest.ps1",
@@ -862,13 +902,18 @@
     },
     {
       "path": "Source/KNAT/Private/UI/ConvertTo-KNATGuiDisplayRow.ps1",
-      "sha256": "e1ec1a6773dba78a2d55bf73306c56eb393589e9fe35708f16afeb043bde7345",
-      "size": 4986
+      "sha256": "3c8df4009c7f9c005d775194cdd08cc95da9d09a51c130de9a93f7d26c1efdcc",
+      "size": 5186
     },
     {
       "path": "Source/KNAT/Private/UI/ConvertTo-KNATGuiDRAGroupMovePlanRow.ps1",
-      "sha256": "c1f2cd914b2a1fcad96a3a3d1b6b21526eeddf77c04cfa536a7115ae9f614dc4",
-      "size": 1623
+      "sha256": "d850b30fa46cb1e05a3d0623d9409a1ac15a653d84a1f7614f9c7088fe299386",
+      "size": 2305
+    },
+    {
+      "path": "Source/KNAT/Private/UI/ConvertTo-KNATGuiJsonValue.ps1",
+      "sha256": "d49863dc672c34d54921f40861b0d797e1b4f90c92e58aef9c718492de94aba9",
+      "size": 2472
     },
     {
       "path": "Source/KNAT/Private/UI/ConvertTo-KNATGuiOperationRow.ps1",
@@ -887,13 +932,18 @@
     },
     {
       "path": "Source/KNAT/Private/UI/Export-KNATGuiResult.ps1",
-      "sha256": "b5a649538453d4780429e26921eef91633cfef302d35e04ad1c09634b3493924",
-      "size": 3654
+      "sha256": "38a6cbbc8ca81fb36ec28cc51617820e967b3130654dd0afef191524fac4924b",
+      "size": 5618
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiAvailability.ps1",
       "sha256": "6630c352aa438c9c4c9cad302471759a746510e374d66f7d2fe01391e17961e0",
       "size": 2065
+    },
+    {
+      "path": "Source/KNAT/Private/UI/Get-KNATGuiConfigurationNotice.ps1",
+      "sha256": "03a06a1673a44f9ab192a1049a8f47331b47f3300461e29e86dd6e086f424a9e",
+      "size": 1631
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiDRAGroupMoveConfirmationText.ps1",
@@ -907,38 +957,38 @@
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiOperationDetail.ps1",
-      "sha256": "1b3675b68e0e73519fc4b81e164e560ad7f29bb01f9e3684e470fe44d8e994cb",
-      "size": 8945
+      "sha256": "e9d220bcc6fe7cf7c637c6a24c09851ac903d9eb565a447c1fab44be4b51afb3",
+      "size": 9374
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiOperationList.ps1",
-      "sha256": "21ae033489e3727f9056d50a4f88d19ccc461eae6553cf0ce0a6cb734f3e5087",
-      "size": 6370
+      "sha256": "e4f853c88993bc8f20ea2c03d8d487760a2437a119277419521cac48a30539dc",
+      "size": 6861
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiOperationProgress.ps1",
-      "sha256": "ea4f57e2d4d388aba03f69d4954cc2fed9f8401d287363176367af8cfd8e3e83",
-      "size": 2201
+      "sha256": "f047a05a6bc8be7235a6c2ff2ea3fc3809a4245c84731763e47fdf70efef4225",
+      "size": 2602
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiOperationResult.ps1",
-      "sha256": "18d1f2f321dd6d81e8c4d8503aa7e0bd6e833444660620ceef9630bfff6d7f9d",
-      "size": 3002
+      "sha256": "294888f49547fc1925a2951e616307172cc54c9e0dcdfddacb5b60af6be73ea0",
+      "size": 3375
     },
     {
       "path": "Source/KNAT/Private/UI/Get-KNATGuiResultNotice.ps1",
-      "sha256": "066770e4da9950fc476b7036a5afbf3cd8deaa1c0b1db93d2e6de6a6c12fa264",
-      "size": 1919
+      "sha256": "7c990bb1533465c953b21c016e5c05e0681b707d49b04ee42de0b7ebd0abe6fb",
+      "size": 2911
     },
     {
       "path": "Source/KNAT/Private/UI/Invoke-KNATGuiActionWork.ps1",
-      "sha256": "2f21dc591cb0793bd653a99473e2e5a288a0113128d81919a9b42e0eb028efe9",
-      "size": 4293
+      "sha256": "03b2dd09d1f43fb4c5d296d492f88af597af4a6aee03d462fbe67a4ae5f04c84",
+      "size": 5412
     },
     {
       "path": "Source/KNAT/Private/UI/New-KNATGuiActionWorker.ps1",
-      "sha256": "61ed0a1330e8e8a9845f2eaea62125207b6fae6e24b70dd2c4625c8c33197367",
-      "size": 1427
+      "sha256": "6d24b4b3d12e806d5716f89eb7d3814551c9264b8bd4e3f3765c1b9d025d53d1",
+      "size": 1830
     },
     {
       "path": "Source/KNAT/Private/UI/Receive-KNATGuiAction.ps1",
@@ -952,23 +1002,23 @@
     },
     {
       "path": "Source/KNAT/Private/UI/Resolve-KNATLocalGuiExportPath.ps1",
-      "sha256": "538ef66d79a421996cf466d2a253a46ba1749751a89dc473105b7daebf88aaa1",
-      "size": 2664
+      "sha256": "8a3ff82730aa733089dac48ee5c3e89304eadc827b01ec9fb9f958a40c6d8e50",
+      "size": 3508
     },
     {
       "path": "Source/KNAT/Private/UI/Show-KNATMainWindow.ps1",
-      "sha256": "9d84dea2640686f7fef7cf2a94c838fe4f9ebb9e3bae76951b55f0d2a80b3ca0",
-      "size": 2738
+      "sha256": "edca7b821277263363a3d6476296bcd785542740a559b609a25584193e540f2d",
+      "size": 3537
     },
     {
       "path": "Source/KNAT/Private/UI/Show-KNATMainWindowCore.ps1",
-      "sha256": "55ea76e3efea0edf6f96f4a37506320e06ab9da900a4e863c85ec01e02af009b",
-      "size": 145161
+      "sha256": "1e47bfe4b7d102b7f173bb0bf058571e5796663fea24dddcc3d4e3b8235ad111",
+      "size": 154641
     },
     {
       "path": "Source/KNAT/Private/UI/Start-KNATGuiAction.ps1",
-      "sha256": "1b7ca0c4cd6861c6925f8df59e48eb52f7a9b0aad23aee22c76a9d50e08998af",
-      "size": 2479
+      "sha256": "5b73aadfbf689deaa78e3edc65f162252a1e676801487204f892b6efbc820b9e",
+      "size": 3587
     },
     {
       "path": "Source/KNAT/Private/UI/Stop-KNATGuiAction.ps1",
@@ -997,8 +1047,8 @@
     },
     {
       "path": "Source/KNAT/Public/Application/Start-KNAT.ps1",
-      "sha256": "27b1441e822c02db10ab3d8507f0ba9fc70129ef79380f72753cf66fcc93ac96",
-      "size": 6557
+      "sha256": "95af04d6235ddf47e317d535315a48938e5718964cc7b4d05271c732696bf4da",
+      "size": 8490
     },
     {
       "path": "Source/KNAT/Public/Configuration/Get-KNATConfiguration.ps1",
@@ -1007,8 +1057,8 @@
     },
     {
       "path": "Source/KNAT/Public/Configuration/Test-KNATConfiguration.ps1",
-      "sha256": "e12c09281f70ca1be1a667561242d36d5194eb7d978ea00869050a5a4ccdee61",
-      "size": 1472
+      "sha256": "e0171da9875f21ce5a4491b55d7070cf3ebac585c8fa458fc017daaee97fffbc",
+      "size": 1806
     },
     {
       "path": "Source/KNAT/Public/Directory/Compare-KNATADGroupMembership.ps1",
@@ -1082,8 +1132,8 @@
     },
     {
       "path": "Source/KNAT/Public/DRA/Get-KNATDRAObject.ps1",
-      "sha256": "1a3b9c82187ae9e0273f42ebd1548d01364e977b240bc73c2f0f05b71ed19052",
-      "size": 3115
+      "sha256": "5e690ef242afe96ef886e3c83452dbb4b438bbe625d3f9c9789db6e8e87f0881",
+      "size": 3276
     },
     {
       "path": "Source/KNAT/Public/DRA/Get-KNATDRAProvider.ps1",
@@ -1092,28 +1142,28 @@
     },
     {
       "path": "Source/KNAT/Public/DRA/Import-KNATDRAGroupMovePlan.ps1",
-      "sha256": "6de4052fe6c9253987b31a1e7eecf244715d083634218ddcd793f23ec5bd1031",
-      "size": 8159
+      "sha256": "fdde2a69023dd06bb8f85d031e8b8261c8538284999f52da00c0c5d2b744c11e",
+      "size": 8978
     },
     {
       "path": "Source/KNAT/Public/DRA/Invoke-KNATDRAGroupMove.ps1",
-      "sha256": "e545c494d8e6eed78f5acfabf9449a881304fd09c92cc1ecafebf6c6e6fb08c2",
-      "size": 13755
+      "sha256": "df76fda6aa3985bc650e31f19645c8408778353af753ad3df4809ab54ca922d6",
+      "size": 26097
     },
     {
       "path": "Source/KNAT/Public/DRA/New-KNATDRARequest.ps1",
-      "sha256": "d140dad5665d976e3bc2530978c4c46b27cddea156d00f9b289e6cc6c9452dd1",
-      "size": 3272
+      "sha256": "8210b02823a8dfc5659588eac81e376ba291f4a745cf507d311c193f3b697884",
+      "size": 4349
     },
     {
       "path": "Source/KNAT/Public/DRA/Test-KNATDRAGroupMovePlan.ps1",
-      "sha256": "776d18fc96066b93c1c7cf4918c13f1672d002beaa17be4f9c5951c3495b9d02",
-      "size": 11730
+      "sha256": "f77c6209fc5e3ca2f9347600829617816516908ef6d322cc1e1acbb648bbe707",
+      "size": 13699
     },
     {
       "path": "Source/KNAT/Public/Health/Export-KNATHealthReport.ps1",
-      "sha256": "d02e8a2e54ce53a69e6ce0b7f65b09c79693ebd1fd9cd39212580202b38506d3",
-      "size": 5185
+      "sha256": "a9fec8bfc4d4fdca255f5edfbc99b11c7e4f5a278968d7123bd541158a1fabc0",
+      "size": 9320
     },
     {
       "path": "Source/KNAT/Public/Health/Get-KNATConfigMgrClientHealth.ps1",
@@ -1187,8 +1237,8 @@
     },
     {
       "path": "Source/KNAT/Public/Inventory/Get-KNATNetworkConnection.ps1",
-      "sha256": "c8602a040c2b5a54c310bae2149e55889ac7cc7f1f4ae8626dfff9df61503918",
-      "size": 2275
+      "sha256": "f8562f02bd403c2bf6187f7a2fcf3ee89f11d2a5a1ca153cb546c0dbe840002a",
+      "size": 2694
     },
     {
       "path": "Source/KNAT/Public/Inventory/Get-KNATNetworkInventory.ps1",
@@ -1237,43 +1287,43 @@
     },
     {
       "path": "Source/KNAT/Public/Logging/Get-KNATLog.ps1",
-      "sha256": "8650bbce297e1c3837fb2158f7fe769fb8bb99064fdfffd2cc0b760228ea6f4e",
-      "size": 1868
+      "sha256": "45a4ed95210e9a57cbdcf0b30452582bb414919f92d480a6d608d761c078c83c",
+      "size": 6224
     },
     {
       "path": "Source/KNAT/Public/Operations/Get-KNATOperation.ps1",
-      "sha256": "5353b8d18d1a41c4a6eef9ffcdeae92c739e4e005b09f29a9bd83f94fa82e64e",
-      "size": 2290
+      "sha256": "9da5a7f8040cf0e8254e459fc0184553a13e84ebe35dc6466e9ffbfd065adaf7",
+      "size": 2479
     },
     {
       "path": "Source/KNAT/Public/Operations/Get-KNATOperationProgress.ps1",
-      "sha256": "1493c3d4d506134723c61c7b79792c9a8f4a556d3cddab595add4224e974028d",
-      "size": 1988
+      "sha256": "fcc5fceb8347b456b5eb6ffcf6f3f34bdea14b67739866c399ad912f9fa61849",
+      "size": 3489
     },
     {
       "path": "Source/KNAT/Public/Operations/Get-KNATOperationResult.ps1",
-      "sha256": "5d0ab3aa609d4abd40dbfb3a781c00beaab850f48f834ca0358c6909c0f72768",
-      "size": 2237
+      "sha256": "9187ad8a94635469c040def6dd07604861d3a50be96eb323bff8de5674980106",
+      "size": 3744
     },
     {
       "path": "Source/KNAT/Public/Operations/Stop-KNATOperation.ps1",
-      "sha256": "f19a7b989796ab688c092c4672557c819bf901ba6085cbcaca318094812a334f",
-      "size": 2206
+      "sha256": "c59b5b2d9de24998df805deb86df3312dae0b8a53f0a573e6f82b7f96072f639",
+      "size": 2426
     },
     {
       "path": "Source/KNAT/Public/Support/Export-KNATSupportBundle.ps1",
-      "sha256": "be17182ca2f6b483646c86b01f96f6875a09ef7441729cff8181317f508516fc",
-      "size": 6114
+      "sha256": "af339c25305a29cda3b4d855193146ec2335b8115358de3c1ce69b932c4c5478",
+      "size": 11805
     },
     {
       "path": "Source/KNAT/Public/Support/Get-KNATDiagnosticSnapshot.ps1",
-      "sha256": "d389cd375f2fd37c01159ea503800c21da6b2cc2cd7a54a60c0396b0012453f5",
-      "size": 3030
+      "sha256": "49a92bc28ca15020aec6e4b78463ae643ca78dcae3d02d4bf1bbd2f727f620c8",
+      "size": 3482
     },
     {
       "path": "Source/KNAT/Public/Targets/Import-KNATTarget.ps1",
-      "sha256": "d9ffa4931e90767b7530bd7ab7a7a6190cd93456797550f7bdb0a2b867f58225",
-      "size": 2027
+      "sha256": "256cc053339393710fec7ba646b6c2a6de6bf37f94415760e47631458d91a959",
+      "size": 2495
     },
     {
       "path": "Source/KNAT/Public/Targets/Resolve-KNATTarget.ps1",
@@ -1287,13 +1337,13 @@
     },
     {
       "path": "Source/KNAT/UI/MainWindow.xaml",
-      "sha256": "663c0893da22ba937800bb9f8fcb7badc82ec3a57a4e69bcd5d58005793cf744",
-      "size": 201166
+      "sha256": "026d8076e53ba56fb2cbac7a5e5089abb6036b46d309a9b149feb916a42212aa",
+      "size": 201764
     },
     {
       "path": "Source/KNAT/UI/README.md",
-      "sha256": "04a73784cb9d1dae3f34c4a7210ca4964a1da40442cd02a34eadf1bf3cb04cc2",
-      "size": 5968
+      "sha256": "b9897dcf2701aa676a0e38799d8578ac80a6582d73917f5cb512d3843945e229",
+      "size": 7570
     },
     {
       "path": "Tests/Contract/README.md",
@@ -1322,33 +1372,33 @@
     },
     {
       "path": "Tests/Invoke-KNATFoundationSelfTest.ps1",
-      "sha256": "f104e25ed452595870e9bfaa567461e000d74395a887d9bfe7a62df50d21647c",
-      "size": 131297
+      "sha256": "d13a568ef2e614b541ffa5aaf32ab7f12eb65c9673080683d6d9017aaad07c86",
+      "size": 135727
     },
     {
       "path": "Tests/Unit/Application.Tests.ps1",
-      "sha256": "052ecc1ed851342655fbefd8e4b6942dcb1746ab7887fade3fe32d223ace399a",
-      "size": 1280
+      "sha256": "36f7b1a3514f4c2a9c3532ec34bce63366b10aa477ac03828b518781bf732398",
+      "size": 9746
     },
     {
       "path": "Tests/Unit/Configuration.Tests.ps1",
-      "sha256": "af586739c4eaded505fafd98846f463f873d32022ec4b427f0f57da3a3a6913a",
-      "size": 3354
+      "sha256": "6d2d6a3a6d801f52d5df70e32cb45c94f7ba9977af63c85b0a6e092c90e0ed55",
+      "size": 23379
     },
     {
       "path": "Tests/Unit/Directory.Tests.ps1",
-      "sha256": "5322cc5fcf89549e697481fb283fd4f074ec4fb82389f1ddb802eb06e822dc34",
-      "size": 18085
+      "sha256": "12d0d865cca7ec4c6d6ce7f159a52067868640b802537823f5a8fb3360d0cee7",
+      "size": 61368
     },
     {
       "path": "Tests/Unit/DRA.Tests.ps1",
-      "sha256": "04bddef317f7ba893e704fa8aa636bb3c4819c9820466a066ec6b959d9e85a9d",
-      "size": 6033
+      "sha256": "15913379af434907af6354e4f66580d7f4103f964e1d01e2a0c747b7f5b2dea1",
+      "size": 11842
     },
     {
       "path": "Tests/Unit/DRAGroupMove.Tests.ps1",
-      "sha256": "6eee8f2765fee7ab8fcfb2489eeab5b0bda5dea2f58e4ebf86a6094f422a62e3",
-      "size": 8220
+      "sha256": "d9fb02132fe05ea429a51262dd63ab6972c59c63eb8caa20498344dff7e16972",
+      "size": 46414
     },
     {
       "path": "Tests/Unit/Execution.Tests.ps1",
@@ -1357,83 +1407,88 @@
     },
     {
       "path": "Tests/Unit/ExecutionRuntime.Tests.ps1",
-      "sha256": "b0fe5c4e4aa61e3f2787387c43c242da9deba132d50978c0abfac8950cabb964",
-      "size": 2329
+      "sha256": "93d923955aaf653e8efe3fcefc19f34673c7bf5ae1c30dc6509c2847379682d1",
+      "size": 24312
     },
     {
       "path": "Tests/Unit/Gui.Tests.ps1",
-      "sha256": "00f5c139be35443c313b3423cd41649abd90d443d22346fd2b959bfb6c07e480",
-      "size": 24101
+      "sha256": "55621b1b74050831401b73b9ce6db670073048b8426e5ca4b4128a826c67a8a9",
+      "size": 42383
     },
     {
       "path": "Tests/Unit/GuiDRAGroupMove.Tests.ps1",
-      "sha256": "745b37f531bce9d998cb6fb3db774aaabcf3f5fa5199bb1bdb51705695438ff6",
-      "size": 5220
+      "sha256": "9aacb70e5ce4b8eb8c4aba017ff0b684092fff5a04070b98c62ebe3a308cf5b2",
+      "size": 50309
     },
     {
       "path": "Tests/Unit/GuiOperationHistory.Tests.ps1",
-      "sha256": "2f8ae9dc38c8ef7426033b890930fdbbdcd330fc19da69ba5b0ba4fefb24a5f1",
-      "size": 46175
+      "sha256": "8350accad8744560d5dcd575c46c38c2ee41d1ed09da9b07bcfa2058cbbacc2a",
+      "size": 52152
     },
     {
       "path": "Tests/Unit/GuiResponsiveWorkspace.Tests.ps1",
-      "sha256": "51389972a56cbb8eca9650138df9cb5758b0e6240f29140713e457f621951cd0",
-      "size": 14381
+      "sha256": "78579a9c88e2a94983ce152065e121fe31afaebeb3aecef5fac07678048bfe90",
+      "size": 55480
     },
     {
       "path": "Tests/Unit/Health.Tests.ps1",
-      "sha256": "936d1d0d3d11e046adbea74cafe439dd70c3ae405c8d05368d5d0500de2ad45a",
-      "size": 11892
+      "sha256": "61e93bf6069b71f6b777aeb0903606e5793ff0d7ac56ad109a776c2dd386a9c6",
+      "size": 52337
     },
     {
       "path": "Tests/Unit/Identity.Tests.ps1",
-      "sha256": "c93c996997e763326119bb75d09e01022fe1c74605ee9132b06aef60a5fbe287",
-      "size": 650
+      "sha256": "ff974d7f59e7b30dbca6b75f58184ba7aabe6c2edf0848b52946aa1af6c7de48",
+      "size": 1990
     },
     {
       "path": "Tests/Unit/Inventory.Tests.ps1",
-      "sha256": "c1afa425a5ed78443b4038ca76dbcec30ec6430c2faa26498c57fb11112245f4",
-      "size": 10099
+      "sha256": "cbddfa8a0e72f96694094774e8c748781a282d87b3a4a28a5c350687002818b7",
+      "size": 63399
     },
     {
       "path": "Tests/Unit/Launcher.Tests.ps1",
-      "sha256": "768c048b6ae9576ceb8a82dc5b04e40e6bd003cc1754a76bd275b1edaad628ab",
-      "size": 694
+      "sha256": "d7b0139e300ad6cbdaf3d053fb2c065fed15e8dd6c8266a1a8900b5dad5bde09",
+      "size": 10922
     },
     {
       "path": "Tests/Unit/Logging.Tests.ps1",
-      "sha256": "98377b574e7e1119eab0c34a73981a7d90f71b5307f9adc726dd36ada8eb0750",
-      "size": 2145
+      "sha256": "57c8246f99e81248a00c77c658e968164d0bf9292e21906e9c4dbba56c32acc6",
+      "size": 16839
     },
     {
       "path": "Tests/Unit/Operations.Tests.ps1",
-      "sha256": "614776e953e30462b4f1dc1ed5aadd7017450054ac3c3edcee0a7fabd0d06016",
-      "size": 1346
+      "sha256": "e20e7f6a720d47b8dc55296e759d1d273f55e693be6880647f81681cbe43fb72",
+      "size": 22318
     },
     {
       "path": "Tests/Unit/Paths.Tests.ps1",
-      "sha256": "b9a3d4172177cc1367b72b540a658967c83ef61845e5b8359440f77ab4c3c621",
-      "size": 1909
+      "sha256": "f2a071404e7961348e41d37fa97ce6c9e5c17c9d4edd1ddb34d57e7ad7a2fc6f",
+      "size": 4225
     },
     {
       "path": "Tests/Unit/README.md",
-      "sha256": "269a6b19d137d3ce4808d40775694c54cefaff89f44572091e66c880e93006b8",
-      "size": 1902
+      "sha256": "328a56942c229da0b02ebaf82512ed3a71d7a1e4606e4646e1dabeb9fae74859",
+      "size": 4155
     },
     {
       "path": "Tests/Unit/Results.Tests.ps1",
-      "sha256": "563feccc46679f048a111675f49461041e23db722433e36fe292982942f5dbdb",
-      "size": 3267
+      "sha256": "af9fd710632717276f73154f6428173d2bf82aa9fe5b9835a70db130d3785c44",
+      "size": 6278
+    },
+    {
+      "path": "Tests/Unit/SharedHelpers.Tests.ps1",
+      "sha256": "dfba6f6a8e73d8de7cc37d07e6058f59f4b57e5c9c6bcff5d401a1e864addd69",
+      "size": 4002
     },
     {
       "path": "Tests/Unit/Support.Tests.ps1",
-      "sha256": "5c2d0e4f69b0e2b965d1ef022c1c37652b22855f8ad0f651da66ba27bded28d1",
-      "size": 3384
+      "sha256": "f175f9a0798bd4f1145553f3227a3b5e6b08735d9496f9586128c4bdde1c5e2c",
+      "size": 17077
     },
     {
       "path": "Tests/Unit/Targets.Tests.ps1",
-      "sha256": "e1e77dc4da8c4c4ca27f0626d7fdd033a7c4020fe881d7d3b3f455af88716598",
-      "size": 960
+      "sha256": "f9f00bb4fabd048b7505a945f605cf37e71c69a9e7951d1c50767d123738b7e4",
+      "size": 11255
     }
   ]
 }

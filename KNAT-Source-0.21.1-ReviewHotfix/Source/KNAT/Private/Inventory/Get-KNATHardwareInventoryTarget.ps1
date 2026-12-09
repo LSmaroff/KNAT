@@ -14,10 +14,12 @@ function Get-KNATHardwareInventoryTarget {
     try {
         if ($ownsContext) { $Context = New-KNATCimQueryContext -Target $Target -TimeoutSeconds $TimeoutSeconds }
 
-        $computerSystem = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_ComputerSystem' -Property @(
+        # Assign the first row directly: no row gives $null, while @(...)[0] on an empty result
+        # throws under strict mode before the null checks below can run.
+        $computerSystem = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_ComputerSystem' -Property @(
             'Manufacturer', 'Model', 'SystemFamily', 'SystemSKUNumber', 'SystemType',
             'Domain', 'TotalPhysicalMemory', 'NumberOfProcessors', 'NumberOfLogicalProcessors'
-        ) | Select-Object -First 1)[0]
+        ) | Select-Object -First 1
         $queryCount++
         if ($null -eq $computerSystem) { throw 'Win32_ComputerSystem returned no data.' }
 
@@ -26,8 +28,8 @@ function Get-KNATHardwareInventoryTarget {
         $processors = @()
         $memoryModules = @()
         $disks = @()
-        try { $computerProduct = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_ComputerSystemProduct' -Property @('UUID', 'IdentifyingNumber', 'Name', 'Vendor') | Select-Object -First 1)[0]; $queryCount++ } catch { $warnings.Add("Computer-product data was unavailable. $($_.Exception.Message)") }
-        try { $bios = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_BIOS' -Property @('SerialNumber', 'SMBIOSBIOSVersion', 'SMBIOSMajorVersion', 'SMBIOSMinorVersion', 'ReleaseDate', 'Manufacturer') | Select-Object -First 1)[0]; $queryCount++ } catch { $warnings.Add("BIOS data was unavailable. $($_.Exception.Message)") }
+        try { $computerProduct = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_ComputerSystemProduct' -Property @('UUID', 'IdentifyingNumber', 'Name', 'Vendor') | Select-Object -First 1; $queryCount++ } catch { $warnings.Add("Computer-product data was unavailable. $($_.Exception.Message)") }
+        try { $bios = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_BIOS' -Property @('SerialNumber', 'SMBIOSBIOSVersion', 'SMBIOSMajorVersion', 'SMBIOSMinorVersion', 'ReleaseDate', 'Manufacturer') | Select-Object -First 1; $queryCount++ } catch { $warnings.Add("BIOS data was unavailable. $($_.Exception.Message)") }
         try {
             $processorRows = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_Processor' -Property @('Name', 'Manufacturer', 'SocketDesignation', 'NumberOfCores', 'NumberOfLogicalProcessors', 'MaxClockSpeed', 'Architecture')); $queryCount++
             $processors = @($processorRows | ForEach-Object {

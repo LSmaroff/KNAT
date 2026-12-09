@@ -7,12 +7,20 @@ function Import-KNATConfiguration {
         [switch]$DoNotUpdateLastValid
     )
 
+    # Relative paths are resolved once, against the PowerShell location, so Test-Path, the reads,
+    # and the last-valid write below all use the same files.
     if ([string]::IsNullOrWhiteSpace($UserConfigurationPath)) {
         $configurationRoot = Join-Path -Path (Get-KNATDataRoot) -ChildPath 'Config'
         $UserConfigurationPath = Join-Path -Path $configurationRoot -ChildPath 'knat.user.json'
     }
+    else {
+        $UserConfigurationPath = Resolve-KNATFileSystemPath -Path $UserConfigurationPath
+    }
     if ([string]::IsNullOrWhiteSpace($LastValidConfigurationPath)) {
         $LastValidConfigurationPath = Join-Path -Path (Split-Path -Path $UserConfigurationPath -Parent) -ChildPath 'knat.last-valid.json'
+    }
+    else {
+        $LastValidConfigurationPath = Resolve-KNATFileSystemPath -Path $LastValidConfigurationPath
     }
 
     $defaults = Read-KNATJsonFile -Path $DefaultConfigurationPath
@@ -28,7 +36,7 @@ function Import-KNATConfiguration {
 
     if (Test-Path -LiteralPath $UserConfigurationPath -PathType Leaf) {
         try {
-            $userOverride = Read-KNATJsonFile -Path $UserConfigurationPath
+            $userOverride = Read-KNATJsonFile -Path $UserConfigurationPath -RequireObject
             $effective = Merge-KNATConfigurationData -DefaultConfiguration $defaults -OverrideConfiguration $userOverride
             $validation = Test-KNATConfigurationData -Configuration $effective
             if (-not $validation.IsValid) {
@@ -36,6 +44,9 @@ function Import-KNATConfiguration {
             }
 
             $source = 'UserOverride'
+            foreach ($validationWarning in @($validation.Warnings)) {
+                $warnings.Add("User configuration: $validationWarning")
+            }
             if (-not $DoNotUpdateLastValid) {
                 try {
                     Write-KNATJsonFile -Path $LastValidConfigurationPath -InputObject $userOverride
@@ -51,13 +62,32 @@ function Import-KNATConfiguration {
 
             if (Test-Path -LiteralPath $LastValidConfigurationPath -PathType Leaf) {
                 try {
-                    $lastValidOverride = Read-KNATJsonFile -Path $LastValidConfigurationPath
+                    $lastValidOverride = Read-KNATJsonFile -Path $LastValidConfigurationPath -RequireObject
                     $effective = Merge-KNATConfigurationData -DefaultConfiguration $defaults -OverrideConfiguration $lastValidOverride
                     $validation = Test-KNATConfigurationData -Configuration $effective
                     if (-not $validation.IsValid) {
                         throw ($validation.Errors -join ' ')
                     }
+
+                    # Fail closed: while the user configuration is invalid, the DRA gates keep their
+                    # shipped values. A gate opened in the last-valid copy is not reopened by a file
+                    # that no longer loads; the operator has to correct the user configuration.
+                    $resetGates = New-Object System.Collections.Generic.List[string]
+                    foreach ($gate in @('enabled', 'allowInstallPrompt', 'allowGroupMove')) {
+                        $shippedValue = [bool]$defaults['DRA'][$gate]
+                        if ([bool]$effective['DRA'][$gate] -ne $shippedValue) {
+                            $effective['DRA'][$gate] = $shippedValue
+                            $resetGates.Add("DRA.$gate")
+                        }
+                    }
+                    if ($resetGates.Count -gt 0) {
+                        $warnings.Add("The user configuration is invalid, so $($resetGates.ToArray() -join ', ') kept the shipped values instead of the last-valid copy. Correct the user configuration to change them.")
+                    }
+
                     $source = 'LastValid'
+                    foreach ($validationWarning in @($validation.Warnings)) {
+                        $warnings.Add("Last-valid configuration: $validationWarning")
+                    }
                 }
                 catch {
                     $effective = $defaults

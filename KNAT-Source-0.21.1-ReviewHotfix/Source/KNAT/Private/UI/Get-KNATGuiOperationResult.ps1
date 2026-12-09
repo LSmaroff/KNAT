@@ -26,7 +26,14 @@ function Get-KNATGuiOperationResult {
     $warnings = New-Object 'System.Collections.Generic.List[string]'
     $truncated = $false
 
-    $results = @(Get-KNATOperationResult -OperationRoot $root -OperationId $operationId -Tail ($tail + 1) | Where-Object { $null -ne $_ })
+    # A skipped incomplete final line is reported as a warning; show it in the GUI notice
+    # instead of the host.
+    $readerWarnings = $null
+    $results = @(Get-KNATOperationResult -OperationRoot $root -OperationId $operationId -Tail ($tail + 1) `
+        -WarningVariable readerWarnings -WarningAction SilentlyContinue | Where-Object { $null -ne $_ })
+    foreach ($readerWarning in @($readerWarnings)) {
+        if ($null -ne $readerWarning) { $warnings.Add([string]$readerWarning.Message) }
+    }
     if ($results.Count -gt $tail) {
         $truncated = $true
         $results = @($results | Select-Object -Last $tail)

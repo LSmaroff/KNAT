@@ -26,7 +26,14 @@ function Get-KNATGuiOperationProgress {
     $truncated = $false
 
     if ($History) {
-        $items = @(Get-KNATOperationProgress -OperationRoot $root -OperationId $operationId -History -Tail ($tail + 1) | Where-Object { $null -ne $_ })
+        # A skipped incomplete final line is reported as a warning; show it in the GUI notice
+        # instead of the host.
+        $readerWarnings = $null
+        $items = @(Get-KNATOperationProgress -OperationRoot $root -OperationId $operationId -History -Tail ($tail + 1) `
+            -WarningVariable readerWarnings -WarningAction SilentlyContinue | Where-Object { $null -ne $_ })
+        foreach ($readerWarning in @($readerWarnings)) {
+            if ($null -ne $readerWarning) { $warnings.Add([string]$readerWarning.Message) }
+        }
         if ($items.Count -gt $tail) {
             $truncated = $true
             $items = @($items | Select-Object -Last $tail)

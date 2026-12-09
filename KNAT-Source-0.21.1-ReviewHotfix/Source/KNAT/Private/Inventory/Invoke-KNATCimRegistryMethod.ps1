@@ -30,5 +30,14 @@ function Invoke-KNATCimRegistryMethod {
         ErrorAction = 'Stop'
     }
     if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
-    return Invoke-CimMethod @parameters
+    $operationTimeout = Get-KNATCimOperationTimeout -Context $Context
+    if ($null -ne $operationTimeout) { $parameters.OperationTimeoutSec = $operationTimeout }
+    try {
+        return Invoke-CimMethod @parameters
+    }
+    catch {
+        $timeoutException = ConvertTo-KNATCimTimeoutException -ErrorRecord $_ -Context $Context
+        if ($null -ne $timeoutException) { throw $timeoutException }
+        throw
+    }
 }

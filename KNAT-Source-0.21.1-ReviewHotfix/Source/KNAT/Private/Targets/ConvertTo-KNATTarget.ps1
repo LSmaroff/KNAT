@@ -17,6 +17,16 @@ function ConvertTo-KNATTarget {
     $validationStatus = 'Invalid'
     $validationMessage = $null
 
+    # Keep only a positive whole RowNumber, as New-KNATTargetResult requires, so a target can never
+    # carry a value that would stop an execution run later.
+    $rowNumber = $null
+    $candidateRowNumber = 0
+    if ($null -ne $TargetInput.RowNumber -and
+        [int]::TryParse([string]$TargetInput.RowNumber, [ref]$candidateRowNumber) -and
+        $candidateRowNumber -ge 1) {
+        $rowNumber = $candidateRowNumber
+    }
+
     if ([string]::IsNullOrWhiteSpace($trimmedValue)) {
         $validationMessage = 'Target value is empty.'
     }
@@ -101,7 +111,7 @@ function ConvertTo-KNATTarget {
         IsLocal              = $isLocal
         InputSource          = [string]$TargetInput.InputSource
         InputPath            = $TargetInput.InputPath
-        RowNumber            = $TargetInput.RowNumber
+        RowNumber            = $rowNumber
         InputIndex           = [int]$TargetInput.InputIndex
         Metadata             = $TargetInput.Metadata
         ValidationStatus     = $validationStatus

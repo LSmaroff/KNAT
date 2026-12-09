@@ -24,7 +24,16 @@ function Get-KNATCimRegistryValue {
         ErrorAction = 'Stop'
     }
     if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
-    $response = Invoke-CimMethod @parameters
+    $operationTimeout = Get-KNATCimOperationTimeout -Context $Context
+    if ($null -ne $operationTimeout) { $parameters.OperationTimeoutSec = $operationTimeout }
+    try {
+        $response = Invoke-CimMethod @parameters
+    }
+    catch {
+        $timeoutException = ConvertTo-KNATCimTimeoutException -ErrorRecord $_ -Context $Context
+        if ($null -ne $timeoutException) { throw $timeoutException }
+        throw
+    }
     if ([uint32]$response.ReturnValue -ne 0) { return $null }
     if ($ValueType -eq 'DWord') { return [uint32]$response.uValue }
     return [string]$response.sValue

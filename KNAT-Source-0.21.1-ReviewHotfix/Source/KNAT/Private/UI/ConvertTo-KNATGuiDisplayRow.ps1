@@ -31,6 +31,8 @@ function ConvertTo-KNATGuiDisplayRow {
         if ($Value -is [string] -or $Value -is [char]) { return $true }
         if ($Value -is [ValueType]) { return $true }
         if ($Value -is [version] -or $Value -is [uri] -or $Value -is [Net.IPAddress]) { return $true }
+        # SemanticVersion exists only in PowerShell 6 and later, so compare the type name.
+        if ($Value.GetType().FullName -eq 'System.Management.Automation.SemanticVersion') { return $true }
         return $false
     }
     $compactJson = {

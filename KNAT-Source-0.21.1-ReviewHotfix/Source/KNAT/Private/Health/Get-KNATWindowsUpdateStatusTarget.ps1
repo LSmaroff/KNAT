@@ -17,6 +17,7 @@ function Get-KNATWindowsUpdateStatusTarget {
     $auOptions = $null
     $pendingRestartData = $null
     $hotFixRecords = @()
+    $totalHotFixCount = -1
     $queryCount = 0
     try {
         $context = New-KNATCimQueryContext -Target $Target -TimeoutSeconds $TimeoutSeconds
@@ -62,7 +63,9 @@ function Get-KNATWindowsUpdateStatusTarget {
                 $record.PSObject.TypeNames.Insert(0, 'KNAT.InstalledHotFixRecord')
                 $record
             }
-            $hotFixRecords = @($records | Sort-Object InstalledOn -Descending | Select-Object -First $MaximumHotFixes)
+            $sortedRecords = @($records | Sort-Object InstalledOn -Descending)
+            $totalHotFixCount = $sortedRecords.Count
+            $hotFixRecords = @($sortedRecords | Select-Object -First $MaximumHotFixes)
         }
         catch { $warnings.Add("Installed hot-fix inventory was unavailable. $($_.Exception.Message)") }
 
@@ -77,7 +80,7 @@ function Get-KNATWindowsUpdateStatusTarget {
         $data = New-KNATWindowsUpdateStatusData -ComputerName $Target.ComputerName -Service $service `
             -UpdateServer $updateServer -StatusServer $statusServer -NoAutoUpdate $noAutoUpdate `
             -AuOptions $auOptions -HotFixes $hotFixRecords -PendingRestartData $pendingRestartData `
-            -CollectionWarnings $warnings.ToArray()
+            -CollectionWarnings $warnings.ToArray() -TotalHotFixCount $totalHotFixCount -MaximumHotFixes $MaximumHotFixes
         return New-KNATInventoryProviderResult -Target $Target -Provider 'WindowsUpdate' `
             -Transport $context.Transport -Data $data -Warnings $warnings.ToArray() `
             -QueryCount $queryCount -DurationMs $stopwatch.ElapsedMilliseconds

@@ -15,6 +15,7 @@ function Get-KNATEndpointHealthTarget {
     $stopwatch = [Diagnostics.Stopwatch]::StartNew()
     $context = $null
     $warnings = New-Object System.Collections.Generic.List[string]
+    $failureMessages = New-Object System.Collections.Generic.List[string]
     $operatingSystemData = $null
     $hardwareData = $null
     $pendingRestartData = $null
@@ -27,7 +28,10 @@ function Get-KNATEndpointHealthTarget {
             $queryCount += $result.QueryCount
             foreach ($warning in $result.Warnings) { $warnings.Add("OperatingSystem: $warning") }
         }
-        catch { $warnings.Add("Operating-system health evidence was unavailable. $($_.Exception.Message)") }
+        catch {
+            $failureMessages.Add([string]$_.Exception.Message)
+            $warnings.Add("Operating-system health evidence was unavailable. $($_.Exception.Message)")
+        }
 
         try {
             $result = Get-KNATHardwareInventoryTarget -Target $Target -TimeoutSeconds $TimeoutSeconds -Context $context
@@ -35,7 +39,10 @@ function Get-KNATEndpointHealthTarget {
             $queryCount += $result.QueryCount
             foreach ($warning in $result.Warnings) { $warnings.Add("Hardware: $warning") }
         }
-        catch { $warnings.Add("Hardware health evidence was unavailable. $($_.Exception.Message)") }
+        catch {
+            $failureMessages.Add([string]$_.Exception.Message)
+            $warnings.Add("Hardware health evidence was unavailable. $($_.Exception.Message)")
+        }
 
         try {
             $result = Get-KNATPendingRestartTarget -Target $Target -TimeoutSeconds $TimeoutSeconds -Context $context
@@ -43,10 +50,16 @@ function Get-KNATEndpointHealthTarget {
             $queryCount += $result.QueryCount
             foreach ($warning in $result.Warnings) { $warnings.Add("PendingRestart: $warning") }
         }
-        catch { $warnings.Add("Pending-restart health evidence was unavailable. $($_.Exception.Message)") }
+        catch {
+            $failureMessages.Add([string]$_.Exception.Message)
+            $warnings.Add("Pending-restart health evidence was unavailable. $($_.Exception.Message)")
+        }
 
         if ($null -eq $operatingSystemData -and $null -eq $hardwareData -and $null -eq $pendingRestartData) {
-            throw 'No endpoint-health evidence could be collected.'
+            # Keep the reasons (for example 'Access is denied.') so the failure can be classified.
+            $causes = @($failureMessages.ToArray() | ForEach-Object { ([string]$_).Trim() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+            throw ((@('No endpoint-health evidence could be collected.') + $causes) -join ' ')
         }
         $data = New-KNATEndpointHealthData -ComputerName $Target.ComputerName `
             -OperatingSystemData $operatingSystemData -HardwareData $hardwareData `

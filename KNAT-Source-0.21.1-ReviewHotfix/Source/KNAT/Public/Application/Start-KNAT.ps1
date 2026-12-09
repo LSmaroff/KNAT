@@ -34,6 +34,8 @@ function Start-KNAT {
     $selectedMode = 'CommandLine'
     $modeState = 'Ready'
     $modeMessage = 'The KNAT command-line foundation is ready.'
+    $guiSessionStarted = $false
+    $sessionFailed = $false
 
     try {
         $version = Get-KNATVersion
@@ -91,24 +93,42 @@ function Start-KNAT {
         $configurationWrite = Write-KNATLogEvent -Event $configurationEvent -Path $LogPath
         $logPaths.Add([string]$configurationWrite.Path)
 
+        # The window shows configuration warnings at startup; without a window they go to
+        # the warning stream so a console user sees them.
+        $windowShowsWarnings = ($selectedMode -eq 'Gui' -and $modeState -eq 'Ready' -and -not $NoGuiShow)
+        if (-not $windowShowsWarnings) {
+            foreach ($configurationWarning in @($configuration.Warnings)) {
+                if (-not [string]::IsNullOrWhiteSpace([string]$configurationWarning)) {
+                    Write-Warning ([string]$configurationWarning)
+                }
+            }
+        }
+
         if ($selectedMode -eq 'Gui' -and $modeState -eq 'Ready') {
             if ($NoGuiShow) {
                 $modeMessage = 'The KNAT WPF shell and required assemblies validated successfully; the window was not shown.'
             }
             else {
+                $guiSessionStarted = $true
                 $guiResult = Show-KNATMainWindow -Version $version -IdentityContext $identityContext -Configuration $configuration
                 $modeMessage = 'The KNAT read-only WPF shell closed normally.'
             }
         }
     }
     catch {
+        $sessionFailed = $true
         try {
+            # Show-KNATMainWindow runs after initialization has finished, so a failure there
+            # is a GUI session failure, not a startup failure.
+            $failureEventType = if ($guiSessionStarted) { 'FunctionFailed' } else { 'ApplicationStartupFailed' }
+            $failureFunctionName = if ($guiSessionStarted) { 'Show-KNATMainWindow' } else { 'Start-KNAT' }
+            $failureMessage = if ($guiSessionStarted) { 'The KNAT GUI session failed.' } else { 'KNAT application initialization failed.' }
             $failureEvent = New-KNATLogEvent `
-                -EventType 'ApplicationStartupFailed' `
+                -EventType $failureEventType `
                 -OperationId $sessionId `
-                -FunctionName 'Start-KNAT' `
+                -FunctionName $failureFunctionName `
                 -Status 'Failed' `
-                -Message 'KNAT application initialization failed.' `
+                -Message $failureMessage `
                 -Data @{
                     ErrorType    = $_.Exception.GetType().FullName
                     ErrorMessage = $_.Exception.Message
@@ -125,17 +145,31 @@ function Start-KNAT {
         if ($applicationStarted) {
             $endTime = [datetimeoffset]::Now
             try {
+                $closedStatus = if ($sessionFailed) { 'Failed' } else { 'Initialized' }
+                $closedMessage = if ($sessionFailed) { 'KNAT application session ended after a failure.' } else { 'KNAT application session completed.' }
+                $closedModeState = if ($sessionFailed) { 'Failed' } else { $modeState }
+                # A GUI session that failed did not report how many actions ran, so the count
+                # is logged as unknown (null) rather than 0.
+                $closedGuiActionCount = if ($null -ne $guiResult) {
+                    [int]$guiResult.ActionCount
+                }
+                elseif ($guiSessionStarted) {
+                    $null
+                }
+                else {
+                    0
+                }
                 $closedEvent = New-KNATLogEvent `
                     -EventType 'ApplicationClosed' `
                     -OperationId $sessionId `
                     -FunctionName 'Start-KNAT' `
-                    -Status 'Initialized' `
+                    -Status $closedStatus `
                     -DurationMs ([long]($endTime - $startTime).TotalMilliseconds) `
-                    -Message 'KNAT application session completed.' `
+                    -Message $closedMessage `
                     -Data @{
                         SelectedMode = $selectedMode
-                        ModeState    = $modeState
-                        GuiActionCount = if ($null -eq $guiResult) { 0 } else { [int]$guiResult.ActionCount }
+                        ModeState    = $closedModeState
+                        GuiActionCount = $closedGuiActionCount
                     }
                 $closedWrite = Write-KNATLogEvent -Event $closedEvent -Path $LogPath
                 $logPaths.Add([string]$closedWrite.Path)

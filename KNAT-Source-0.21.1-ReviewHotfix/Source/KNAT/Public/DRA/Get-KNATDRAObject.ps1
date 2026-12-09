@@ -30,7 +30,9 @@ function Get-KNATDRAObject {
             $Configuration.EffectiveConfiguration
         }
         else { $Configuration }
-        if (-not [bool]$effective.DRA.enabled) {
+        # The gate accepts only the Boolean value true: a string such as 'false' must never open it.
+        $draEnabled = $effective.DRA.enabled
+        if (-not ($draEnabled -is [bool] -and $draEnabled)) {
             throw 'DRA PowerShell integration is disabled in effective configuration.'
         }
         if ([string]::IsNullOrWhiteSpace($Domain)) { $Domain = [string]$effective.DRA.defaultDomain }

@@ -30,7 +30,24 @@ $module = $null
 $moduleVariable = Get-Variable -Name KNATGuiWorkerModule -Scope Global -ErrorAction SilentlyContinue
 if ($null -ne $moduleVariable) { $module = $moduleVariable.Value }
 if ($null -eq $module) {
-    $module = Import-Module -Name $ManifestPath -Force -PassThru -ErrorAction Stop
+    # A failed import only ends its own statement here, so stop the action explicitly.
+    try {
+        $module = Import-Module -Name $ManifestPath -Force -PassThru -ErrorAction Stop
+    }
+    catch {
+        throw "The KNAT module could not be imported in the GUI worker. $($_.Exception.Message)"
+    }
+    if ($null -eq $module) {
+        throw 'The KNAT module could not be imported in the GUI worker.'
+    }
+    # Import-Module reads square brackets in the path as a wildcard and can load a sibling
+    # folder. Fail closed unless the module and its root module came from the manifest's folder.
+    $expectedModuleBase = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ManifestPath)).TrimEnd([char]92)
+    if (@($module).Count -ne 1 -or
+        -not [string]::Equals(([string]$module.ModuleBase).TrimEnd([char]92), $expectedModuleBase, [System.StringComparison]::OrdinalIgnoreCase) -or
+        -not [string]::Equals(([string][IO.Path]::GetDirectoryName([string]$module.Path)).TrimEnd([char]92), $expectedModuleBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+        throw "The GUI worker did not import KNAT from the selected manifest: $ManifestPath"
+    }
     Set-Variable -Name KNATGuiWorkerModule -Scope Global -Value $module
 }
 & $module {

@@ -5,8 +5,13 @@ function Import-KNATTarget {
 
     .DESCRIPTION
         Imports a bounded CSV containing a ComputerName column and converts each
-        row into a KNAT.Target record. Additional columns are retained as target
-        metadata. Blank, invalid, and duplicate rows remain reportable.
+        row into a KNAT.Target record. The ComputerNameColumn column is the only
+        source of the target name; every other column, including columns named
+        ComputerName, DnsHostName, or Name, is retained as target metadata. Rows
+        with an empty or invalid computer name and duplicate rows remain
+        reportable. RowNumber is the file line on which the row starts. Import-Csv
+        skips lines that are completely blank and, in a one-column file, lines
+        that hold only an empty quoted value (""); such lines produce no target.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -33,21 +38,23 @@ function Import-KNATTarget {
         throw "Target CSV does not contain the required '$ComputerNameColumn' column."
     }
 
-    $normalizedRows = foreach ($row in $rows) {
-        $copy = [ordered]@{ ComputerName = $row.$ComputerNameColumn }
-        foreach ($property in $row.PSObject.Properties) {
-            if ($property.Name -ne $ComputerNameColumn) {
-                $copy[$property.Name] = $property.Value
-            }
-        }
-        [pscustomobject]$copy
+    # Source lines are informational. If the file cannot be scanned, or the scan does not find
+    # one line per imported row, the rows keep the record position plus one.
+    $rowNumbers = $null
+    try {
+        $rowNumbers = @(Get-KNATCsvRecordLineNumber -LiteralPath $resolvedPath)
+    }
+    catch {
+        $rowNumbers = $null
     }
 
     return Resolve-KNATTargetCollection `
-        -InputObjects @($normalizedRows) `
+        -InputObjects $rows `
         -InputSource 'Csv' `
         -InputPath $resolvedPath `
         -AllowIPAddress:$AllowIPAddress `
         -KeepDuplicates:$KeepDuplicates `
-        -MaximumTargets $MaximumTargets
+        -MaximumTargets $MaximumTargets `
+        -IdentityProperty $ComputerNameColumn `
+        -RowNumbers $rowNumbers
 }

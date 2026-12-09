@@ -15,6 +15,17 @@ function Invoke-KNATNativeLdapSearch {
     $clientTimeout = [timespan]::FromSeconds($DomainProfile.ClientTimeoutSeconds)
     $serverTimeout = [timespan]::FromSeconds($DomainProfile.ServerTimeLimitSeconds)
     $rows = New-Object 'System.Collections.Generic.List[System.Collections.IDictionary]'
+    # LdapConnection stores every search-result value as byte[], and enumerating a
+    # DirectoryAttribute returns those raw bytes. Binary attributes are read with
+    # GetValues([byte[]]). Every other value is read through the indexer, which decodes
+    # UTF-8 text and leaves a value that is not valid UTF-8 as byte[].
+    $binaryAttributeNames = @(
+        'objectGUID', 'objectSid', 'sIDHistory', 'tokenGroups', 'tokenGroupsGlobalAndUniversal',
+        'msExchMailboxGuid', 'msExchArchiveGUID', 'msExchMasterAccountSid', 'msExchMailboxSecurityDescriptor',
+        'mS-DS-ConsistencyGuid', 'msDS-GenerationId', 'msDS-AllowedToActOnBehalfOfOtherIdentity',
+        'thumbnailPhoto', 'jpegPhoto', 'userCertificate', 'userSMIMECertificate', 'logonHours',
+        'nTSecurityDescriptor'
+    )
 
     try {
         # LdapConnection applies its Timeout to the bind. SendRequest also receives
@@ -47,9 +58,10 @@ function Invoke-KNATNativeLdapSearch {
 
         # KNAT requests at most 501 records. One bounded LDAP page supplies enough
         # rows to detect truncation without following a server page cookie.
+        # DirectoryControlCollection.Add returns an index; it must not become a row.
         $pageControl = New-Object System.DirectoryServices.Protocols.PageResultRequestControl `
             -ArgumentList $SizeLimit
-        $request.Controls.Add($pageControl)
+        $null = $request.Controls.Add($pageControl)
 
         try {
             $response = [System.DirectoryServices.Protocols.SearchResponse]$connection.SendRequest($request, $remaining)
@@ -63,15 +75,42 @@ function Invoke-KNATNativeLdapSearch {
 
         foreach ($entry in $response.Entries) {
             $row = [ordered]@{}
+            $returnedNames = @($entry.Attributes.AttributeNames | ForEach-Object { [string]$_ })
+            $partialNames = New-Object System.Collections.Generic.List[string]
             foreach ($property in $Properties) {
                 $values = New-Object System.Collections.Generic.List[object]
                 $attribute = $entry.Attributes[$property]
+                if ($null -eq $attribute) {
+                    # When an attribute has more values than the server's MaxValRange, AD
+                    # returns only the first values, named '<name>;range=0-<n>'. Use them
+                    # and record the attribute as partial. A range ending in '-*' is complete.
+                    $rangePrefix = $property + ';range='
+                    foreach ($returnedName in $returnedNames) {
+                        if ($returnedName.StartsWith($rangePrefix, [StringComparison]::OrdinalIgnoreCase)) {
+                            $attribute = $entry.Attributes[$returnedName]
+                            if (-not $returnedName.EndsWith('-*')) { $partialNames.Add($property) }
+                            break
+                        }
+                    }
+                }
                 if ($null -ne $attribute) {
-                    foreach ($item in $attribute) {
-                        $values.Add($item)
+                    if ($binaryAttributeNames -contains $property) {
+                        foreach ($item in $attribute.GetValues([byte[]])) {
+                            $values.Add($item)
+                        }
+                    }
+                    else {
+                        for ($index = 0; $index -lt $attribute.Count; $index++) {
+                            $values.Add($attribute[$index])
+                        }
                     }
                 }
                 $row[$property] = $values.ToArray()
+            }
+            # LDAP attribute names cannot contain '.', so this key never collides with one.
+            # Converters read only the attributes they request and do not see it.
+            if ($partialNames.Count -gt 0) {
+                $row['KNAT.PartialAttributes'] = $partialNames.ToArray()
             }
             $rows.Add($row)
         }

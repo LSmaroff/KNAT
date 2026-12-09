@@ -10,7 +10,9 @@ function New-KNATWindowsUpdateStatusData {
         [AllowNull()][object]$AuOptions,
         [AllowEmptyCollection()][object[]]$HotFixes = @(),
         [AllowNull()][object]$PendingRestartData,
-        [AllowEmptyCollection()][string[]]$CollectionWarnings = @()
+        [AllowEmptyCollection()][string[]]$CollectionWarnings = @(),
+        [ValidateRange(-1, [int]::MaxValue)][int]$TotalHotFixCount = -1,
+        [ValidateRange(0, 100)][int]$MaximumHotFixes = 0
     )
 
     $serviceState = if ($null -eq $Service) { $null } else { [string](Get-KNATObjectPropertyValue -InputObject $Service -Name 'State') }
@@ -34,8 +36,14 @@ function New-KNATWindowsUpdateStatusData {
         $state = 'AttentionRequired'
         $findings.Add([pscustomobject]@{ Severity='Warning'; Code='RestartPending'; Summary='A restart is pending after servicing or another system change.' })
     }
+    # Restart evidence whose every check failed (State 'Unknown') reports IsPending $false, which
+    # is not evidence that no restart is pending.
+    $restartState = if ($null -eq $PendingRestartData) { $null } else { [string](Get-KNATObjectPropertyValue -InputObject $PendingRestartData -Name 'State') }
+    if ($state -eq 'Available' -and $restartState -eq 'Unknown') { $state = 'Unknown' }
 
     $orderedHotFixes = @($HotFixes | Sort-Object InstalledOn -Descending)
+    # HotFixes may be limited to the MaximumHotFixes most recent records; keep the full count.
+    $totalHotFixCount = if ($TotalHotFixCount -ge 0) { $TotalHotFixCount } else { $orderedHotFixes.Count }
     $latestHotFix = $orderedHotFixes | Where-Object { $null -ne $_.InstalledOn } | Select-Object -First 1
     $data = [pscustomobject]@{
         SchemaVersion               = '1.0'
@@ -53,6 +61,9 @@ function New-KNATWindowsUpdateStatusData {
         LatestInstalledHotFix       = $latestHotFix
         InstalledHotFixes           = $orderedHotFixes
         InstalledHotFixCount        = $orderedHotFixes.Count
+        TotalInstalledHotFixCount   = $totalHotFixCount
+        MaximumHotFixes             = if ($MaximumHotFixes -gt 0) { $MaximumHotFixes } else { $null }
+        Truncated                   = ($totalHotFixCount -gt $orderedHotFixes.Count)
         ApplicableUpdatesEvaluated  = $false
         ComplianceEvaluated         = $false
         ScanInitiated               = $false

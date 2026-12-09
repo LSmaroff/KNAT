@@ -59,7 +59,14 @@ function New-KNATEndpointHealthData {
         })
     }
 
-    $coverage = if ($sourcesAvailable.Count -eq 3) { 'Complete' } elseif ($sourcesAvailable.Count -gt 0) { 'Partial' } else { 'None' }
+    # Coverage is Complete only when both checks were actually evaluated. Hardware data without a
+    # system-drive value (for example after a failed Win32_LogicalDisk query) or restart evidence
+    # whose every check failed (State 'Unknown') leaves a check unevaluated. Restart State
+    # 'Partial' counts as evaluated: it is normal where no ConfigMgr client is installed.
+    $diskEvaluated = ($null -ne $systemDriveFreePercent)
+    $restartState = if ($null -eq $PendingRestartData) { $null } else { [string](Get-KNATObjectPropertyValue -InputObject $PendingRestartData -Name 'State') }
+    $restartEvaluated = ($null -ne $PendingRestartData -and $restartState -ne 'Unknown')
+    $coverage = if ($diskEvaluated -and $restartEvaluated) { 'Complete' } elseif ($sourcesAvailable.Count -gt 0) { 'Partial' } else { 'None' }
     $state = 'Healthy'
     if (@($findings | Where-Object Severity -eq 'Critical').Count -gt 0) { $state = 'Critical' }
     elseif (@($findings | Where-Object Severity -eq 'Warning').Count -gt 0) { $state = 'Warning' }

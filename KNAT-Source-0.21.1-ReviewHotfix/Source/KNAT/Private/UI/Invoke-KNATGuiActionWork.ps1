@@ -7,6 +7,7 @@ function Invoke-KNATGuiActionWork {
         passed as text and re-created here, so it never runs in the window's runspace. Only
         the variables named in -Variables are visible to it. An $ActionPayload hashtable is
         available for values the window needs after completion (for example a loaded plan).
+        Text the body puts in $ActionPayload.Warnings is added to the outcome notice.
 
         Normalization, notices, the display limit, Table display rows, and JSON text are all
         produced here so that large results do not stall the window. The function always
@@ -53,6 +54,19 @@ function Invoke-KNATGuiActionWork {
 
         $results = @(ConvertTo-KNATGuiResultCollection -InputObject $rawResults)
         $notice = Get-KNATGuiResultNotice -InputObject $rawResults
+        # A body can hand warnings it captured (for example a reader's skipped incomplete final
+        # line) to the notice through $ActionPayload.Warnings instead of adding a result row.
+        if ($actionPayload.ContainsKey('Warnings')) {
+            $payloadNotices = New-Object 'System.Collections.Generic.List[string]'
+            if (-not [string]::IsNullOrWhiteSpace($notice)) { $payloadNotices.Add($notice) }
+            foreach ($payloadWarning in @($actionPayload['Warnings'])) {
+                $payloadWarningText = [string]$payloadWarning
+                if (-not [string]::IsNullOrWhiteSpace($payloadWarningText) -and -not $payloadNotices.Contains($payloadWarningText.Trim())) {
+                    $payloadNotices.Add($payloadWarningText.Trim())
+                }
+            }
+            if ($payloadNotices.Count -gt 0) { $notice = [string]($payloadNotices.ToArray() -join ' ') }
+        }
         if ($DisplayLimit -gt 0 -and $results.Count -gt $DisplayLimit) {
             $results = @($results | Select-Object -First $DisplayLimit)
             $displayNotice = "The GUI displayed the first $DisplayLimit rows. Refine the filter for a smaller result set."
@@ -64,7 +78,8 @@ function Invoke-KNATGuiActionWork {
         $outcome.Notice = $notice
         $outcome.DisplayRows = @(ConvertTo-KNATGuiDisplayRow -InputObject $results)
         if ($results.Count -gt 0) {
-            $outcome.JsonText = [string]($results | ConvertTo-Json -Depth 12)
+            # -InputObject keeps one result a JSON array; piping would unroll it.
+            $outcome.JsonText = [string](ConvertTo-Json -InputObject @($results) -Depth 12)
         }
     }
     catch [System.Management.Automation.PipelineStoppedException] {
@@ -83,7 +98,7 @@ function Invoke-KNATGuiActionWork {
         $outcome.RawResults = @()
         $outcome.Results = @($errorRow)
         $outcome.DisplayRows = @(ConvertTo-KNATGuiDisplayRow -InputObject @($errorRow))
-        $outcome.JsonText = [string](@($errorRow) | ConvertTo-Json -Depth 4)
+        $outcome.JsonText = [string](ConvertTo-Json -InputObject @($errorRow) -Depth 4)
         $outcome.Notice = $null
     }
 

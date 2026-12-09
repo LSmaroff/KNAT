@@ -1,6 +1,6 @@
 # Kirtland NIPR Admin Tool (KNAT)
 
-This cumulative 0.21.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0.
+This cumulative 0.21.1 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0.
 
 Current capabilities include:
 
@@ -17,6 +17,41 @@ Current capabilities include:
 
 The local self-test does not contact another endpoint. Remote inventory is available
 through CIM over WSMan but requires operational validation on authorized systems.
+
+## 0.21.1 code-review hotfix
+
+This release fixes the defects found in a full code review of 0.21.0. It does not add workspaces or commands: the module still exports 60 commands, DRA stays parked and disabled, and every 0.21.0 control, validation rule and confirmation is still there. `CHANGELOG.md` lists every fix. The changes most likely to matter to an operator:
+
+- **GUI stability.** A background action that fails before it returns rows no longer closes the window or leaves it busy. In PowerShell 7 the process exits normally after the window is closed during a run. An action that completes with warnings shows an amber status instead of green, and configuration warnings appear once at startup in Session History and the status bar.
+- **Native LDAP.** Text attributes are no longer returned as byte arrays, an empty search no longer adds a blank first row, and `whenCreated`, `whenChanged` and never-set FILETIME values read correctly. Primary-group nesting, contacts, foreign security principals and ranged attributes (for example `member` above 1500 values) are handled.
+- **Operation history.** Results and progress can be read while an operation is still writing them. A line that is still being written, a line damaged by an interrupted write, or a tail of NUL bytes left by a power loss, is skipped with one warning, and the other records stay readable. A run that ends early is recorded as `Interrupted` instead of staying `Running` or reporting `Completed`.
+- **Target rows.** `Import-KNATTarget` reports `RowNumber` as the physical line on which each record starts, counting comment lines, blank lines and quoted fields that span lines. `-ComputerNameColumn` is honoured even when the file also has `ComputerName`, `DnsHostName` or `Name` columns. For direct input, an object's `RowNumber` is used only when it is a positive whole number; otherwise it is kept in `Metadata`.
+- **DNS and ICMP checks** show the underlying failure reason on Windows PowerShell 5.1.
+- **Configuration.** Domain profiles may leave out `server` and `preferredProvider`. Relative configuration paths are resolved against the PowerShell location. Values of the wrong type are reported as field errors. When the user configuration is invalid and the last-valid copy is used, the DRA gates stay closed at their shipped values.
+- **CSV exports** (GUI export and health reports) put an apostrophe before text that starts with =, +, -, @, a tab or a line break, so spreadsheet programs do not run it as a formula.
+- **DRA group moves.** A batch stops submitting after the first `SubmissionFailedOrUnknown` row and records the remaining rows as `NotSubmitted`. `Stop-KNATOperation` stops a batch between rows. The DRA gates open only for the Boolean value `true`. The GUI binds a plan to the file it was imported from and requires a change ticket and a reason before validation.
+- **Launcher.** KNAT starts from folders whose path contains `[` or `]`, and a damaged `Application\Current.json` is reported by name.
+
+Data-contract changes. No property was removed or renamed:
+
+- `KNAT.AD.ObjectDetail` is now schema 1.1, with `TruncatedAttributes` and `Warnings`. Each multi-valued attribute is capped at `ActiveDirectory.maximumResultLimit` (500 by default).
+- `KNAT.AD.GroupMemberRecord.ObjectType` can also be `Contact`, `ForeignSecurityPrincipal`, another directory class name, or `Unknown`. Managed service accounts are reported as `Computer`.
+- `KNAT.WindowsUpdateStatus` gains `TotalInstalledHotFixCount`, `MaximumHotFixes` and `Truncated`.
+- `KNAT.EventInventory`, `KNAT.LogonEventInventory` and `KNAT.WindowsUpdateEventInventory` gain `Truncated`. `KNAT.SessionInventory` gains `RawSessionText` and `Warnings`, and on the quser.exe fallback its `SessionCount`, `ActiveSessionCount` and `DisconnectedSessionCount` are `$null` (unknown); each `KNAT.SessionRecord` then carries `RawText`.
+- In `KNAT.PrinterRecord`, `Default`, `Local`, `Network` and `WorkOffline` are `$null` when unknown, and `Default` is always `$null` for remote computers.
+- An inventory result's `Data` gains a `Warnings` string array when the collector reported warnings and `Data` had no warning property of its own.
+- DRA group-move plan items gain `ImportValidationErrors`. Group-move rows can end `NotSubmitted`, and operations can end `Interrupted`.
+- Logs, saved results, GUI JSON exports and health JSON reports store dates as ISO 8601 text with their offset in both PowerShell editions.
+
+`Source\KNAT\Config\README.md` lists the configuration settings that are checked but not yet applied, and the fixed execution bounds.
+
+Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
+
+- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 467 tests, and all 467 pass in both hosts.
+- Self-tests: `Tests\Invoke-KNATAllSelfTests.ps1` prints 170 PASS messages (158 foundation and 12 runtime) in both hosts.
+- `.\Launcher\KNAT.ps1 -Mode Gui -NoGuiShow -PassThru` succeeds in both hosts.
+
+Both suites run live read-only inventory queries of the local computer, including BitLocker status. On the development PC BitLocker is turned off. The BitLocker query failed or timed out there for 0.20.0 and 0.21.0, but it now completes. Confirm it on a workstation with BitLocker turned on.
 
 ## 0.21.0 Ember GUI look
 
@@ -110,6 +145,14 @@ DRA source remains in the module for later development but is not active in the 
 configuration. Support bundles must use local file-system paths and should be reviewed
 under organizational handling and release procedures before sharing.
 
+Since 0.21.1, with `-IncludeLogs`, `logs.json` is always a JSON array. It holds the most
+recent events (up to `-LogTail`) from the newest 7 days of application logs, including the
+`%TEMP%\KNAT\Logs\Application` fallback log, and `README.txt` in the bundle lists the event
+count and the dates included. Log events and saved results store dates as ISO 8601 text
+with the UTC offset in both PowerShell editions. `Get-KNATLog` still reads older Windows
+PowerShell 5.1 lines, returns every `Timestamp` as local time, skips damaged lines with one
+warning instead of failing, and never leaves the log file locked.
+
 ```powershell
 Get-KNATDiagnosticSnapshot
 Export-KNATSupportBundle -Path '.\KNAT-Support.zip'
@@ -163,6 +206,13 @@ operational evidence for triage, not compliance certification. The interface doe
 an update or security scan, invoke client actions, repair, install, restart, or remediate.
 CSV health reports omit management-server names; network, URI, provider-qualified, wildcard,
 and mapped-network report paths remain rejected by the existing exporter.
+
+Since 0.21.1, CSV rows from the six single-component health commands fill only that
+component's columns and leave `OverallState` blank; a consolidated assessment fills every
+column. CSV text that begins with =, +, -, @, a tab, or a line break is prefixed with an
+apostrophe so spreadsheet programs show it as text; JSON is unchanged. Session-only
+PowerShell drive letters are resolved to the folder they map to before the local-path
+checks, and drive letters that are not local Windows drives are rejected.
 
 Automated validation without opening a window:
 
@@ -312,6 +362,10 @@ Adds Blocks 57 through 60 while retaining the validated 0.9.1 foundation:
 
 The GUI introduces no new public commands. Endpoint and directory actions remain
 read-only. GUI export rejects UNC, URI, provider-qualified, and mapped-network paths.
+Since 0.21.1, in GUI CSV exports a text cell that starts with =, +, -, @, a tab, a
+carriage return, or a line feed gets a leading apostrophe so spreadsheet programs show it
+as text. Numbers and plain signed numbers such as - or -1 are unchanged, and the JSON
+export keeps the original values.
 
 Automated validation without opening a window:
 
@@ -413,13 +467,16 @@ PASS messages (136 total), and Pester Passed: 86, Failed: 0.
 
 Corrects a strict-mode `IndexOutOfRangeException` when Windows Update status is converted with no installed-hotfix rows. An empty result now produces `LatestInstalledHotFix = $null` and an empty `InstalledHotFixes` collection. No public interface or collection behavior changed.
 
-## Windows validation
+## Early Windows validation (historical)
+
+The count in this section belongs to an early release. The expected result for the current
+release is in the 0.21.1 section at the top of this file.
 
 ```powershell
 pwsh.exe -NoProfile -File .\Tests\Invoke-KNATAllSelfTests.ps1
 ```
 
-Expected result: 138 [PASS] messages and no terminating errors.
+Expected result at the time: 138 [PASS] messages and no terminating errors.
 
 Windows PowerShell 5.1:
 
@@ -482,6 +539,13 @@ Adds bounded TCP/UDP endpoint inventory, generic Windows event-log queries, a
 Security-log logon preset, and a Windows Update Client event preset. Event queries
 use source-side filters and MaxEvents limits. Network connection inventory does not
 perform reverse DNS and does not modify connections or owning processes.
+
+Since 0.21.1 `Get-KNATLogonEvent -InteractiveOnly` selects logon types 2, 7, 10, and 11
+in the Security-log query itself, so MaxEvents no longer hides interactive logons behind
+newer network logons, and event results set `Truncated` when more matching
+events existed than MaxEvents. In network connection inventory, a filter value that
+matches nothing returns no rows. `State`, `RemoteAddress`, and `RemotePort` filter TCP
+connections only, so UDP endpoints are not returned when one of them is used.
 
 Windows validation:
 
@@ -615,7 +679,13 @@ stale user/computer reports; administrative-account and organizational-mailbox
 discovery; and local JSON DRA request artifacts. Stale reports use replicated
 `lastLogonTimestamp` and identify that approximation in their response. The DRA
 command does not submit a request or modify Active Directory, and it rejects
-password, credential, token, and other sensitive parameter names.
+password, credential, token, and other sensitive parameter names. Since 0.21.1 a
+name is sensitive when it contains password, passphrase, smartcardpin, pincode,
+token, secret, credential, recoverykey, recoverypassword, privatekey, apikey,
+accesskey, authorization, or cookie (any case, anywhere in the name), or when `pin`
+or `pins` is its own word (PIN, UserPin, pin_code) or the name ends in `pin`. Names
+that merely contain the letters p-i-n, such as DesktopInteract or Ping, are accepted
+and no longer redacted from logs.
 
 Windows validation:
 

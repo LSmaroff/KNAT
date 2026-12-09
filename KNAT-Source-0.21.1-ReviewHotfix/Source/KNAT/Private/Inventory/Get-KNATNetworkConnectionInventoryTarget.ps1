@@ -26,12 +26,28 @@ function Get-KNATNetworkConnectionInventoryTarget {
             $Context = New-KNATCimQueryContext -Target $Target -TimeoutSeconds $TimeoutSeconds
         }
 
+        # The NetTCPIP CDXML cmdlets write a CmdletizationQuery_NotFound_<Property> error for each
+        # filter value that matches nothing. That means no rows for that value, not a failed query.
+        # Any other error is rethrown unchanged so access-denied and timeout classification still work.
+        $assertQuerySucceeded = {
+            param([AllowNull()][object]$QueryErrors)
+            foreach ($queryError in @($QueryErrors)) {
+                if ($null -eq $queryError) { continue }
+                $errorId = if ($queryError -is [System.Management.Automation.ErrorRecord]) { [string]$queryError.FullyQualifiedErrorId } else { '' }
+                if ($errorId -notlike 'CmdletizationQuery_NotFound*') { throw $queryError }
+            }
+        }
+        # UDP endpoints have no state and no remote endpoint, so they can never match the
+        # TCP-only State, RemoteAddress and RemotePort filters.
+        $tcpOnlyFilter = ($State.Count -gt 0 -or $RemoteAddress.Count -gt 0 -or $RemotePort.Count -gt 0)
+
         $tcpRows = @()
         $udpRows = @()
         if ($Protocol -in @('Any', 'Tcp')) {
             $tcpCommand = Get-Command -Name Get-NetTCPConnection -ErrorAction SilentlyContinue
             if ($null -ne $tcpCommand) {
-                $parameters = @{ ErrorAction = 'Stop' }
+                $tcpQueryErrors = $null
+                $parameters = @{ ErrorAction = 'SilentlyContinue'; ErrorVariable = 'tcpQueryErrors' }
                 if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
                 if ($State.Count -gt 0) { $parameters.State = $State }
                 if ($LocalAddress.Count -gt 0) { $parameters.LocalAddress = $LocalAddress }
@@ -40,6 +56,7 @@ function Get-KNATNetworkConnectionInventoryTarget {
                 if ($RemotePort.Count -gt 0) { $parameters.RemotePort = $RemotePort }
                 if ($OwningProcess.Count -gt 0) { $parameters.OwningProcess = $OwningProcess }
                 $tcpRows = @(Get-NetTCPConnection @parameters)
+                & $assertQuerySucceeded $tcpQueryErrors
             }
             else {
                 $tcpRows = @(Invoke-KNATCimQuery -Context $Context -Namespace 'root/StandardCimv2' -ClassName 'MSFT_NetTCPConnection')
@@ -53,15 +70,17 @@ function Get-KNATNetworkConnectionInventoryTarget {
             $queryCount++
         }
 
-        if ($Protocol -in @('Any', 'Udp')) {
+        if ($Protocol -in @('Any', 'Udp') -and -not $tcpOnlyFilter) {
             $udpCommand = Get-Command -Name Get-NetUDPEndpoint -ErrorAction SilentlyContinue
             if ($null -ne $udpCommand) {
-                $parameters = @{ ErrorAction = 'Stop' }
+                $udpQueryErrors = $null
+                $parameters = @{ ErrorAction = 'SilentlyContinue'; ErrorVariable = 'udpQueryErrors' }
                 if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
                 if ($LocalAddress.Count -gt 0) { $parameters.LocalAddress = $LocalAddress }
                 if ($LocalPort.Count -gt 0) { $parameters.LocalPort = $LocalPort }
                 if ($OwningProcess.Count -gt 0) { $parameters.OwningProcess = $OwningProcess }
                 $udpRows = @(Get-NetUDPEndpoint @parameters)
+                & $assertQuerySucceeded $udpQueryErrors
             }
             else {
                 $udpRows = @(Invoke-KNATCimQuery -Context $Context -Namespace 'root/StandardCimv2' -ClassName 'MSFT_NetUDPEndpoint')
@@ -91,7 +110,10 @@ function Get-KNATNetworkConnectionInventoryTarget {
                         $owner = $null
                         if ($IncludeOwner) {
                             try {
-                                $ownerResult = Invoke-CimMethod -InputObject $process -MethodName 'GetOwner' -ErrorAction Stop
+                                $ownerParameters = @{ InputObject = $process; MethodName = 'GetOwner'; ErrorAction = 'Stop' }
+                                $ownerTimeout = Get-KNATCimOperationTimeout -Context $Context
+                                if ($null -ne $ownerTimeout) { $ownerParameters.OperationTimeoutSec = $ownerTimeout }
+                                $ownerResult = Invoke-CimMethod @ownerParameters
                                 if ([uint32]$ownerResult.ReturnValue -eq 0 -and -not [string]::IsNullOrWhiteSpace([string]$ownerResult.User)) {
                                     $owner = if ([string]::IsNullOrWhiteSpace([string]$ownerResult.Domain)) {
                                         [string]$ownerResult.User

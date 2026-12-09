@@ -159,8 +159,11 @@ function Show-KNATMainWindowCore {
     if ($controls.DRARequestTypeComboBox.Items.Count -gt 0) {
         $controls.DRARequestTypeComboBox.SelectedIndex = 0
     }
-    $draEnabled = [bool]$effectiveConfiguration.DRA.enabled
-    $draGroupMoveEnabled = ($draEnabled -and [bool]$effectiveConfiguration.DRA.allowGroupMove)
+    # A DRA gate is open only when it is the Boolean true, as in the DRA commands; text such
+    # as 'false' or any other value keeps it closed.
+    $draEnabled = ($effectiveConfiguration.DRA.enabled -is [bool] -and $effectiveConfiguration.DRA.enabled)
+    $draGroupMoveEnabled = ($draEnabled -and $effectiveConfiguration.DRA.allowGroupMove -is [bool] -and $effectiveConfiguration.DRA.allowGroupMove)
+    $draInstallPromptAllowed = ($draEnabled -and $effectiveConfiguration.DRA.allowInstallPrompt -is [bool] -and $effectiveConfiguration.DRA.allowInstallPrompt)
     $controls.DRAWorkspaceTabItem.IsEnabled = $draEnabled
     $controls.DRAWorkspaceTabItem.Header = if ($draEnabled) { 'DRA' } else { 'DRA (Parked)' }
     if ($draEnabled) {
@@ -188,6 +191,8 @@ function Show-KNATMainWindowCore {
         DRAProvider       = $null
         DRAPromptShown    = $false
         DRAGroupMovePlan  = $null
+        DRAGroupMovePlanPathText = $null
+        DRAGroupMoveImportedPlan = $null
         DRAGroupMoveExecuted = $false
         DRAGroupMoveInputsDirty = $false
         DRAGroupMoveInputGeneration = 0
@@ -256,16 +261,39 @@ function Show-KNATMainWindowCore {
         if ($Milliseconds -lt 60000) { return ('{0:0.0} s' -f ($Milliseconds / 1000)) }
         return ([timespan]::FromMilliseconds($Milliseconds)).ToString('hh\:mm\:ss')
     }
+    # A group-move plan belongs to the path text it was imported from. It can be validated,
+    # previewed or executed only while the path box still shows that text, so a changed path
+    # always needs a new import.
+    $draPlanMatchesPath = {
+        ($null -ne $state.DRAGroupMovePlan) -and ($null -ne $state.DRAGroupMoveImportedPlan) -and
+        ($null -ne $state.DRAGroupMovePlanPathText) -and
+        (([string]$controls.DRAGroupMovePathTextBox.Text).Trim() -ceq [string]$state.DRAGroupMovePlanPathText)
+    }
+    # Preview and execution need the online-validated plan of the file shown, unchanged inputs,
+    # and a ticket and reason on every move that would be submitted.
+    $draPlanReadyForExecution = {
+        if (-not (& $draPlanMatchesPath) -or $state.DRAGroupMoveInputsDirty) { return $false }
+        $plan = $state.DRAGroupMovePlan
+        if ([string]$plan.ValidationMode -ne 'Online' -or -not [bool]$plan.ReadyForExecution) { return $false }
+        foreach ($item in @($plan.Items)) {
+            if ([bool]$item.EligibleForExecution -and
+                ([string]::IsNullOrWhiteSpace([string]$item.Ticket) -or [string]::IsNullOrWhiteSpace([string]$item.Reason))) {
+                return $false
+            }
+        }
+        return $true
+    }
     $refreshDraGroupMoveControls = {
-        $hasPlan = ($null -ne $state.DRAGroupMovePlan)
-        $onlineReady = ($hasPlan -and -not $state.DRAGroupMoveInputsDirty -and [string]$state.DRAGroupMovePlan.ValidationMode -eq 'Online' -and [bool]$state.DRAGroupMovePlan.ReadyForExecution)
-        $controls.DRAGroupMoveBrowseButton.IsEnabled = $draEnabled
-        $controls.DRAGroupMoveImportButton.IsEnabled = $draEnabled
-        $controls.DRAGroupMoveOfflineValidateButton.IsEnabled = ($draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
-        $controls.DRAGroupMoveOnlineValidateButton.IsEnabled = ($draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
-        $controls.DRAGroupMoveWhatIfButton.IsEnabled = ($draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
-        $controls.DRAGroupMoveExecuteButton.IsEnabled = ($draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
-        $controls.DRAGroupMoveRefreshOperationButton.IsEnabled = ($null -ne $state.DRAGroupMoveOperationId)
+        $idle = -not $state.ActionRunning
+        $hasPlan = [bool](& $draPlanMatchesPath)
+        $onlineReady = [bool](& $draPlanReadyForExecution)
+        $controls.DRAGroupMoveBrowseButton.IsEnabled = ($idle -and $draEnabled)
+        $controls.DRAGroupMoveImportButton.IsEnabled = ($idle -and $draEnabled)
+        $controls.DRAGroupMoveOfflineValidateButton.IsEnabled = ($idle -and $draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveOnlineValidateButton.IsEnabled = ($idle -and $draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveWhatIfButton.IsEnabled = ($idle -and $draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveExecuteButton.IsEnabled = ($idle -and $draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveRefreshOperationButton.IsEnabled = ($idle -and $null -ne $state.DRAGroupMoveOperationId)
     }
     $refreshOperationControls = {
         $operationIdText = [string]$controls.OperationsOperationIdTextBox.Text
@@ -319,7 +347,8 @@ function Show-KNATMainWindowCore {
         $controls.ResultDataGrid.ItemsSource = $null
         $controls.ResultDataGrid.ItemsSource = @($DisplayRows)
         if ([string]::IsNullOrEmpty($JsonText)) {
-            $JsonText = if ($results.Count -eq 0) { '[]' } else { [string]($results | ConvertTo-Json -Depth 12) }
+            # -InputObject keeps one result a JSON array; piping would unroll it.
+            $JsonText = if ($results.Count -eq 0) { '[]' } else { [string](ConvertTo-Json -InputObject @($results) -Depth 12) }
         }
         $controls.OutputTextBox.Text = $JsonText
         $controls.OutputTextBox.ScrollToHome()
@@ -507,17 +536,16 @@ function Show-KNATMainWindowCore {
             'ImportFailed' { "Import failed: $moduleLabel. $($Provider.Reason)" }
             default { 'Missing: DRA PowerShell Extensions were not found on this computer.' }
         }
-        $integrationEnabled = [bool]$effectiveConfiguration.DRA.enabled
-        $controls.DRAQueryButton.IsEnabled = ($integrationEnabled -and [bool]$Provider.Installed -and -not $state.ActionRunning)
-        $controls.DRAInstallModuleButton.IsEnabled = ($integrationEnabled -and [bool]$effectiveConfiguration.DRA.allowInstallPrompt -and -not $state.ActionRunning)
-        $controls.DRACheckModuleButton.IsEnabled = ($integrationEnabled -and -not $state.ActionRunning)
+        $controls.DRAQueryButton.IsEnabled = ($draEnabled -and [bool]$Provider.Installed -and -not $state.ActionRunning)
+        $controls.DRAInstallModuleButton.IsEnabled = ($draInstallPromptAllowed -and -not $state.ActionRunning)
+        $controls.DRACheckModuleButton.IsEnabled = ($draEnabled -and -not $state.ActionRunning)
     }
     $promptDraInstall = {
-        if (-not [bool]$effectiveConfiguration.DRA.enabled) {
+        if (-not $draEnabled) {
             & $writeStatus 'DRA PowerShell integration is disabled in effective configuration.'
             return
         }
-        if (-not [bool]$effectiveConfiguration.DRA.allowInstallPrompt) {
+        if (-not $draInstallPromptAllowed) {
             & $writeStatus 'The DRA installer prompt is disabled by effective configuration.'
             return
         }
@@ -559,7 +587,7 @@ function Show-KNATMainWindowCore {
             & $writeStatus "DRA installer launch failed: $message" -Tone Bad
         }
     }
-    if ([bool]$effectiveConfiguration.DRA.enabled) {
+    if ($draEnabled) {
         $initialDraProvider = Get-KNATDRAProvider
         & $updateDraProviderStatus -Provider $initialDraProvider
     }
@@ -582,6 +610,14 @@ function Show-KNATMainWindowCore {
     & $refreshDraGroupMoveControls
     & $refreshOperationControls
     $controls.OperationsRootTextBox.ToolTip = "Leave blank for the default KNAT Operations folder ($(Get-KNATOperationRoot)). A custom folder must already exist on a local drive; network, mapped-network, and wildcard paths are rejected."
+
+    # Configuration warnings (for example a user configuration that was not applied) are shown
+    # once at startup, as a Session History row and in the status bar. They never block the window.
+    $configurationNotice = Get-KNATGuiConfigurationNotice -Configuration $Configuration
+    if (-not [string]::IsNullOrWhiteSpace($configurationNotice)) {
+        & $addHistory -Action 'Configuration' -Status 'Warning' -RecordCount 0 -Message $configurationNotice
+        & $writeStatus "Configuration loaded with warnings. $configurationNotice" -Tone Warn -Lead 'Configuration'
+    }
 
     # Inputs that apply to the selected inventory view, assessment, or report are enabled;
     # the others keep their values but are disabled and are not validated.
@@ -928,6 +964,20 @@ function Show-KNATMainWindowCore {
             RequestRoot      = $requestRoot
         }
     }
+    # The GUI group-move workflow requires a change ticket and a reason. Validation always
+    # passes both, so they replace per-row CSV values and a cleared box can never fall back
+    # to a value from an earlier validation.
+    $getDraGroupMoveJustification = {
+        $ticketText = [string]$controls.DRAGroupMoveTicketTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($ticketText)) {
+            & $failInput $controls.DRAGroupMoveTicketTextBox 'Enter the change ticket for this group-move plan.'
+        }
+        $reasonText = [string]$controls.DRAGroupMoveReasonTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($reasonText)) {
+            & $failInput $controls.DRAGroupMoveReasonTextBox 'Enter the reason for this group-move plan.'
+        }
+        return [pscustomobject]@{ Ticket = $ticketText.Trim(); Reason = $reasonText.Trim() }
+    }
 
     $actionButtons = @(
         $controls.SummaryButton, $controls.HealthButton, $controls.EndpointInventoryButton,
@@ -950,8 +1000,9 @@ function Show-KNATMainWindowCore {
     # -Action      the work body. It runs in the worker, in the KNAT module scope, and sees
     #              only the -Variables passed to it plus $ActionPayload (a hashtable it can fill
     #              for -OnComplete). It must not touch $controls or $state.
-    # -OnComplete  runs on the window thread after the outcome is shown, with the outcome and
-    #              -Context. Use it for state that depends on the result.
+    # -OnComplete  runs once on the window thread after the outcome is shown (also when showing
+    #              it failed), with the outcome and -Context. Use it for state that depends on
+    #              the result.
     # -NotCancellable  for actions that write or submit; Cancel and Esc are unavailable and the
     #              window cannot be closed until they finish.
     $actionTimer = New-Object Windows.Threading.DispatcherTimer
@@ -977,8 +1028,8 @@ function Show-KNATMainWindowCore {
         }
         if (-not $Busy) {
             $controls.DRACreateButton.IsEnabled = ($draEnabled -and $controls.DRARequestTypeComboBox.Items.Count -gt 0)
-            $controls.DRACheckModuleButton.IsEnabled = ($draEnabled -and [bool]$effectiveConfiguration.DRA.enabled)
-            $controls.DRAInstallModuleButton.IsEnabled = ($draEnabled -and [bool]$effectiveConfiguration.DRA.allowInstallPrompt)
+            $controls.DRACheckModuleButton.IsEnabled = $draEnabled
+            $controls.DRAInstallModuleButton.IsEnabled = $draInstallPromptAllowed
             $controls.DRAQueryButton.IsEnabled = $false
             if ($null -ne $state.DRAProvider) { & $updateDraProviderStatus -Provider $state.DRAProvider }
             & $refreshDraGroupMoveControls
@@ -987,55 +1038,77 @@ function Show-KNATMainWindowCore {
             $controls.ExportButton.IsEnabled = ($state.LastResults.Count -gt 0)
         }
     }
+    # Shows an outcome, applies it, and always leaves the busy state. The run is marked finished
+    # first, so a failure while showing the result cannot leave the window refusing new actions.
+    # Showing and applying are guarded separately: OnComplete runs once even when showing the
+    # result fails, because it holds state such as a submitted group-move batch. Every error is
+    # reported in the status bar instead of escaping the WPF handler (an escaping error would
+    # end ShowDialog and the whole session).
     $completeAction = {
         param([Parameter(Mandatory)][object]$Outcome)
         $actionTimer.Stop()
         $actionName = [string]$state.ActionName
         $onComplete = $state.ActionOnComplete
         $context = $state.ActionContext
-        $elapsedMilliseconds = ([datetimeoffset]::Now - $state.ActionStartedAt).TotalMilliseconds
-        $durationText = & $formatDuration $elapsedMilliseconds
+        $startedAt = $state.ActionStartedAt
         $state.ActionRunning = $false
         $state.ActionOnComplete = $null
         $state.ActionContext = $null
         $state.CancelRequested = $false
         $state.ActionCount++
         $state.LastAction = $actionName
-        $timeText = [datetime]::Now.ToString('HH:mm:ss')
-        switch ([string]$Outcome.Status) {
-            'Completed' {
-                $results = @($Outcome.Results)
-                $notice = [string]$Outcome.Notice
-                $summary = '{0}{1}{2} row(s){1}{3}{1}{4}' -f $actionName, $separator, $results.Count, $timeText, $durationText
-                if ($results.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($notice)) { $summary = "$summary$($separator)see notice" }
-                & $setResults -Value $results -DisplayRows @($Outcome.DisplayRows) -JsonText ([string]$Outcome.JsonText) -Summary $summary -Lead $actionName
-                $historyMessage = if ([string]::IsNullOrWhiteSpace($notice)) { 'Action completed.' } else { "Action completed. $notice" }
-                & $addHistory -Action $actionName -Status 'Completed' -RecordCount $results.Count -Message $historyMessage -Duration $durationText
-                $statusMessage = "$actionName completed with $($results.Count) result(s) in $durationText."
-                if (-not [string]::IsNullOrWhiteSpace($notice)) {
-                    $statusMessage = "$statusMessage $notice"
+        try {
+            $durationText = & $formatDuration (([datetimeoffset]::Now - $startedAt).TotalMilliseconds)
+            $timeText = [datetime]::Now.ToString('HH:mm:ss')
+            switch ([string]$Outcome.Status) {
+                'Completed' {
+                    $results = @($Outcome.Results)
+                    $notice = [string]$Outcome.Notice
+                    $summary = '{0}{1}{2} row(s){1}{3}{1}{4}' -f $actionName, $separator, $results.Count, $timeText, $durationText
+                    if ($results.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($notice)) { $summary = "$summary$($separator)see notice" }
+                    & $setResults -Value $results -DisplayRows @($Outcome.DisplayRows) -JsonText ([string]$Outcome.JsonText) -Summary $summary -Lead $actionName
+                    $historyMessage = if ([string]::IsNullOrWhiteSpace($notice)) { 'Action completed.' } else { "Action completed. $notice" }
+                    & $addHistory -Action $actionName -Status 'Completed' -RecordCount $results.Count -Message $historyMessage -Duration $durationText
+                    $statusMessage = "$actionName completed with $($results.Count) result(s) in $durationText."
+                    # A notice (warnings, truncation, incomplete results) marks the outcome Warn.
+                    $completedTone = 'Ok'
+                    if (-not [string]::IsNullOrWhiteSpace($notice)) {
+                        $statusMessage = "$statusMessage $notice"
+                        $completedTone = 'Warn'
+                    }
+                    & $writeStatus $statusMessage -Tone $completedTone -Lead $actionName
                 }
-                & $writeStatus $statusMessage -Tone Ok -Lead $actionName
-            }
-            'Cancelled' {
-                $message = [string]$Outcome.ErrorMessage
-                & $addHistory -Action $actionName -Status 'Cancelled' -RecordCount 0 -Message $message -Duration $durationText
-                $statusMessage = "$actionName was cancelled after $durationText. The previous results are still shown."
-                if ($message -ne 'The action was cancelled.') { $statusMessage = "$statusMessage $message" }
-                & $writeStatus $statusMessage -Tone Warn -Lead $actionName
-            }
-            default {
-                $message = [string]$Outcome.ErrorMessage
-                $errorRows = @($Outcome.PSObject.Properties['Results'] | Where-Object { $null -ne $_.Value } | ForEach-Object { $_.Value })
-                if ($errorRows.Count -eq 0) {
-                    $errorRows = @([pscustomobject]@{ Action = $actionName; Status = 'Failed'; ErrorType = 'KNAT.GuiWorker'; ErrorMessage = $message })
+                'Cancelled' {
+                    $message = [string]$Outcome.ErrorMessage
+                    & $addHistory -Action $actionName -Status 'Cancelled' -RecordCount 0 -Message $message -Duration $durationText
+                    $statusMessage = "$actionName was cancelled after $durationText. The previous results are still shown."
+                    if ($message -ne 'The action was cancelled.') { $statusMessage = "$statusMessage $message" }
+                    & $writeStatus $statusMessage -Tone Warn -Lead $actionName
                 }
-                & $setResults -Value $errorRows -Summary ('{0}{1}failed{1}{2}' -f $actionName, $separator, $timeText) -Lead $actionName
-                $controls.ExportButton.IsEnabled = $false
-                $state.LastResults = @()
-                & $addHistory -Action $actionName -Status 'Failed' -RecordCount 0 -Message $message -Duration $durationText
-                & $writeStatus "$actionName failed: $message" -Tone Bad -Lead $actionName
+                default {
+                    $message = [string]$Outcome.ErrorMessage
+                    # Outcomes built outside the worker (it could not start, it failed, or its
+                    # result could not be read) carry no Results property.
+                    $errorRows = @()
+                    $resultsProperty = $Outcome.PSObject.Properties['Results']
+                    if ($null -ne $resultsProperty -and $null -ne $resultsProperty.Value) {
+                        $errorRows = @($resultsProperty.Value | Where-Object { $null -ne $_ })
+                    }
+                    if ($errorRows.Count -eq 0) {
+                        $errorRows = @([pscustomobject]@{ Action = $actionName; Status = 'Failed'; ErrorType = 'KNAT.GuiWorker'; ErrorMessage = $message })
+                    }
+                    & $setResults -Value $errorRows -Summary ('{0}{1}failed{1}{2}' -f $actionName, $separator, $timeText) -Lead $actionName
+                    $controls.ExportButton.IsEnabled = $false
+                    $state.LastResults = @()
+                    & $addHistory -Action $actionName -Status 'Failed' -RecordCount 0 -Message $message -Duration $durationText
+                    & $writeStatus "$actionName failed: $message" -Tone Bad -Lead $actionName
+                }
             }
+        }
+        catch {
+            # Nothing is thrown from here, so OnComplete and the finally below always run.
+            $showMessage = "$actionName finished, but the window could not show the result: $($_.Exception.Message)"
+            try { & $writeStatus $showMessage -Tone Bad -Lead $actionName } catch { $null = $_ }
         }
         try {
             if ($null -ne $onComplete) {
@@ -1043,7 +1116,8 @@ function Show-KNATMainWindowCore {
             }
         }
         catch {
-            & $writeStatus "$actionName finished, but the window could not apply the result: $($_.Exception.Message)" -Tone Bad -Lead $actionName
+            $applyMessage = "$actionName finished, but the window could not apply the result: $($_.Exception.Message)"
+            try { & $writeStatus $applyMessage -Tone Bad -Lead $actionName } catch { $null = $_ }
         }
         finally {
             & $setBusy $false
@@ -1621,7 +1695,8 @@ function Show-KNATMainWindowCore {
 
     # Group-move readiness is invalidated by any change to path, ticket, or reason. Because
     # validation now runs in the background, every change also advances a generation counter;
-    # a validation that finishes after an edit leaves the plan marked dirty.
+    # a validation that finishes after an edit leaves the plan marked dirty. A changed path
+    # also unbinds the plan ($draPlanMatchesPath), so only a new import makes it usable again.
     $invalidateDraGroupMoveValidation = {
         param([string]$Message)
         $state.DRAGroupMoveInputGeneration++
@@ -1642,13 +1717,22 @@ function Show-KNATMainWindowCore {
         if ($state.DRAGroupMoveInputGeneration -ne [int]$Context.Generation) {
             $state.DRAGroupMoveInputsDirty = $true
             $controls.DRAGroupMoveConfirmationTextBox.Text = ''
-            $controls.DRAGroupMoveStatusText.Text = 'The plan path, ticket, or reason changed while validation was running. Re-run validation before preview or execution.'
+            $controls.DRAGroupMoveStatusText.Text = if (& $draPlanMatchesPath) {
+                'The plan path, ticket, or reason changed while validation was running. Re-run validation before preview or execution.'
+            }
+            else {
+                'The plan path changed while the action was running. Select Import to re-import the plan.'
+            }
             return $false
         }
         $state.DRAGroupMoveInputsDirty = $false
         return $true
     }
     $controls.DRAGroupMoveBrowseButton.Add_Click({
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first." -Lead ([string]$state.ActionName)
+            return
+        }
         $dialog = New-Object Microsoft.Win32.OpenFileDialog
         $dialog.Title = 'Select DRA group-move CSV plan'
         $dialog.Filter = 'CSV document (*.csv)|*.csv'
@@ -1659,6 +1743,12 @@ function Show-KNATMainWindowCore {
         }
     })
     $controls.DRAGroupMoveImportButton.Add_Click({
+        # Checked before anything is reset, so a refused import keeps the current plan and
+        # operation ID.
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first." -Lead ([string]$state.ActionName)
+            return
+        }
         $path = & $prepareInput 'Import DRA Group-Move Plan' {
             $planPathText = [string]$controls.DRAGroupMovePathTextBox.Text
             if ([string]::IsNullOrWhiteSpace($planPathText)) {
@@ -1667,6 +1757,8 @@ function Show-KNATMainWindowCore {
             $planPathText.Trim()
         }
         $state.DRAGroupMovePlan = $null
+        $state.DRAGroupMovePlanPathText = $null
+        $state.DRAGroupMoveImportedPlan = $null
         $state.DRAGroupMoveExecuted = $false
         $state.DRAGroupMoveInputsDirty = $false
         $state.DRAGroupMoveOperationId = $null
@@ -1680,51 +1772,70 @@ function Show-KNATMainWindowCore {
             $plan = Import-KNATDRAGroupMovePlan -Path $path
             $ActionPayload.Plan = $plan
             @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $plan)
-        } -Variables @{ path = $path } -Context @{ Generation = $state.DRAGroupMoveInputGeneration } -OnComplete {
+        } -Variables @{ path = $path } -Context @{ Generation = $state.DRAGroupMoveInputGeneration; PathText = $path } -OnComplete {
             param($Outcome, $Context)
             if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
-                $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
-                $controls.DRAGroupMoveStatusText.Text = "Imported plan $($state.DRAGroupMovePlan.PlanId): $($state.DRAGroupMovePlan.RowCount) row(s), $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.NoOpCount) no-op."
-                $null = & $applyDraValidationGeneration $Context
+                if (([string]$controls.DRAGroupMovePathTextBox.Text).Trim() -cne [string]$Context.PathText) {
+                    $controls.DRAGroupMoveStatusText.Text = 'The plan path changed while the plan was importing. Select Import again.'
+                }
+                else {
+                    $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
+                    $state.DRAGroupMoveImportedPlan = $Outcome.Payload['Plan']
+                    $state.DRAGroupMovePlanPathText = [string]$Context.PathText
+                    $controls.DRAGroupMoveStatusText.Text = "Imported plan $($state.DRAGroupMovePlan.PlanId): $($state.DRAGroupMovePlan.RowCount) row(s), $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.NoOpCount) no-op."
+                    $null = & $applyDraValidationGeneration $Context
+                }
             }
             & $refreshDraGroupMoveControls
         }
     })
+    # Plan-level validation errors (DRA disabled, provider not ready, too many rows) belong to no
+    # row, so the group-move status shows them.
+    $getDraPlanErrorText = {
+        param([AllowNull()][object]$Plan)
+        if ($null -eq $Plan) { return '' }
+        $errorsProperty = $Plan.PSObject.Properties['ValidationErrors']
+        if ($null -eq $errorsProperty -or $null -eq $errorsProperty.Value) { return '' }
+        return ((@($errorsProperty.Value) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { ([string]$_).Trim() }) -join ' ')
+    }
+    # Both validations start from the imported plan, never from an earlier validation, so the
+    # CSV values and import-time errors are the only carry-over.
     $controls.DRAGroupMoveOfflineValidateButton.Add_Click({
-        if ($null -eq $state.DRAGroupMovePlan) { & $writeStatus 'Import a DRA group-move plan first.'; return }
+        if (-not (& $draPlanMatchesPath)) { & $writeStatus 'Import the DRA group-move plan shown in the path box first.' -Tone Warn; return }
+        $justification = & $prepareInput 'Validate DRA Group-Move Plan Offline' $getDraGroupMoveJustification
+        if ($null -eq $justification) { return }
         & $runAction 'Validate DRA Group-Move Plan Offline' {
-            $parameters = @{ Plan=$plan; Configuration=$Configuration }
-            if (-not [string]::IsNullOrWhiteSpace($ticket)) { $parameters.Ticket = $ticket.Trim() }
-            if (-not [string]::IsNullOrWhiteSpace($reason)) { $parameters.Reason = $reason.Trim() }
-            $validatedPlan = Test-KNATDRAGroupMovePlan @parameters
+            $validatedPlan = Test-KNATDRAGroupMovePlan -Plan $plan -Ticket $ticket -Reason $reason -Configuration $Configuration
             $ActionPayload.Plan = $validatedPlan
             @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $validatedPlan)
         } -Variables @{
-            plan = $state.DRAGroupMovePlan; Configuration = $Configuration
-            ticket = [string]$controls.DRAGroupMoveTicketTextBox.Text; reason = [string]$controls.DRAGroupMoveReasonTextBox.Text
+            plan = $state.DRAGroupMoveImportedPlan; Configuration = $Configuration
+            ticket = [string]$justification.Ticket; reason = [string]$justification.Reason
         } -Context @{ Generation = $state.DRAGroupMoveInputGeneration } -OnComplete {
             param($Outcome, $Context)
             if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
                 $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
                 if (& $applyDraValidationGeneration $Context) {
-                    $controls.DRAGroupMoveStatusText.Text = "Offline validation complete: $($state.DRAGroupMovePlan.ValidCount) valid, $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.EligibleCount) eligible. Online validation is still required for execution."
+                    $statusText = "Offline validation complete: $($state.DRAGroupMovePlan.ValidCount) valid, $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.EligibleCount) eligible. Online validation is still required for execution."
+                    $planErrorText = & $getDraPlanErrorText $state.DRAGroupMovePlan
+                    if (-not [string]::IsNullOrWhiteSpace($planErrorText)) { $statusText = "$statusText Plan-level errors: $planErrorText" }
+                    $controls.DRAGroupMoveStatusText.Text = $statusText
                 }
             }
             & $refreshDraGroupMoveControls
         }
     })
     $controls.DRAGroupMoveOnlineValidateButton.Add_Click({
-        if ($null -eq $state.DRAGroupMovePlan) { & $writeStatus 'Import a DRA group-move plan first.'; return }
+        if (-not (& $draPlanMatchesPath)) { & $writeStatus 'Import the DRA group-move plan shown in the path box first.' -Tone Warn; return }
+        $justification = & $prepareInput 'Validate DRA Group-Move Plan Online' $getDraGroupMoveJustification
+        if ($null -eq $justification) { return }
         & $runAction 'Validate DRA Group-Move Plan Online' {
-            $parameters = @{ Plan=$plan; Online=$true; Configuration=$Configuration }
-            if (-not [string]::IsNullOrWhiteSpace($ticket)) { $parameters.Ticket = $ticket.Trim() }
-            if (-not [string]::IsNullOrWhiteSpace($reason)) { $parameters.Reason = $reason.Trim() }
-            $validatedPlan = Test-KNATDRAGroupMovePlan @parameters
+            $validatedPlan = Test-KNATDRAGroupMovePlan -Plan $plan -Online -Ticket $ticket -Reason $reason -Configuration $Configuration
             $ActionPayload.Plan = $validatedPlan
             @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $validatedPlan)
         } -Variables @{
-            plan = $state.DRAGroupMovePlan; Configuration = $Configuration
-            ticket = [string]$controls.DRAGroupMoveTicketTextBox.Text; reason = [string]$controls.DRAGroupMoveReasonTextBox.Text
+            plan = $state.DRAGroupMoveImportedPlan; Configuration = $Configuration
+            ticket = [string]$justification.Ticket; reason = [string]$justification.Reason
         } -Context @{ Generation = $state.DRAGroupMoveInputGeneration } -OnComplete {
             param($Outcome, $Context)
             if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
@@ -1735,7 +1846,11 @@ function Show-KNATMainWindowCore {
                         $controls.DRAGroupMoveStatusText.Text = "Online validation passed for $($state.DRAGroupMovePlan.EligibleCount) move(s). For actual execution, type exactly: $phrase"
                     }
                     else {
-                        $controls.DRAGroupMoveStatusText.Text = "Online validation did not authorize execution. Invalid rows: $($state.DRAGroupMovePlan.InvalidCount). Review the displayed plan and validation errors."
+                        $planErrorText = & $getDraPlanErrorText $state.DRAGroupMovePlan
+                        $reasonText = if ([string]::IsNullOrWhiteSpace($planErrorText)) { 'Review the row validation errors.' } else { "Plan-level reasons: $planErrorText" }
+                        $statusText = "Online validation did not authorize execution. Invalid rows: $($state.DRAGroupMovePlan.InvalidCount). $reasonText"
+                        $controls.DRAGroupMoveStatusText.Text = $statusText
+                        & $writeStatus $statusText -Tone Warn
                     }
                 }
             }
@@ -1743,7 +1858,7 @@ function Show-KNATMainWindowCore {
         }
     })
     $controls.DRAGroupMoveWhatIfButton.Add_Click({
-        if ($null -eq $state.DRAGroupMovePlan -or $state.DRAGroupMoveInputsDirty -or -not [bool]$state.DRAGroupMovePlan.ReadyForExecution) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
+        if (-not (& $draPlanReadyForExecution)) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
         & $runAction 'Preview DRA Group Moves (-WhatIf)' {
             @(Invoke-KNATDRAGroupMove -Plan $plan -Configuration $Configuration -WhatIf -Confirm:$false)
         } -Variables @{ plan = $state.DRAGroupMovePlan; Configuration = $Configuration } -NotCancellable -OnComplete {
@@ -1758,7 +1873,8 @@ function Show-KNATMainWindowCore {
         }
     })
     $controls.DRAGroupMoveExecuteButton.Add_Click({
-        if ($null -eq $state.DRAGroupMovePlan -or $state.DRAGroupMoveInputsDirty -or -not [bool]$state.DRAGroupMovePlan.ReadyForExecution) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
+        if ($state.DRAGroupMoveExecuted) { & $writeStatus 'This plan was already submitted for execution. Import and validate the plan again before another execution.' -Tone Warn; return }
+        if (-not (& $draPlanReadyForExecution)) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
         if (-not (Test-KNATGuiDRAGroupMoveConfirmation -Plan $state.DRAGroupMovePlan -ConfirmationText ([string]$controls.DRAGroupMoveConfirmationTextBox.Text))) {
             $expected = Get-KNATGuiDRAGroupMoveConfirmationText -Plan $state.DRAGroupMovePlan
             & $writeStatus "Execution blocked. Type the exact case-sensitive confirmation phrase: $expected" -Tone Warn
@@ -1772,6 +1888,15 @@ function Show-KNATMainWindowCore {
             [Windows.MessageBoxImage]::Warning
         )
         if ($confirmation -ne [Windows.MessageBoxResult]::Yes) { & $writeStatus 'DRA group-move execution canceled. No move was submitted.'; return }
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first. No move was submitted." -Lead ([string]$state.ActionName)
+            return
+        }
+        # Defence in depth: the plan counts as executed and the typed phrase is cleared as soon
+        # as the batch is handed to the worker, not only when OnComplete runs, so Execute cannot
+        # come back on for the same plan. Only a new import resets this.
+        $state.DRAGroupMoveExecuted = $true
+        $controls.DRAGroupMoveConfirmationTextBox.Text = ''
         & $runAction 'Execute DRA Group Moves' {
             $moveResults = @(Invoke-KNATDRAGroupMove -Plan $plan -Configuration $Configuration -Confirm:$false)
             $moveResults
@@ -1784,10 +1909,10 @@ function Show-KNATMainWindowCore {
                     $controls.DRAGroupMoveOperationIdTextBox.Text = $state.DRAGroupMoveOperationId.ToString('D')
                 }
                 $state.DRAGroupMoveExecuted = $true
-                $controls.DRAGroupMoveStatusText.Text = 'Execution attempt completed. Review every per-row status. MovedVerificationFailed and SubmissionFailedOrUnknown require operator investigation; KNAT performs no automatic retry or rollback.'
+                $controls.DRAGroupMoveStatusText.Text = 'Execution attempt completed. Review every per-row status. MovedVerificationFailed and SubmissionFailedOrUnknown require operator investigation. After a SubmissionFailedOrUnknown row KNAT submits no further rows and records them as NotSubmitted. KNAT performs no automatic retry or rollback.'
             }
             else {
-                $controls.DRAGroupMoveStatusText.Text = 'Execution did not start or complete. Review the failure status; no automatic retry was attempted.'
+                $controls.DRAGroupMoveStatusText.Text = 'Execution did not start or complete. Review the failure status; no automatic retry was attempted. Import and validate the plan again before another execution.'
             }
             & $refreshDraGroupMoveControls
         }
@@ -1795,9 +1920,16 @@ function Show-KNATMainWindowCore {
     $controls.DRAGroupMoveRefreshOperationButton.Add_Click({
         if ($null -eq $state.DRAGroupMoveOperationId) { & $writeStatus 'No submitted GUI group-move operation is available to refresh.'; return }
         & $runAction 'Refresh DRA Group-Move Operation' {
-            $operation = @(Get-KNATOperation -OperationId $operationId)
-            $progress = @(Get-KNATOperationProgress -OperationId $operationId)
-            $operationResults = @(Get-KNATOperationResult -OperationId $operationId)
+            # A reader warning (an incomplete final JSONL line it skipped) goes to the GUI
+            # notice; in the worker it would otherwise reach no one.
+            $operationWarnings = $null
+            $progressWarnings = $null
+            $resultWarnings = $null
+            $operation = @(Get-KNATOperation -OperationId $operationId -WarningVariable operationWarnings -WarningAction SilentlyContinue)
+            $progress = @(Get-KNATOperationProgress -OperationId $operationId -WarningVariable progressWarnings -WarningAction SilentlyContinue)
+            $operationResults = @(Get-KNATOperationResult -OperationId $operationId -WarningVariable resultWarnings -WarningAction SilentlyContinue)
+            $ActionPayload.Warnings = @(@($operationWarnings) + @($progressWarnings) + @($resultWarnings) |
+                Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
             @($operation + $progress + $operationResults)
         } -Variables @{ operationId = $state.DRAGroupMoveOperationId } -OnComplete {
             param($Outcome, $Context)
@@ -1872,6 +2004,8 @@ function Show-KNATMainWindowCore {
         & $clearAllInvalid
         $state.LastHealthResults = @()
         $state.DRAGroupMovePlan = $null
+        $state.DRAGroupMovePlanPathText = $null
+        $state.DRAGroupMoveImportedPlan = $null
         $state.DRAGroupMoveExecuted = $false
         $state.DRAGroupMoveInputsDirty = $false
         $state.DRAGroupMoveOperationId = $null
@@ -2144,8 +2278,12 @@ function Show-KNATMainWindowCore {
             $nameText = New-Object Windows.Controls.TextBlock
             $nameText.Text = [string]$recent.Name
             $nameText.FontFamily = $window.Resources['MonoFont']
+            # The menu grows up to its maximum width; a longer name ends in an ellipsis and the
+            # full name is in the tooltip.
+            $nameText.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
             $recentItem = New-Object Windows.Controls.MenuItem
             $recentItem.Header = $nameText
+            $recentItem.ToolTip = [string]$recent.Name
             $recentItem.InputGestureText = 'last used {0}' -f $recent.UsedAt.ToString('HH:mm')
             $recentItem.Tag = [string]$recent.Name
             [Windows.Automation.AutomationProperties]::SetName($recentItem, [string]$recent.Name)
@@ -2462,7 +2600,9 @@ function Show-KNATMainWindowCore {
     $ui.ShortcutSheetScrim.Add_MouseLeftButtonDown({ & $closeOverlay })
 
     # Window keys: F1 and Ctrl+K toggle their overlays; Ctrl+1 to Ctrl+8 select a workspace tab.
-    # This handler comes before the Esc-to-cancel handler below, so Esc closes an overlay first.
+    # Esc closes an open overlay here, in the tunneling (Preview) pass. Esc-to-cancel below is a
+    # bubbling KeyDown handler, so an overlay closes first and a control that uses Esc itself
+    # (an open drop-down) gets the key before a run is cancelled.
     $window.Add_PreviewKeyDown({
         $keyArgs = $args[1]
         $modifiers = [Windows.Input.Keyboard]::Modifiers
@@ -2502,9 +2642,10 @@ function Show-KNATMainWindowCore {
             }
         }
     })
-    $window.Add_PreviewKeyDown({
+    # Esc is taken only when the run can be cancelled; otherwise it is left to other handlers.
+    $window.Add_KeyDown({
         $keyArgs = $args[1]
-        if ($keyArgs.Key -eq [Windows.Input.Key]::Escape -and $state.ActionRunning) {
+        if ($keyArgs.Key -eq [Windows.Input.Key]::Escape -and $state.ActionRunning -and $state.ActionCancellable) {
             & $requestCancel
             $keyArgs.Handled = $true
         }
@@ -2535,8 +2676,8 @@ function Show-KNATMainWindowCore {
     })
     $window.Add_ContentRendered({
         if (-not $state.DRAPromptShown -and
-            [bool]$effectiveConfiguration.DRA.enabled -and
-            [bool]$effectiveConfiguration.DRA.allowInstallPrompt -and
+            $draEnabled -and
+            $draInstallPromptAllowed -and
             $null -ne $state.DRAProvider -and
             [bool]$state.DRAProvider.InstallerRequired) {
             & $promptDraInstall

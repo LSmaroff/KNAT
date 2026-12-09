@@ -1,5 +1,7 @@
 function Resolve-KNATADGroupDistinguishedNames {
-    [CmdletBinding()][OutputType([pscustomobject[]])]
+    # Returns Records (resolved groups) and Failures (DistinguishedName and Message for each
+    # DN that no provider could resolve). One unreadable group must not discard the others.
+    [CmdletBinding()][OutputType([pscustomobject])]
     param (
         [Parameter(Mandatory)][object]$DomainProfile,
         [AllowEmptyCollection()][string[]]$DistinguishedName=@(),
@@ -19,17 +21,20 @@ function Resolve-KNATADGroupDistinguishedNames {
         }
         if (-not $exists) { $unique.Add($dn) }
     }
-    if ($unique.Count -eq 0) { return @() }
+    $records=New-Object System.Collections.Generic.List[object]
+    $failures=New-Object System.Collections.Generic.List[object]
+    if ($unique.Count -eq 0) {
+        return [pscustomobject]@{ Records=$records.ToArray(); Failures=$failures.ToArray() }
+    }
 
     $properties=@(
         'distinguishedName','objectGUID','cn','displayName','sAMAccountName',
         'groupType','mail','managedBy','description','whenCreated','whenChanged'
     )
     $providers=@(Select-KNATADProvider -Provider $Provider)
-    $records=New-Object System.Collections.Generic.List[object]
 
     foreach ($dn in $unique) {
-        if ($records.Count -ge $ResultLimit) { break }
+        if (($records.Count + $failures.Count) -ge $ResultLimit) { break }
         $resolved=$null
         $providerErrors=New-Object System.Collections.Generic.List[string]
 
@@ -73,7 +78,6 @@ function Resolve-KNATADGroupDistinguishedNames {
             }
             catch {
                 $providerErrors.Add("Provider $candidate failed for '$dn'. $($_.Exception.Message)")
-                if ($Provider -ne 'Auto') { throw }
             }
             finally {
                 if ($null -ne $entry) {
@@ -84,9 +88,13 @@ function Resolve-KNATADGroupDistinguishedNames {
         }
 
         if ($null -eq $resolved) {
-            throw ('Unable to resolve a direct group membership. ' + ($providerErrors -join ' '))
+            $failures.Add([pscustomobject]@{
+                DistinguishedName=$dn
+                Message=('Unable to resolve a direct group membership. ' + ($providerErrors -join ' '))
+            })
+            continue
         }
         $records.Add($resolved)
     }
-    return $records.ToArray()
+    return [pscustomobject]@{ Records=$records.ToArray(); Failures=$failures.ToArray() }
 }

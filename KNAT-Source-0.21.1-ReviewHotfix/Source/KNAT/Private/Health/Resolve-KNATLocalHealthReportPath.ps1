@@ -34,6 +34,20 @@ function Resolve-KNATLocalHealthReportPath {
     if ([string]::IsNullOrWhiteSpace($extension)) { $candidate += $expectedExtension }
     elseif ($extension -ine $expectedExtension) { throw "The report path extension must be $expectedExtension for format $Format." }
 
+    # Resolve PowerShell drive names (for example a session-only New-PSDrive rooted at a share)
+    # to the real file-system path, so the checks below validate the location that is written.
+    $providerInfo = $null
+    $psDriveInfo = $null
+    try {
+        $candidate = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($candidate, [ref]$providerInfo, [ref]$psDriveInfo)
+    }
+    catch {
+        throw "The health report drive could not be validated as local: $([IO.Path]::GetPathRoot($candidate))"
+    }
+    if ($null -eq $providerInfo -or $providerInfo.Name -ne 'FileSystem') {
+        throw 'Health reports must be written to a local file-system path.'
+    }
+
     $fullPath = [IO.Path]::GetFullPath($candidate)
     $fullPathHasNetworkPrefix = (
         $fullPath.Length -ge 2 -and
@@ -55,6 +69,9 @@ function Resolve-KNATLocalHealthReportPath {
     }
     if ($driveInfo.DriveType -eq [IO.DriveType]::Network) {
         throw 'Health reports cannot be written to mapped network drives.'
+    }
+    if ($driveInfo.DriveType -eq [IO.DriveType]::NoRootDirectory -or $driveInfo.DriveType -eq [IO.DriveType]::Unknown) {
+        throw "The health report drive could not be validated as local: $driveRoot"
     }
     return $fullPath
 }

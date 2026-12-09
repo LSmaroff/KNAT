@@ -1,22 +1,43 @@
 # KNAT WPF Interface
 
-Version 0.11.0 implements Blocks 53 through 64 of the graphical interface.
+This folder holds the WPF window, `MainWindow.xaml`. Its controller is
+`Private\UI\Show-KNATMainWindowCore.ps1`. `Documentation\UI-DESIGN-GUIDE.md` explains the
+look, the theme resources, and the rules for extending the window.
 
-The WPF window runs in a dedicated single-threaded apartment (STA) runspace and keeps
-all module implementation helpers private. The workspace provides:
+The window runs in a dedicated single-threaded apartment (STA) runspace, and each action runs
+in a background worker so the window stays responsive. All module implementation helpers stay
+private. The window has eight workspace tabs: Endpoint, Health, Directory Search, Directory
+Tools, Directory Reports, Diagnostics, Operations, and DRA (Parked). Results appear in the
+shared Table, JSON, and Session History views.
 
-- an Endpoint tab for one-target computer summary and consolidated health assessment;
-- a Directory Search tab for bounded user, computer, and group name searches;
-- a Directory Tools tab for object detail, membership/member enumeration, and user/computer membership comparison;
-- table and JSON result views with nested directory response collections normalized into individual rows;
-- an in-session action-history view; and
-- operator-selected local JSON or CSV result export.
+Collection, directory, operation-history, and diagnostic-snapshot actions are read-only.
+Directory result limits are bounded to 500 records. Management-server names stay excluded
+unless the operator selects the matching health-assessment option.
 
-Endpoint and directory actions are read-only. Directory result limits are bounded to
-500 records. Group comparison is not supported. Export is the only GUI action that
-writes data, and it rejects UNC paths, URI paths, provider-qualified paths, and mapped
-network drives. Management-server names remain excluded unless the operator explicitly
-selects the corresponding health-assessment option.
+These GUI actions write data or submit changes, and each needs an explicit operator action:
+
+- Export Results writes the shown results to a local JSON or CSV file. The path goes through
+  `Resolve-KNATLocalGuiExportPath`, which rejects UNC (`\\` and `//`), URI,
+  provider-qualified, drive-relative, wildcard, and mapped-network paths. A PowerShell drive
+  is resolved to its real folder first, and drives that cannot be identified as local are
+  rejected. JSON exports are always an array and write dates as ISO 8601 text.
+- Write Health Report (Health tab) writes a local CSV or JSON report under the
+  `Export-KNATHealthReport` path rules.
+- Create Support Bundle (Diagnostics tab) writes a local ZIP under the
+  `Resolve-KNATLocalSupportBundlePath` rules.
+- Create DRA Handoff Artifact, Preview DRA Group Moves (-WhatIf), and Execute DRA Group Moves
+  are on the DRA tab, which stays disabled while `DRA.enabled` is false (the shipped value).
+  Group moves also need `DRA.allowGroupMove`, a validated plan, a change ticket and a reason,
+  and the typed confirmation phrase. A batch stops submitting after the first
+  `SubmissionFailedOrUnknown` row and records the remaining rows as `NotSubmitted`. Each DRA
+  gate opens only for the Boolean value `true`; text such as `"false"` keeps it closed. Once a
+  batch is submitted, Execute stays off and the phrase is cleared for that plan, whatever the
+  outcome; import and validate the plan again before another execution.
+
+The background write and submit actions cannot be cancelled midway, and the window cannot be
+closed until they finish. CSV exports and CSV health reports put an apostrophe in front of
+text that starts with `=`, `+`, `-`, `@`, a tab, or a line break, so spreadsheet programs
+show it as text instead of evaluating it.
 
 Validate WPF availability without opening the window:
 

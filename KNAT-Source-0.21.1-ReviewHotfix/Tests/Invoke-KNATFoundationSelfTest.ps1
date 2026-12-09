@@ -119,6 +119,16 @@ $requiredFiles = @(
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Results\New-KNATErrorRecord.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Results\New-KNATOperation.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Results\New-KNATTargetResult.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Results\ConvertTo-KNATCsvSafeValue.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Configuration\Read-KNATSharedTextFile.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Operations\Read-KNATJsonLinesFile.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Targets\Get-KNATCsvRecordLineNumber.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Paths\Resolve-KNATFileSystemPath.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Configuration\ConvertTo-KNATSafeJsonErrorDetail.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\UI\Get-KNATGuiConfigurationNotice.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\UI\ConvertTo-KNATGuiJsonValue.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Inventory\Get-KNATCimOperationTimeout.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Inventory\ConvertTo-KNATCimTimeoutException.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Support\Get-KNATFileSha256.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Support\Get-KNATModuleIntegrity.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Support\Resolve-KNATLocalSupportBundlePath.ps1')
@@ -259,8 +269,8 @@ $inventoryTestRoot = Join-Path -Path ([IO.Path]::GetTempPath()) -ChildPath ('KNA
 
 $module = $null
 try {
-    $manifestData = Test-ModuleManifest -Path $moduleManifest -ErrorAction Stop
-    $expectedModuleVersion = [version]$manifestData.Version
+    $manifestData = Import-PowerShellDataFile -LiteralPath $moduleManifest
+    $expectedModuleVersion = [version]$manifestData['ModuleVersion']
     Get-Module -Name KNAT -All | Remove-Module -Force -ErrorAction SilentlyContinue
     $module = Import-Module -Name $moduleManifest -Force -PassThru -ErrorAction Stop
 
@@ -674,6 +684,11 @@ try {
         @($hardwareResult.Data.Processors).Count -lt 1) {
         throw 'Local hardware inventory omitted core computer or processor data.'
     }
+    if ($null -eq $hardwareResult.Data.PSObject.Properties['MemoryModules'] -or
+        $null -eq $hardwareResult.Data.PSObject.Properties['FixedDisks'] -or
+        @($hardwareResult.Data.FixedDisks).Count -lt 1) {
+        throw 'Local hardware inventory did not preserve memory-module and fixed-disk collections.'
+    }
 
     $summaryResult = @(Get-KNATComputerSummary -InputObject '.' -ThrottleLimit 1 -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
     if ($null -eq $summaryResult -or -not $summaryResult.Succeeded -or
@@ -684,6 +699,9 @@ try {
         [string]::IsNullOrWhiteSpace([string]$summaryResult.Data.Manufacturer) -or
         $summaryResult.Data.Uptime -isnot [timespan]) {
         throw 'Local computer summary omitted required operating-system or hardware data.'
+    }
+    if ($summaryResult.ReadOnly -ne $true -or $summaryResult.Changed) {
+        throw 'Local computer summary was not read-only.'
     }
     $inventoryOperations = @(Get-KNATOperation -OperationRoot $inventoryTestRoot -Tail 10)
     $inventoryResults = @(Get-ChildItem -LiteralPath $inventoryTestRoot -Filter results.jsonl -File -Recurse)
@@ -778,12 +796,25 @@ try {
         $connectionResult.Data.ConnectionCount -gt 50) {
         throw 'Local network-connection inventory did not return a bounded typed result.'
     }
+    $connectionSourceText = (@(
+        'Source\KNAT\Private\Inventory\Get-KNATNetworkConnectionInventoryTarget.ps1',
+        'Source\KNAT\Public\Inventory\Get-KNATNetworkConnection.ps1'
+    ) | ForEach-Object { [IO.File]::ReadAllText((Join-Path -Path $sourceRoot -ChildPath $_)) }) -join "`n"
+    if ($connectionSourceText -match 'Resolve-DnsName|System\.Net\.Dns|\[Net\.Dns\]|GetHostEntry|GetHostAddresses|GetHostByAddress') {
+        throw 'Network-connection inventory performs a DNS lookup.'
+    }
 
     $eventResult = @(Get-KNATEvent -InputObject '.' -LogName 'System' -StartTime ([datetime]::Now.AddDays(-7)) -MaxEvents 1 -ThrottleLimit 1 -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
     if ($null -eq $eventResult -or -not $eventResult.Succeeded -or
         $eventResult.Data.PSObject.TypeNames -notcontains 'KNAT.EventInventory' -or
         $eventResult.Data.EventCount -gt 1) {
         throw 'Local generic event inventory did not return a bounded typed result.'
+    }
+    $emptyEventStart = [datetime]'2000-01-01T00:00:00'
+    $emptyEventResult = @(Get-KNATEvent -InputObject '.' -LogName 'System' -StartTime $emptyEventStart -EndTime $emptyEventStart.AddMinutes(1) -MaxEvents 1 -ThrottleLimit 1 -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
+    if ($null -eq $emptyEventResult -or -not $emptyEventResult.Succeeded -or
+        $emptyEventResult.Data.EventCount -ne 0) {
+        throw 'An event query with no matching events did not return a successful empty result.'
     }
 
     $securityLogAccessible = $true
@@ -852,6 +883,15 @@ try {
         $updateEventResult.Data.PSObject.TypeNames -notcontains 'KNAT.WindowsUpdateEventInventory' -or
         $updateEventResult.Data.EventCount -gt 1) {
         throw 'Local Windows Update event inventory did not return a bounded typed result.'
+    }
+    foreach ($localResult in @($osResult, $hardwareResult, $summaryResult, $networkResult, $sessionResult,
+            $restartResult, $softwareResult, $processResult, $serviceResult, $printerResult, $printJobResult,
+            $connectionResult, $eventResult, $emptyEventResult, $updateEventResult)) {
+        $transportProperty = $localResult.PSObject.Properties['Transport']
+        $transport = if ($null -eq $transportProperty) { '' } else { [string]$transportProperty.Value }
+        if (-not [string]::IsNullOrEmpty($transport) -and $transport -notlike 'Local*') {
+            throw "Local inventory used the remote transport '$transport'."
+        }
     }
 
 
@@ -969,9 +1009,12 @@ try {
     if ($directoryState.ComputerFilter -notmatch '\(cn=PC-01\)' -or $directoryState.GroupFilter -notmatch '2147483648') { throw 'Computer or group LDAP filter construction failed.' }
     if ($directoryState.EnabledOnlyUserFilter -notmatch '!\(userAccountControl' -or
         $directoryState.DisabledOnlyUserFilter -notmatch '\(userAccountControl' -or
+        $directoryState.DisabledOnlyUserFilter -match '!\(userAccountControl' -or
         $directoryState.EnabledOnlyComputerFilter -notmatch '!\(userAccountControl' -or
         $directoryState.DisabledOnlyComputerFilter -notmatch '\(userAccountControl' -or
+        $directoryState.DisabledOnlyComputerFilter -match '!\(userAccountControl' -or
         $directoryState.MailEnabledGroupFilter -notmatch '\(mail=\*\)' -or
+        $directoryState.MailEnabledGroupFilter -match '!\(mail=\*\)' -or
         $directoryState.MailDisabledGroupFilter -notmatch '!\(mail=\*\)') {
         throw 'Boolean Active Directory filters did not preserve true and false values.'
     }
@@ -1099,6 +1142,11 @@ try {
     foreach ($privateFactoryName in $privateFactoryNames) {
         if ($null -ne (Get-Command -Name $privateFactoryName -ErrorAction SilentlyContinue)) {
             throw "Private result factory was unexpectedly exported: $privateFactoryName"
+        }
+    }
+    foreach ($privateHelperName in @('ConvertTo-KNATCsvSafeValue', 'Read-KNATSharedTextFile', 'Read-KNATJsonLinesFile', 'Get-KNATCsvRecordLineNumber', 'Resolve-KNATFileSystemPath', 'ConvertTo-KNATSafeJsonErrorDetail', 'Get-KNATGuiConfigurationNotice', 'ConvertTo-KNATGuiJsonValue', 'Get-KNATCimOperationTimeout', 'ConvertTo-KNATCimTimeoutException')) {
+        if ($null -ne (Get-Command -Name $privateHelperName -ErrorAction SilentlyContinue)) {
+            throw "Private file helper was unexpectedly exported: $privateHelperName"
         }
     }
 
@@ -1397,7 +1445,8 @@ if (-not $guiCoreSource.Contains('New-KNATDRARequest') -or
     -not $guiCoreSource.Contains('.DRA.requestTypes')) {
     throw 'The GUI DRA handoff workflow is missing confirmation, effective configuration, or local artifact creation wiring.'
 }
-if (-not $guiCoreSource.Contains("if ([bool]`$effectiveConfiguration.DRA.enabled)") -or
+if (-not $guiCoreSource.Contains('$draEnabled = ($effectiveConfiguration.DRA.enabled -is [bool] -and $effectiveConfiguration.DRA.enabled)') -or
+    -not $guiCoreSource.Contains('if ($draEnabled) {') -or
     -not $guiCoreSource.Contains('No provider discovery or installation prompt was performed.') -or
     -not $guiXaml.OuterXml.Contains('Header="DRA (Parked)"') -or
     -not $guiCoreSource.Contains('Add_ContentRendered')) {
@@ -1634,6 +1683,7 @@ foreach ($prohibitedGuiCommand in @('Set-ADUser', 'Set-ADComputer', 'Set-ADGroup
         $nativeLdapSearchSource.Contains('.FindAll()') -or
         -not $nativeLdapSearchSource.Contains('System.DirectoryServices.Protocols.LdapConnection') -or
         -not $nativeLdapSearchSource.Contains('SendRequest($request, $remaining)') -or
+        -not $nativeLdapSearchSource.Contains('$null = $request.Controls.Add($pageControl)') -or
         -not $nativeLdapSearchSource.Contains('$connection.Timeout = $clientTimeout') -or
         -not $providerSelectionSource.Contains("'NativeLdap' { @('NativeLdap', 'ActiveDirectoryModule') }") -or
         -not $directorySearchSource.Contains('-PreferredProvider $DomainProfile.PreferredProvider') -or
@@ -1673,7 +1723,7 @@ foreach ($prohibitedGuiCommand in @('Set-ADUser', 'Set-ADComputer', 'Set-ADGroup
         }
     }
     if ($nextDirectoryState.OuFilter -notmatch '\\2a\\28A\\29' -or $nextDirectoryState.Ou.ObjectGuid -ne $nextDirectoryState.Guid) { throw 'Organizational-unit discovery helpers failed.' }
-    if ($nextDirectoryState.DisabledFilter -notmatch 'userAccountControl' -or $nextDirectoryState.StaleFilter -notmatch 'lastLogonTimestamp<=' -or $nextDirectoryState.Report.DaysSinceLastLogon -lt 119) { throw 'Account-report helpers failed.' }
+    if ($nextDirectoryState.DisabledFilter -notmatch '\(userAccountControl:1\.2\.840\.113556\.1\.4\.803:=2\)' -or $nextDirectoryState.DisabledFilter -match '!\(userAccountControl' -or $nextDirectoryState.StaleFilter -notmatch 'lastLogonTimestamp<=' -or $nextDirectoryState.Report.DaysSinceLastLogon -lt 119) { throw 'Account-report helpers failed.' }
     if ($nextDirectoryState.AdminFilter -notmatch 'sAMAccountName=\*\.adw' -or @($nextDirectoryState.Admin.DetectionReasons).Count -ne 2) { throw 'Administrative-account discovery helpers failed.' }
     if ($nextDirectoryState.MailboxFilter -notmatch 'employeeType=G' -or $nextDirectoryState.Mailbox.DelegateCount -ne 2) { throw 'Organizational-mailbox discovery helpers failed.' }
     if ($nextDirectoryState.SafeRequest.SubmissionState -ne 'NotSubmitted' -or -not $nextDirectoryState.SecretRejected) { throw 'DRA request validation failed.' }
@@ -1703,9 +1753,9 @@ foreach ($prohibitedGuiCommand in @('Set-ADUser', 'Set-ADComputer', 'Set-ADGroup
     if (@($draSynthetic).Count -ne 1 -or $draSynthetic.Data.DisplayName -ne 'Synthetic DRA User' -or -not $draSynthetic.Data.VisibleOnly) { throw 'Synthetic DRA read-only query normalization failed.' }
     $badInstaller=Join-Path $configurationTestRoot 'not-an-installer.txt'
     Set-Content -LiteralPath $badInstaller -Value 'synthetic'
-    $badInstallerRejected=$false
-    try { $null=& $module { param($Path) Start-KNATDRAInstaller -InstallerPath $Path -Confirm:$false } $badInstaller } catch { $badInstallerRejected=$true }
-    if (-not $badInstallerRejected) { throw 'Unsupported DRA installer media was accepted.' }
+    $badInstallerMessage=''
+    try { $null=& $module { param($Path) Start-KNATDRAInstaller -InstallerPath $Path -Confirm:$false -WhatIf } $badInstaller } catch { $badInstallerMessage=$_.Exception.Message }
+    if ($badInstallerMessage -notlike '*must be an MSI or EXE*') { throw 'Unsupported DRA installer media was accepted.' }
 
     $movePlanPath = Join-Path $configurationTestRoot 'synthetic-moves.csv'
     @'

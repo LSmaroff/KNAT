@@ -20,5 +20,14 @@ function Invoke-KNATCimQuery {
     if ($Property.Count -gt 0) { $parameters.Property = $Property }
     if (-not [string]::IsNullOrWhiteSpace($Filter)) { $parameters.Filter = $Filter }
     if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
-    return Get-CimInstance @parameters
+    $operationTimeout = Get-KNATCimOperationTimeout -Context $Context
+    if ($null -ne $operationTimeout) { $parameters.OperationTimeoutSec = $operationTimeout }
+    try {
+        return Get-CimInstance @parameters
+    }
+    catch {
+        $timeoutException = ConvertTo-KNATCimTimeoutException -ErrorRecord $_ -Context $Context
+        if ($null -ne $timeoutException) { throw $timeoutException }
+        throw
+    }
 }

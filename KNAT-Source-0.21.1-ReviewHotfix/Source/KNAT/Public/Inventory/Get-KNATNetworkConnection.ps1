@@ -7,6 +7,17 @@ function Get-KNATNetworkConnection {
         Retrieves current TCP connections and UDP endpoints without changing
         connection or process state. Process names are included by default;
         process owners require explicit selection. Reverse DNS is not performed.
+        A filter value that matches nothing returns no rows instead of failing.
+
+    .PARAMETER State
+        TCP connection states to return. TCP only: when State, RemoteAddress, or
+        RemotePort is used, UDP endpoints are not returned.
+
+    .PARAMETER RemoteAddress
+        Remote addresses to match. TCP only; see State.
+
+    .PARAMETER RemotePort
+        Remote ports to match. TCP only; see State.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]

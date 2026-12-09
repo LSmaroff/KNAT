@@ -54,8 +54,15 @@ function Get-KNATGuiOperationDetail {
             # failures. Scan a bounded window of unsuccessful rows (one extra row
             # shows whether older rows exist), keep only failure rows, then show
             # the latest sample of those.
-            $unsuccessful = @(Get-KNATOperationResult -OperationRoot $root -OperationId $operationId -Succeeded $false -Tail ($FailedTargetScanLimit + 1) |
+            # A skipped incomplete final line is reported as a warning; show it in the GUI
+            # notice instead of the host.
+            $readerWarnings = $null
+            $unsuccessful = @(Get-KNATOperationResult -OperationRoot $root -OperationId $operationId -Succeeded $false -Tail ($FailedTargetScanLimit + 1) `
+                -WarningVariable readerWarnings -WarningAction SilentlyContinue |
                 Where-Object { $null -ne $_ })
+            foreach ($readerWarning in @($readerWarnings)) {
+                if ($null -ne $readerWarning) { $warnings.Add([string]$readerWarning.Message) }
+            }
             if ($unsuccessful.Count -gt $FailedTargetScanLimit) {
                 $scanTruncated = $true
                 $unsuccessful = @($unsuccessful | Select-Object -Last $FailedTargetScanLimit)

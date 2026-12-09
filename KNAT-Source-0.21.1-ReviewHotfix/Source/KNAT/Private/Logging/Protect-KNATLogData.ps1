@@ -21,11 +21,14 @@ function Protect-KNATLogData {
     if ($InputObject -is [byte[]]) {
         return '[BINARY DATA OMITTED: {0} BYTES]' -f $InputObject.Length
     }
+    # Persist dates as ISO 8601 text with their offset. Windows PowerShell 5.1 would otherwise
+    # write "\/Date(ms)\/", which drops the offset and reads back as UTC.
+    if ($InputObject -is [datetimeoffset] -or $InputObject -is [datetime]) {
+        return $InputObject.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
+    }
     if ($InputObject -is [string] -or
         $InputObject -is [char] -or
         $InputObject -is [bool] -or
-        $InputObject -is [datetime] -or
-        $InputObject -is [datetimeoffset] -or
         $InputObject -is [timespan] -or
         $InputObject -is [guid] -or
         $InputObject.GetType().IsPrimitive -or
@@ -47,7 +50,9 @@ function Protect-KNATLogData {
         return $dictionary
     }
 
-    if ($InputObject -is [pscustomobject]) {
+    # [pscustomobject] means PSObject, which also matches any PSObject-wrapped array, enum, or
+    # .NET object and would keep none of its values.
+    if ($InputObject -is [System.Management.Automation.PSCustomObject]) {
         $dictionary = [ordered]@{}
         foreach ($property in $InputObject.PSObject.Properties) {
             if ($property.MemberType -ne [System.Management.Automation.PSMemberTypes]::NoteProperty) {

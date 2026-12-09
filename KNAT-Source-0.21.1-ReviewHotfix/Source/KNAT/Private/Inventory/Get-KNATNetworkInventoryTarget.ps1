@@ -49,7 +49,9 @@ function Get-KNATNetworkInventoryTarget {
                 $adapter = $adapterMap[[string]$configuration.Index]
             }
 
-            $allAddresses = @($configuration.IPAddress)
+            # CIM returns $null for an unset array property, and @($null) has one element. Drop
+            # null and blank entries so an adapter without a gateway has an empty DefaultGateways.
+            $allAddresses = @($configuration.IPAddress | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
             $ipv4 = @($allAddresses | Where-Object { $_ -match '^\d{1,3}(?:\.\d{1,3}){3}$' })
             $ipv6 = @($allAddresses | Where-Object { $_ -match ':' })
             $record = [pscustomobject]@{
@@ -66,9 +68,9 @@ function Get-KNATNetworkInventoryTarget {
                 DhcpServer         = [string]$configuration.DHCPServer
                 IPv4Addresses      = $ipv4
                 IPv6Addresses      = $ipv6
-                Subnets            = @($configuration.IPSubnet)
-                DefaultGateways    = @($configuration.DefaultIPGateway)
-                DnsServers         = @($configuration.DNSServerSearchOrder)
+                Subnets            = @($configuration.IPSubnet | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+                DefaultGateways    = @($configuration.DefaultIPGateway | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+                DnsServers         = @($configuration.DNSServerSearchOrder | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
                 DnsDomain          = [string]$configuration.DNSDomain
                 DnsHostName        = [string]$configuration.DNSHostName
                 ServiceName        = [string]$configuration.ServiceName
@@ -79,17 +81,24 @@ function Get-KNATNetworkInventoryTarget {
             $records.Add($record)
         }
 
+        # Prefer the first usable IPv4 address of an adapter that has an IPv4 default gateway, then
+        # any usable IPv4 address. Loopback and link-local (APIPA) addresses are never primary.
+        $ipv4Pattern = '^\d{1,3}(?:\.\d{1,3}){3}$'
         $primary = $null
         foreach ($record in $records) {
-            if ($record.DefaultGateways.Count -gt 0 -and $record.IPv4Addresses.Count -gt 0) {
-                $primary = $record.IPv4Addresses[0]
+            $ipv4Gateways = @($record.DefaultGateways | Where-Object { [string]$_ -match $ipv4Pattern -and [string]$_ -ne '0.0.0.0' })
+            if ($ipv4Gateways.Count -eq 0) { continue }
+            $usable = @($record.IPv4Addresses | Where-Object { $_ -notmatch '^127\.' -and $_ -notmatch '^169\.254\.' })
+            if ($usable.Count -gt 0) {
+                $primary = [string]$usable[0]
                 break
             }
         }
         if ($null -eq $primary) {
-            $primary = @($records | ForEach-Object { $_.IPv4Addresses } | Where-Object {
+            $fallback = @($records | ForEach-Object { $_.IPv4Addresses } | Where-Object {
                 $_ -notmatch '^127\.' -and $_ -notmatch '^169\.254\.'
-            } | Select-Object -First 1)[0]
+            } | Select-Object -First 1)
+            if ($fallback.Count -gt 0) { $primary = [string]$fallback[0] }
         }
 
         $data = [pscustomobject]@{

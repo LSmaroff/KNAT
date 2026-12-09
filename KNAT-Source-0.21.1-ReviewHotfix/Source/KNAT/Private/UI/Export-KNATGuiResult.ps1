@@ -19,30 +19,54 @@ function Export-KNATGuiResult {
     }
 
     if ($Format -eq 'Json') {
+        # Dates are written as ISO 8601 text with their offset in every PowerShell host.
+        $jsonRecords = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($record in $records) {
+            $jsonRecords.Add((ConvertTo-KNATGuiJsonValue -InputObject $record))
+        }
         $document = [pscustomobject]@{
             SchemaVersion = '1.0'
-            GeneratedAt   = [datetimeoffset]::Now
+            GeneratedAt   = ConvertTo-KNATGuiJsonValue -InputObject ([datetimeoffset]::Now)
             RecordCount   = $records.Count
-            Records       = $records
+            Records       = $jsonRecords.ToArray()
         }
         Write-KNATJsonFile -Path $resolvedPath -InputObject $document
     }
     else {
+        # Text cells go through ConvertTo-KNATCsvSafeValue so a spreadsheet does not run
+        # collected text that starts with = + - @ as a formula. Numbers and other non-text
+        # values are written unchanged. Nested values are written as JSON; a collection is
+        # copied into a new list first, so one item stays a JSON array, no items becomes []
+        # rather than an empty cell, and Windows PowerShell 5.1 does not wrap the array.
         $rows = @($records | ForEach-Object {
             $item = $_
             $row = [ordered]@{}
             $properties = @($item.PSObject.Properties)
             if ($properties.Count -eq 0) {
-                $row.Value = [string]$item
+                $row.Value = ConvertTo-KNATCsvSafeValue -Value ([string]$item)
             }
             else {
                 foreach ($property in $properties) {
                     $value = $property.Value
-                    if ($null -eq $value -or $value -is [string] -or $value -is [ValueType]) {
+                    if ($null -eq $value -or ($value -is [ValueType] -and $value -isnot [char])) {
                         $row[$property.Name] = $value
                     }
+                    elseif ($value -is [string] -or $value -is [char]) {
+                        $row[$property.Name] = ConvertTo-KNATCsvSafeValue -Value $value
+                    }
+                    elseif ($value -is [version] -or $value -is [uri] -or $value -is [System.Net.IPAddress] -or
+                        $value.GetType().FullName -eq 'System.Management.Automation.SemanticVersion') {
+                        $row[$property.Name] = ConvertTo-KNATCsvSafeValue -Value ([string]$value)
+                    }
+                    elseif ($value -is [System.Collections.IEnumerable] -and $value -isnot [System.Collections.IDictionary]) {
+                        $elements = New-Object 'System.Collections.Generic.List[object]'
+                        foreach ($element in $value) {
+                            $elements.Add($element)
+                        }
+                        $row[$property.Name] = ConvertTo-KNATCsvSafeValue -Value ([string](ConvertTo-Json -InputObject $elements.ToArray() -Depth 8 -Compress))
+                    }
                     else {
-                        $row[$property.Name] = [string]($value | ConvertTo-Json -Depth 8 -Compress)
+                        $row[$property.Name] = ConvertTo-KNATCsvSafeValue -Value ([string](ConvertTo-Json -InputObject $value -Depth 8 -Compress))
                     }
                 }
             }

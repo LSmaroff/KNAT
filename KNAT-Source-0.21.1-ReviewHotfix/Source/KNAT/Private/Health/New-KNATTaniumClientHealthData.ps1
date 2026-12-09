@@ -9,7 +9,8 @@ function New-KNATTaniumClientHealthData {
         [AllowNull()][string]$LastStatusUpdateText,
         [AllowEmptyCollection()][string[]]$ServerNames = @(),
         [bool]$IncludeServerNames = $false,
-        [AllowEmptyCollection()][string[]]$CollectionWarnings = @()
+        [AllowEmptyCollection()][string[]]$CollectionWarnings = @(),
+        [bool]$ServiceQuerySucceeded = $true
     )
 
     $servicePresent = ($null -ne $Service)
@@ -20,7 +21,12 @@ function New-KNATTaniumClientHealthData {
     $state = 'NotInstalled'
 
     if ($installed) {
-        if (-not $servicePresent) {
+        if (-not $servicePresent -and -not $ServiceQuerySucceeded) {
+            # The service query failed, so whether the Tanium Client service exists is unknown;
+            # the collection warning carries the reason. Do not report the service as missing.
+            $state = 'Unknown'
+        }
+        elseif (-not $servicePresent) {
             $state = 'Warning'
             $findings.Add([pscustomobject]@{ Severity='Warning'; Code='ServiceMissing'; Summary='Tanium client evidence exists but the Tanium Client service was not found.' })
         }

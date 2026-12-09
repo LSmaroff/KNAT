@@ -181,6 +181,7 @@ Check every new colour pair the same way (WCAG 2 relative luminance, with transl
 | Table header / rows | 34 / 38 | table 12 |
 | Status pills | 22 | 11 |
 | Menu items | 34 | 8, menu 12 |
+| Right-click and Recent menus | 238 to 420 wide | 12 |
 | Command-list search / rows | 54 / 40 | 10, panel 16 |
 | Shortcut sheet | up to 900 wide | 18 |
 | Toast, drop-down list panel | - | 12 |
@@ -217,8 +218,8 @@ Every control below covers default, hover, pressed, keyboard focus, and disabled
 - **`Keycap`**: a key name on Overlay with a dark bottom edge.
 - **`SectionRule`**: a muted heading followed by a Stroke line.
 - **`ActivityBar`**: a 90x6 track with a 36 px gradient sweep while an action runs; it stands still in the middle when Windows animations are off.
-- **Menus and tooltips**: Overlay panels with `PanelEdgeBrush`, radius 12 (menus) or 8 (tooltips), and `PanelShadowEffect`. Menu items are 34 high with an icon and an optional keycap.
-- **Command list** (Ctrl+K): a `RisePanel` up to 620 wide over the scrim. Search at the top, grouped rows (`PaletteItem`, `PaletteItemTemplate`, `PaletteGroupHeaderTemplate`), and a footer with the keys. The selected row gets Hover fill and a 2 px orange left edge. While nothing matches, `CommandPaletteEmptyText` explains what the list holds.
+- **Menus and tooltips**: Overlay panels with `PanelEdgeBrush`, radius 12 (menus) or 8 (tooltips), and `PanelShadowEffect`. Menu items are 34 high with an icon and an optional keycap. Context menus are at least 238 and at most 420 px wide. A recent computer name longer than that ends in an ellipsis, and its menu item shows the full name in a tooltip.
+- **Command list** (Ctrl+K): a `RisePanel` up to 620 wide over the scrim. Search at the top, grouped rows (`PaletteItem`, `PaletteItemTemplate`, `PaletteGroupHeaderTemplate`), and a footer with the keys. The selected row gets Hover fill and a 2 px orange left edge. Rows are not focusable: keyboard focus stays in the search field, and Up and Down move the selection. A hovered row uses `ItemHoverTextBrush` and `ItemHoverMutedBrush`, like the selected row, so its text keeps its contrast in High Contrast themes. While nothing matches, `CommandPaletteEmptyText` explains what the list holds.
 - **Shortcut sheet** (F1): a `RisePanel` up to 900 wide with three columns: Everywhere, This tab, and Results. Rows (`ShortcutRowTemplate`) wrap long labels onto a second line, and new shortcuts carry an amber "new".
 - **Empty state**: under the table header, "Run an action to see results here" with three `EmptyTip` pills. KNAT swaps the text when a run returns no rows (`$resetEmptyState`).
 - **Toast**: a short Overlay panel above the right end of the status bar, such as "Copied" with the copied value in Consolas. It stays 2 seconds, does not take focus, and is read by screen readers.
@@ -253,7 +254,7 @@ A column gets pills when its header is Status, State, or Severity, or ends in "S
 | Everywhere | Ctrl+K | Command list (press again to close) |
 | | F1 | Shortcut sheet for the current tab (press again to close) |
 | | Ctrl+1 to Ctrl+8 (number pad too) | Go to that tab. Disabled tabs are skipped, so with DRA parked the sheet shows Ctrl+1 to Ctrl+7 |
-| | Esc | Close the open overlay or menu; otherwise stop a cancellable read-only run |
+| | Esc | Close the open overlay; otherwise the focused control uses it (an open drop-down or menu closes); otherwise stop a cancellable read-only run |
 | | Tab, Shift+Tab | Next or previous control, in reading order |
 | | Arrow keys on the grip | Resize the workspace and the results |
 | A tab | Alt + underlined letter | Press that button |
@@ -271,11 +272,12 @@ Rules:
 - **The shortcut sheet** lists Everywhere and Results from fixed rows and builds This tab from the tab's buttons, its Enter-to-run fields ("Run Inventory from Optional filter or Days"), and the recent-targets key. Mark shortcuts added in a release with "new" (`$newShortcut`) and remove the mark in the next release.
 - **Recent targets** hold at most 8 computers, newest first, without duplicates (case is ignored). The local alias `.` is not recorded. A target is recorded when an action that uses it runs. The list lives only as long as the window.
 - **Overlays** remember the focused control, move focus into the overlay, keep Tab inside it, stop Alt access keys from pressing buttons behind them (Alt+F4 and Alt+Space still work), close on Esc or a click on the scrim, and give focus back on close.
+- **Esc order.** The window's `PreviewKeyDown` (tunneling) handler closes an open overlay first. Otherwise the focused control gets the key, so an open drop-down closes. Only then does the window's bubbling `KeyDown` handler cancel the run, and only when the running action can be cancelled; during a run that cannot be cancelled, Esc is left to the controls.
 
 ## 9. Accessibility
 
 - Every input and button has an accessible name (`AutomationProperties.Name`); keep it in step with the visible label. WPF exposes a button's access key from its label; the Commands button also sets `AutomationProperties.AcceleratorKey` for Ctrl+K.
-- `StatusText`, `ToastText`, and `CommandPaletteEmptyText` are live regions (`AutomationProperties.LiveSetting`). WPF does not announce a change by itself: after changing their text, call `& $announce <element>` (`$writeStatus` does this when it is given a tone). The field error line also sets `LiveSetting`, but a rejection is announced through the status text, and the rejected field takes focus with the reason as its help text.
+- `StatusText`, `ToastText`, and `CommandPaletteEmptyText` are live regions (`AutomationProperties.LiveSetting`). WPF does not announce a change by itself: after changing their text, call `& $announce <element>` (`$writeStatus` does this when it is given a tone). `StatusText` has no fixed `AutomationProperties.Name` (its `HelpText` is "Status"), so screen readers announce the status text itself; do not give a live region a fixed name, or that name is read instead of the text. This works under PowerShell 7. Under Windows PowerShell 5.1, WPF runs in legacy accessibility mode and still does not raise `LiveRegionChanged`, so the status change is not announced there. The field error line also sets `LiveSetting`, but a rejection is announced through the status text, and the rejected field takes focus with the reason as its help text.
 - Focus is always visible: a 1.5 px ring with a 4 px halo (2 px ring, no halo, in High Contrast). Do not set `FocusVisualStyle` to `{x:Null}` on anything focusable unless its template draws its own ring.
 - Never rely on colour alone. Status has words and a dot; rejected input has a text reason; the selected row has an edge as well as a fill.
 - Controls are 30 to 42 px high and keep their hit areas when trimmed.
@@ -379,7 +381,7 @@ Run these before reporting a change, in both Windows PowerShell 5.1 and PowerShe
 1. **Files**: ASCII, CRLF, no BOM, no stray LF. For example, in Python: `b = open(p, 'rb').read(); b.count(b'\r\n'), b.count(b'\n') - b.count(b'\r\n'), any(c > 127 for c in b), b[:3] == b'\xef\xbb\xbf'`.
 2. **Parse**: `[System.Management.Automation.Language.Parser]::ParseFile(<path>, [ref]$null, [ref]$errors)` reports no errors in both hosts.
 3. **Load**: `.\Launcher\KNAT.ps1 -Mode Gui -NoGuiShow -PassThru` returns a session whose `ModeState` is `Ready`, in both hosts (the same check as `Start-KNAT -Mode Gui -NoGuiShow`).
-4. **Tests**: `Tests\Invoke-KNATAllSelfTests.ps1` (170 PASS messages: 158 foundation and 12 runtime) and `Invoke-Pester -Path '.\Tests\Unit'` with Pester 3.4.0 (177 tests; the GUI subset is `Tests\Unit\Gui*.Tests.ps1`). Both run live read-only inventory queries of the local computer. On the 0.21.0 build machine the live BitLocker status query failed for 0.20.0 as well: the foundation self-test stopped at that check (line 766), and one Pester test, "collects BitLocker status without recovery information", failed. Compare with the previous release on the same machine, and report such failures as environmental.
+4. **Tests**: `Tests\Invoke-KNATAllSelfTests.ps1` (170 PASS messages: 158 foundation and 12 runtime) and `Invoke-Pester -Path '.\Tests\Unit'` with Pester 3.4.0 (467 tests in 0.21.1; the GUI subset is `Tests\Unit\Gui*.Tests.ps1`). Both run live read-only inventory queries of the local computer. On the 0.21.0 build machine, where BitLocker is turned off, the live BitLocker status query failed for 0.20.0 and 0.21.0: the foundation self-test stopped at that check, and one Pester test, "collects BitLocker status without recovery information", failed. Since 0.21.1 the query completes on that machine. If a live query fails, compare with the previous release on the same machine, and report such failures as environmental.
 5. **Harness**: `..\dev-tools\gui-harness.ps1 -PackageRoot <tree> -OutputPath <json>`, run with `-STA` in both hosts. `dev-tools` sits beside the source trees and is not part of the package. The harness drives the real window with synthetic local operation records; its only live query is Computer Summary of the local computer (`.`). Its three Summary steps run that query for real (read-only), and each run leaves two completed operation records in `Documents\KNAT\Operations`. Skip or change those steps when your rules allow only offline tests.
 6. **Look at the window.** Judge the window only from PrintWindow or `RenderTargetBitmap` captures of KNAT's own window, never from a mock-up. Capture at least: first launch, after a run, running, failed, rejected input, copy menu and toast, recent menu, command list (with results and with no match), shortcut sheet, maximized, a narrow window, and a light and a dark contrast simulation. Do this at 100, 125, and 150 percent, and look at every image.
 
@@ -421,3 +423,4 @@ Some things cannot be scripted and need a person at the machine: keyboard focus 
 ## 18. History
 
 - 0.21.0: guide created with the Ember build, after the elimination test.
+- 0.21.1: Esc order (overlay, then the focused control, then cancel of a cancellable run), `StatusText` announced by its text, context-menu widths (238 to 420) with trimmed recent names, and command-list rows that do not take focus and use the hover text colors.

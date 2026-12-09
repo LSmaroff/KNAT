@@ -109,7 +109,17 @@ function Get-KNATGuiOperationList {
                     $unreadableRows.Add($unreadable)
                 }
             }
-            foreach ($record in @($readableRecords | Sort-Object -Property StartTime -Descending)) {
+            # Sort by the UTC instant, as Get-KNATOperation does, so the hour repeated when
+            # daylight saving time ends does not misorder records. A record without a start
+            # time sorts last.
+            $startTimeUtc = @{
+                Expression = {
+                    if ($null -eq $_.StartTime) { [datetime]::MinValue }
+                    else { ([datetime]$_.StartTime).ToUniversalTime() }
+                }
+                Descending = $true
+            }
+            foreach ($record in @($readableRecords | Sort-Object -Property $startTimeUtc)) {
                 $readableRows.Add((ConvertTo-KNATGuiOperationRow -Operation $record))
             }
             $warnings.Add(("{0} operation folder(s) could not be read and are listed first with Status Unreadable. Review those folders before relying on the history." -f $unreadableRows.Count))

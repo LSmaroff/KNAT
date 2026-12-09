@@ -641,25 +641,102 @@ Describe 'KNAT GUI operation history workspace' {
         $state.All.Truncated | Should Be $false
     }
 
-    It 'reports malformed progress and result files as read errors' {
+    It 'skips damaged progress and result lines with a GUI warning instead of a read error' {
         $state = & $script:OpsModule {
             param($Root, $Id)
             $request = ConvertFrom-KNATGuiOperationRequest -OperationRootText $Root -OperationIdText $Id.ToString()
-            $historyMessage = ''
-            try { $null = Get-KNATGuiOperationProgress -Request $request -History } catch { $historyMessage = $_.Exception.Message }
-            $resultMessage = ''
-            try { $null = Get-KNATGuiOperationResult -Request $request } catch { $resultMessage = $_.Exception.Message }
+            $output = @(& {
+                Get-KNATGuiOperationResult -Request $request
+                Get-KNATGuiOperationProgress -Request $request -History
+                Get-KNATGuiOperationDetail -Request $request
+            } 3>&1)
             [pscustomobject]@{
-                HistoryMessage = $historyMessage
-                ResultMessage  = $resultMessage
-                Detail         = Get-KNATGuiOperationDetail -Request $request
+                HostWarnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                Results      = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationResult' })[0]
+                History      = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationProgress' })[0]
+                Detail       = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationDetail' })[0]
             }
         } $script:MalformedRoot $script:BadLinesId
-        $state.HistoryMessage | Should Match 'line 1'
-        $state.ResultMessage | Should Match 'line 1'
+        @($state.HostWarnings).Count | Should Be 0
+        @($state.Results.Items).Count | Should Be 0
+        ($state.Results.Warnings -join ' ') | Should Match 'Skipped 1 damaged target-result record\(s\) .* first at line 1\.'
+        ($state.Results.Warnings -join ' ') | Should Not Match 'broken'
+        @($state.History.Items).Count | Should Be 0
+        ($state.History.Warnings -join ' ') | Should Match 'Skipped 1 damaged progress record\(s\) .* first at line 1\.'
         $state.Detail.Status | Should Be 'CompletedWithErrors'
-        $state.Detail.ResultReadError | Should Match 'line 1'
-        ($state.Detail.Warnings -join ' ') | Should Match 'could not be read'
+        ($null -eq $state.Detail.ResultReadError) | Should Be $true
+        ($state.Detail.Warnings -join ' ') | Should Match 'Skipped 1 damaged target-result record\(s\)'
+        ($state.Detail.Warnings -join ' ') | Should Not Match 'could not be read'
+    }
+
+    It 'shows a skipped incomplete final line as a GUI warning instead of a host warning' {
+        $root = Join-Path $script:FixtureRoot 'Incomplete'
+        Copy-Item -LiteralPath $script:OneRoot -Destination $root -Recurse
+        $folder = Join-Path $root $script:OneId.ToString('D')
+        $encoding = New-Object Text.UTF8Encoding($false)
+        [IO.File]::AppendAllText((Join-Path $folder 'results.jsonl'), '{"Target":"PC99","Succeeded":fa', $encoding)
+        [IO.File]::AppendAllText((Join-Path $folder 'progress.jsonl'), '{"Message":"Step 6', $encoding)
+        $state = & $script:OpsModule {
+            param($Root, $Id)
+            $request = ConvertFrom-KNATGuiOperationRequest -OperationRootText $Root -OperationIdText $Id.ToString()
+            $output = @(& {
+                Get-KNATGuiOperationResult -Request $request
+                Get-KNATGuiOperationProgress -Request $request -History
+                Get-KNATGuiOperationDetail -Request $request
+            } 3>&1)
+            [pscustomobject]@{
+                HostWarnings = @($output | Where-Object { $_ -is [System.Management.Automation.WarningRecord] })
+                Results      = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationResult' })[0]
+                History      = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationProgress' })[0]
+                Detail       = @($output | Where-Object { $_ -isnot [System.Management.Automation.WarningRecord] -and $_.PSObject.TypeNames[0] -eq 'KNAT.GuiOperationDetail' })[0]
+            }
+        } $root $script:OneId
+        @($state.HostWarnings).Count | Should Be 0
+        @($state.Results.Items).Count | Should Be 5
+        ($state.Results.Warnings -join ' ') | Should Match 'incomplete final target-result record at line 6'
+        @($state.History.Items).Count | Should Be 5
+        ($state.History.Warnings -join ' ') | Should Match 'incomplete final progress record at line 6'
+        ($null -eq $state.Detail.ResultReadError) | Should Be $true
+        @($state.Detail.FailedTargets).Count | Should Be 1
+        ($state.Detail.Warnings -join ' ') | Should Match 'incomplete final target-result record at line 6'
+        $notice = & $script:OpsModule { param($Wrapper) Get-KNATGuiResultNotice -InputObject @($Wrapper) } $state.Results
+        $notice | Should Match 'incomplete final target-result record'
+    }
+
+    # Pester 3.4 keeps a mock for the rest of its Describe or Context, so the reader mock
+    # lives in its own Context.
+    Context 'operation-history fallback ordering' {
+        It 'orders readable records newest first by their UTC start time when falling back' {
+            $root = Join-Path $script:FixtureRoot 'UtcOrder'
+            $ids = @('55555555-5555-5555-5555-555555555501', '55555555-5555-5555-5555-555555555502', '55555555-5555-5555-5555-555555555503')
+            foreach ($id in $ids) {
+                $folder = Join-Path $root $id
+                $null = New-Item -Path $folder -ItemType Directory -Force
+                [IO.File]::WriteAllText((Join-Path $folder 'operation.json'), '{}')
+            }
+            # The first start time reads later on the clock, but the second is later in UTC (the
+            # hour repeated when daylight saving time ends). The third has no start time.
+            Mock -ModuleName KNAT Get-KNATOperation {
+                if ($null -eq $OperationId -or [guid]$OperationId -eq [guid]::Empty) { throw 'Synthetic bulk read failure.' }
+                $startText = switch ([guid]$OperationId) {
+                    ([guid]'55555555-5555-5555-5555-555555555501') { '2026-11-01T01:30:00.0000000-04:00' }
+                    ([guid]'55555555-5555-5555-5555-555555555502') { '2026-11-01T01:10:00.0000000-05:00' }
+                    default { $null }
+                }
+                [pscustomobject]@{
+                    OperationId = ([guid]$OperationId).ToString('D'); Function = 'Get-KNATService'; Category = 'Inventory'
+                    Status = 'Completed'; ReadOnly = $true; StartTime = $startText; EndTime = $null; TargetCount = 1
+                    CompletedCount = 1; SucceededCount = 1; FailedCount = 0; SkippedCount = 0; CancelledCount = 0
+                    TimedOutCount = 0; Operator = 'Tester'; SourceComputer = 'PC00'; PowerShellVersion = '5.1'; PowerShellEdition = 'Desktop'
+                }
+            }
+            $list = & $script:OpsModule {
+                param($Root)
+                Get-KNATGuiOperationList -Request (ConvertFrom-KNATGuiOperationRequest -OperationRootText $Root)
+            } $root
+            (@($list.Items).OperationId -join ',') | Should Be '55555555-5555-5555-5555-555555555502,55555555-5555-5555-5555-555555555501,55555555-5555-5555-5555-555555555503'
+            @($list.Items | Where-Object { $_.Status -eq 'Unreadable' }).Count | Should Be 0
+        }
     }
 
     It 'feeds the shared result views notices and local export without new export code' {

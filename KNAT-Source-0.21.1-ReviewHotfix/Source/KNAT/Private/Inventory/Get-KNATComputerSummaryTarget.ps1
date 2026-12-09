@@ -13,6 +13,7 @@ function Get-KNATComputerSummaryTarget {
     $hardwareData = $null
     $networkData = $null
     $queryCount = 0
+    $failureMessages = New-Object System.Collections.Generic.List[string]
     try {
         $context = New-KNATCimQueryContext -Target $Target -TimeoutSeconds $TimeoutSeconds
         try {
@@ -21,7 +22,10 @@ function Get-KNATComputerSummaryTarget {
             $queryCount += $operatingSystemResult.QueryCount
             foreach ($warning in $operatingSystemResult.Warnings) { $warnings.Add("OperatingSystem: $warning") }
         }
-        catch { $warnings.Add("Operating-system inventory failed. $($_.Exception.Message)") }
+        catch {
+            $failureMessages.Add([string]$_.Exception.Message)
+            $warnings.Add("Operating-system inventory failed. $($_.Exception.Message)")
+        }
 
         try {
             $hardwareResult = Get-KNATHardwareInventoryTarget -Target $Target -TimeoutSeconds $TimeoutSeconds -Context $context
@@ -29,7 +33,10 @@ function Get-KNATComputerSummaryTarget {
             $queryCount += $hardwareResult.QueryCount
             foreach ($warning in $hardwareResult.Warnings) { $warnings.Add("Hardware: $warning") }
         }
-        catch { $warnings.Add("Hardware inventory failed. $($_.Exception.Message)") }
+        catch {
+            $failureMessages.Add([string]$_.Exception.Message)
+            $warnings.Add("Hardware inventory failed. $($_.Exception.Message)")
+        }
 
 
         try {
@@ -41,12 +48,27 @@ function Get-KNATComputerSummaryTarget {
         catch { $warnings.Add("Network inventory failed. $($_.Exception.Message)") }
 
         if ($null -eq $operatingSystemData -and $null -eq $hardwareData) {
-            throw 'Operating-system and hardware inventory both failed.'
+            # Keep the reasons (for example 'Access is denied.') so the failure can be classified.
+            $causes = @($failureMessages.ToArray() | ForEach-Object { ([string]$_).Trim() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) } | Select-Object -Unique)
+            throw ((@('Operating-system and hardware inventory both failed.') + $causes) -join ' ')
         }
 
         $systemDriveRecord = $null
         if ($null -ne $hardwareData -and $null -ne $operatingSystemData) {
-            $systemDriveRecord = @($hardwareData.FixedDisks | Where-Object DeviceId -eq $operatingSystemData.SystemDrive | Select-Object -First 1)[0]
+            # Indexing an empty result throws under strict mode, so loop. The hardware collector
+            # returns no fixed disks (with its own warning) when the logical-disk query failed.
+            $systemDriveName = [string]$operatingSystemData.SystemDrive
+            $fixedDisks = @($hardwareData.FixedDisks | Where-Object { $null -ne $_ })
+            foreach ($disk in $fixedDisks) {
+                if (-not [string]::IsNullOrWhiteSpace($systemDriveName) -and [string]$disk.DeviceId -eq $systemDriveName) {
+                    $systemDriveRecord = $disk
+                    break
+                }
+            }
+            if ($null -eq $systemDriveRecord -and $fixedDisks.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($systemDriveName)) {
+                $warnings.Add("System drive $systemDriveName was not found in the fixed-disk inventory.")
+            }
         }
         $processorSummary = $null
         if ($null -ne $hardwareData -and @($hardwareData.Processors).Count -gt 0) {

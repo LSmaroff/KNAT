@@ -6,6 +6,7 @@ function Import-KNATDRAGroupMovePlan {
         Accepts distinguishedName plus TargetContainer or the legacy MoveToOU column.
         Import performs no directory lookup and no DRA operation. Duplicate source groups,
         cross-domain moves, malformed distinguished names, and no-op rows are reported.
+        RowNumber is the file line on which the row starts.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -37,12 +38,20 @@ function Import-KNATDRAGroupMovePlan {
         throw "DRA group-move CSV does not contain target column '$TargetContainerColumn'."
     }
 
+    # Import-Csv skips comment lines such as #TYPE before the header and blank lines, and a quoted
+    # field can span lines, so a record's position does not give its line. If the line scan fails or
+    # does not find one line per imported row, a row keeps its position plus one (the header is line 1).
+    $lineNumbers = $null
+    try { $lineNumbers = @(Get-KNATCsvRecordLineNumber -LiteralPath $resolvedPath) }
+    catch { $lineNumbers = $null }
+    $useLineNumbers = ($null -ne $lineNumbers -and $lineNumbers.Count -eq $rows.Count)
+
     $planId = [guid]::NewGuid()
     $seenSources = @{}
     $items = New-Object System.Collections.Generic.List[object]
     for ($index = 0; $index -lt $rows.Count; $index++) {
         $row = $rows[$index]
-        $rowNumber = $index + 2
+        $rowNumber = if ($useLineNumbers) { [int]$lineNumbers[$index] } else { $index + 2 }
         $source = ([string]$row.$DistinguishedNameColumn).Trim()
         $target = ([string]$row.$TargetContainerColumn).Trim()
         $domain = if ($columnNames -contains $DomainColumn) { ([string]$row.$DomainColumn).Trim() } else { '' }
@@ -110,6 +119,8 @@ function Import-KNATDRAGroupMovePlan {
             IsValid = ($errors.Count -eq 0); EligibleForExecution = ($errors.Count -eq 0 -and -not $isNoOp)
             ValidationErrors = $errors.ToArray(); ValidationWarnings = $warnings.ToArray()
             OnlineValidated = $false; SourceResolved = $false; TargetResolved = $false
+            # The CSV structure errors, kept apart so that validation carries over only these.
+            ImportValidationErrors = $errors.ToArray()
         }
         $item.PSObject.TypeNames.Insert(0, 'KNAT.DRA.GroupMovePlanItem')
         $items.Add($item)

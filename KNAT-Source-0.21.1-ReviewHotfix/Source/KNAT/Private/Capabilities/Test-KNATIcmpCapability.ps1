@@ -22,8 +22,28 @@ function Test-KNATIcmpCapability {
         return New-KNATCapabilityResult -Name 'Icmp' -State $state -Reason $reply.Status.ToString() -DurationMs $stopwatch.ElapsedMilliseconds
     }
     catch {
-        $errorRecord = New-KNATErrorRecord -InputErrorRecord $_ -Category 'Connectivity' -Target $Target.ComputerName -Provider 'ICMP'
-        return New-KNATCapabilityResult -Name 'Icmp' -State 'Unavailable' -Reason $_.Exception.Message -Error $errorRecord -DurationMs $stopwatch.ElapsedMilliseconds
+        # Ping.Send reports a failure as PingException 'An exception occurred during a Ping request.'
+        # around the real cause (for example a name that does not resolve). Report that cause.
+        $baseException = $_.Exception.GetBaseException()
+        $reason = [string]$baseException.Message
+        if ([string]::IsNullOrWhiteSpace($reason)) {
+            $reason = [string]$_.Exception.Message
+        }
+        $technicalMessage = [string]$_
+        if (-not $technicalMessage.Contains($reason)) {
+            $technicalMessage = '{0} ({1})' -f $technicalMessage, $reason
+        }
+        $code = if ($baseException -is [System.Net.Sockets.SocketException]) { [string]$baseException.SocketErrorCode } else { [string]$baseException.HResult }
+        $errorRecord = New-KNATErrorRecord `
+            -Category 'Connectivity' `
+            -Summary $reason `
+            -Code $code `
+            -TechnicalMessage $technicalMessage `
+            -ExceptionType $baseException.GetType().FullName `
+            -FullyQualifiedErrorId ([string]$_.FullyQualifiedErrorId) `
+            -Target $Target.ComputerName `
+            -Provider 'ICMP'
+        return New-KNATCapabilityResult -Name 'Icmp' -State 'Unavailable' -Reason $reason -Error $errorRecord -DurationMs $stopwatch.ElapsedMilliseconds
     }
     finally {
         $ping.Dispose()

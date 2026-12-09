@@ -85,7 +85,8 @@ function Get-KNATBitLockerStatusTarget {
             if ($MountPoint.Count -gt 0) {
                 $volumes = @($volumes | Where-Object { [string]$_.DriveLetter -in $MountPoint })
             }
-            $os = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_OperatingSystem' -Property @('SystemDrive') | Select-Object -First 1)[0]
+            # Assign the first row directly: @(...)[0] on an empty result throws under strict mode.
+            $os = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_OperatingSystem' -Property @('SystemDrive') | Select-Object -First 1
             $queryCount++
             $windowsVolumes = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_Volume' -Property @('DriveLetter', 'DeviceID', 'Capacity'))
             $queryCount++
@@ -100,7 +101,8 @@ function Get-KNATBitLockerStatusTarget {
                 $protectorTypes = New-Object System.Collections.Generic.List[string]
                 try {
                     $protectors = Invoke-CimMethod -InputObject $volume -MethodName 'GetKeyProtectors' -Arguments @{ KeyProtectorType = [uint32]0 } -ErrorAction Stop
-                    foreach ($protectorId in @($protectors.VolumeKeyProtectorID)) {
+                    # A null protector list must not become one empty protector ID.
+                    foreach ($protectorId in @($protectors.VolumeKeyProtectorID | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })) {
                         $typeResult = Invoke-CimMethod -InputObject $volume -MethodName 'GetKeyProtectorType' -Arguments @{ VolumeKeyProtectorID = [string]$protectorId } -ErrorAction Stop
                         $typeCode = [uint32]$typeResult.KeyProtectorType
                         if ($protectorTypeMap.ContainsKey([int]$typeCode)) { $protectorTypes.Add($protectorTypeMap[[int]$typeCode]) }
@@ -111,10 +113,12 @@ function Get-KNATBitLockerStatusTarget {
                     # An unprotected volume can legitimately have no protectors.
                 }
 
-                $capacityRecord = @($windowsVolumes | Where-Object {
+                # A volume without a matching Win32_Volume row gets a null capacity instead of
+                # throwing (indexing an empty result throws under strict mode).
+                $capacityRecord = $windowsVolumes | Where-Object {
                     (-not [string]::IsNullOrWhiteSpace([string]$volume.DriveLetter) -and $_.DriveLetter -eq $volume.DriveLetter) -or
                     $_.DeviceID -eq $volume.DeviceID
-                } | Select-Object -First 1)[0]
+                } | Select-Object -First 1
                 $conversionCode = if ($null -eq $conversion) { $null } else { [uint32]$conversion.ConversionStatus }
                 $protectionCode = if ($null -eq $protection) { $null } else { [uint32]$protection.ProtectionStatus }
                 $lockCode = if ($null -eq $lock) { $null } else { [uint32]$lock.LockStatus }

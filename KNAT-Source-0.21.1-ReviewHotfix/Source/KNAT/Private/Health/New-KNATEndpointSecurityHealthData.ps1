@@ -19,7 +19,8 @@ function New-KNATEndpointSecurityHealthData {
         [AllowNull()][string]$BaselinePluginVersion,
         [AllowEmptyCollection()][string[]]$ManagementServerNames = @(),
         [bool]$IncludeManagementServerNames = $false,
-        [AllowEmptyCollection()][string[]]$CollectionWarnings = @()
+        [AllowEmptyCollection()][string[]]$CollectionWarnings = @(),
+        [bool]$ServiceQuerySucceeded = $true
     )
 
     $servicePresent = ($null -ne $Service)
@@ -35,7 +36,12 @@ function New-KNATEndpointSecurityHealthData {
     $state = 'NotInstalled'
 
     if ($installed) {
-        if (-not $servicePresent) {
+        if (-not $servicePresent -and -not $ServiceQuerySucceeded) {
+            # The service query failed, so whether masvc exists is unknown; the collection
+            # warning carries the reason. Do not report the service as missing.
+            $state = 'Unknown'
+        }
+        elseif (-not $servicePresent) {
             $state = 'Warning'
             $findings.Add([pscustomobject]@{ Severity='Warning'; Code='ServiceMissing'; Summary='Endpoint-security product evidence exists but the masvc service was not found.' })
         }
@@ -51,6 +57,19 @@ function New-KNATEndpointSecurityHealthData {
     }
     elseif ($CollectionWarnings.Count -gt 0) { $state = 'Unknown' }
 
+    # The agent records LastUpdateCheck as a compact local timestamp (yyyyMMddHHmmss), which the
+    # general date conversion does not recognise. The value is the endpoint's local clock, so it
+    # is kept with an unspecified kind rather than being labelled with this computer's offset.
+    $lastUpdateCheck = $null
+    if (-not [string]::IsNullOrWhiteSpace($LastUpdateCheckText)) {
+        $parsedUpdateCheck = [datetime]::MinValue
+        if ([datetime]::TryParseExact($LastUpdateCheckText.Trim(), 'yyyyMMddHHmmss', [Globalization.CultureInfo]::InvariantCulture,
+                [Globalization.DateTimeStyles]::None, [ref]$parsedUpdateCheck)) {
+            $lastUpdateCheck = $parsedUpdateCheck
+        }
+        else { $lastUpdateCheck = ConvertTo-KNATDateTime $LastUpdateCheckText }
+    }
+
     $data = [pscustomobject]@{
         SchemaVersion                       = '1.0'
         ComputerName                        = $ComputerName
@@ -62,7 +81,7 @@ function New-KNATEndpointSecurityHealthData {
         ServiceStartMode                    = $serviceStartMode
         AgentVersion                        = if ([string]::IsNullOrWhiteSpace($AgentVersion)) { $null } else { $AgentVersion }
         PackageVersion                      = if ([string]::IsNullOrWhiteSpace($PackageVersion)) { $null } else { $PackageVersion }
-        LastUpdateCheck                     = ConvertTo-KNATDateTime $LastUpdateCheckText
+        LastUpdateCheck                     = $lastUpdateCheck
         LastUpdateCheckText                 = if ([string]::IsNullOrWhiteSpace($LastUpdateCheckText)) { $null } else { $LastUpdateCheckText }
         SystemCoreVersion                   = if ([string]::IsNullOrWhiteSpace($SystemCoreVersion)) { $null } else { $SystemCoreVersion }
         AntimalwareCoreVersion              = if ([string]::IsNullOrWhiteSpace($AntimalwareCoreVersion)) { $null } else { $AntimalwareCoreVersion }

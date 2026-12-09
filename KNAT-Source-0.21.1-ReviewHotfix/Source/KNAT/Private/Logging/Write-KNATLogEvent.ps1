@@ -37,8 +37,11 @@ function Write-KNATLogEvent {
         $fallbackUsed = $false
         $primaryError = $null
 
+        # With a fallback available, a log file that another program keeps open is given up on
+        # sooner than the default wait.
+        $primaryTimeoutMilliseconds = if ($AllowTemporaryFallback) { 5000 } else { 30000 }
         try {
-            Write-KNATJsonLine -Path $primaryPath -Json $json
+            Write-KNATJsonLine -Path $primaryPath -Json $json -TimeoutMilliseconds $primaryTimeoutMilliseconds
         }
         catch {
             $primaryError = $_.Exception.Message

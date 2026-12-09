@@ -33,6 +33,14 @@ function Show-KNATMainWindow {
         $scriptText = @'
 param($ManifestPath, $WindowXamlPath, $WindowVersionText, $WindowIdentityText, $WindowConfiguration)
 $importedModule = Import-Module -Name $ManifestPath -Force -PassThru -ErrorAction Stop
+# Import-Module reads square brackets in the path as a wildcard and can load a sibling folder.
+# Fail closed unless the module and its root module came from the manifest's own folder.
+$expectedModuleBase = [IO.Path]::GetDirectoryName([IO.Path]::GetFullPath($ManifestPath)).TrimEnd([char]92)
+if ($null -eq $importedModule -or @($importedModule).Count -ne 1 -or
+    -not [string]::Equals(([string]$importedModule.ModuleBase).TrimEnd([char]92), $expectedModuleBase, [System.StringComparison]::OrdinalIgnoreCase) -or
+    -not [string]::Equals(([string][IO.Path]::GetDirectoryName([string]$importedModule.Path)).TrimEnd([char]92), $expectedModuleBase, [System.StringComparison]::OrdinalIgnoreCase)) {
+    throw "The KNAT WPF shell did not import KNAT from the selected manifest: $ManifestPath"
+}
 & $importedModule {
     param($PrivateXamlPath, $PrivateVersionText, $PrivateIdentityText, $PrivateConfiguration)
     Show-KNATMainWindowCore `

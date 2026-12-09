@@ -10,5 +10,7 @@ function New-KNATADGroupMemberFilter {
     if ($null -ne $PrimaryGroupToken -and [string]$PrimaryGroupToken -match '^\d+$') {
         $membership='(|{0}(primaryGroupID={1}))' -f $membership,[int]$PrimaryGroupToken
     }
-    return '(&(|(objectClass=user)(objectClass=computer)(objectClass=group)){0})' -f $membership
+    # The membership clause already matches only members. No objectClass restriction, so
+    # contacts and foreign security principals (well-known and trusted-forest SIDs) are listed.
+    return $membership
 }

@@ -32,6 +32,13 @@ function Get-KNATDiagnosticSnapshot {
         Warnings   = if ($null -ne $configurationResult.PSObject.Properties['Warnings']) { @($configurationResult.Warnings) } else { @() }
         Errors     = @($configurationValidation.Errors)
     }
+    # As in the DRA commands, only the Boolean value true counts as enabled: text such as
+    # 'false' must not be reported as an enabled gate.
+    $draSettings = $effectiveConfiguration.DRA
+    $draEnabledSetting = if ($null -ne $draSettings) { $draSettings.enabled } else { $null }
+    $groupMoveSetting = if ($null -ne $draSettings) { $draSettings.allowGroupMove } else { $null }
+    $draEnabled = ($draEnabledSetting -is [bool] -and $draEnabledSetting)
+    $groupMoveEnabled = ($groupMoveSetting -is [bool] -and $groupMoveSetting)
 
     $result = [pscustomobject]@{
         SchemaVersion = '1.0'
@@ -52,9 +59,9 @@ function Get-KNATDiagnosticSnapshot {
         Configuration = $configurationState
         Gui           = (Get-KNATGuiAvailability)
         DRA           = [pscustomobject]@{
-            Enabled = [bool]$effectiveConfiguration.DRA.enabled
-            GroupMoveEnabled = [bool]$effectiveConfiguration.DRA.allowGroupMove
-            State   = if ([bool]$effectiveConfiguration.DRA.enabled) { 'Configured' } else { 'Parked' }
+            Enabled = $draEnabled
+            GroupMoveEnabled = $groupMoveEnabled
+            State   = if ($draEnabled) { 'Configured' } else { 'Parked' }
             ModuleDiscoveryPerformed = $false
         }
         ModuleIntegrity = (Get-KNATModuleIntegrity -IncludeHashes)

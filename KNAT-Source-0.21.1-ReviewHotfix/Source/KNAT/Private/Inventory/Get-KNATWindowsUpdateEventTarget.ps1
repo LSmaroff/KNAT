@@ -21,6 +21,7 @@ function Get-KNATWindowsUpdateEventTarget {
         EndTime       = $EndTime
         MaxEvents     = $MaxEvents
         EventCount    = $providerResult.Data.EventCount
+        Truncated     = [bool]$providerResult.Data.Truncated
         Events        = @($providerResult.Data.Events)
         CollectedAt   = [datetimeoffset]::Now
     }

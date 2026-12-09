@@ -6,7 +6,8 @@ function Get-KNATTargetInput {
         [int]$InputIndex = 0,
         [string]$InputSource = 'Direct',
         [AllowNull()][string]$InputPath,
-        [AllowNull()][object]$RowNumber
+        [AllowNull()][object]$RowNumber,
+        [AllowNull()][string]$IdentityProperty
     )
 
     $inputValue = $null
@@ -15,12 +16,25 @@ function Get-KNATTargetInput {
         $inputValue = [string]$InputObject
     }
     elseif ($null -ne $InputObject) {
-        foreach ($propertyName in @('ComputerName', 'DnsHostName', 'Name')) {
-            $property = $InputObject.PSObject.Properties[$propertyName]
-            if ($null -ne $property -and
-                -not [string]::IsNullOrWhiteSpace([string]$property.Value)) {
+        if ([string]::IsNullOrEmpty($IdentityProperty)) {
+            $identityNames = @('ComputerName', 'DnsHostName', 'Name')
+            foreach ($propertyName in $identityNames) {
+                $property = $InputObject.PSObject.Properties[$propertyName]
+                if ($null -ne $property -and
+                    -not [string]::IsNullOrWhiteSpace([string]$property.Value)) {
+                    $inputValue = [string]$property.Value
+                    break
+                }
+            }
+        }
+        else {
+            # An explicit identity property (the CSV import's selected column) is the only source of
+            # the target name. A blank value stays blank, so it is reported as an empty target rather
+            # than replaced by another column.
+            $identityNames = @($IdentityProperty)
+            $property = $InputObject.PSObject.Properties[$IdentityProperty]
+            if ($null -ne $property -and $null -ne $property.Value) {
                 $inputValue = [string]$property.Value
-                break
             }
         }
         foreach ($property in $InputObject.PSObject.Properties) {
@@ -28,12 +42,20 @@ function Get-KNATTargetInput {
                 $property.MemberType -ne [System.Management.Automation.PSMemberTypes]::Property) {
                 continue
             }
-            if ($property.Name -notin @('ComputerName', 'DnsHostName', 'Name')) {
+            if ($property.Name -notin $identityNames) {
                 $metadata[$property.Name] = $property.Value
             }
         }
-        if ($null -eq $RowNumber -and $null -ne $InputObject.PSObject.Properties['RowNumber']) {
-            $RowNumber = $InputObject.RowNumber
+        # A RowNumber property on an input object is used only when it is a positive integer, the
+        # same rule New-KNATTargetResult applies. Other values stay in Metadata and do not fail
+        # the run later.
+        $rowNumberProperty = $InputObject.PSObject.Properties['RowNumber']
+        if ($null -eq $RowNumber -and $null -ne $rowNumberProperty) {
+            $candidateRowNumber = 0
+            if ([int]::TryParse([string]$rowNumberProperty.Value, [ref]$candidateRowNumber) -and
+                $candidateRowNumber -ge 1) {
+                $RowNumber = $candidateRowNumber
+            }
         }
     }
 

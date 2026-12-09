@@ -74,6 +74,9 @@ function Get-KNATPrintJobInventoryTarget {
             if ([string]::IsNullOrWhiteSpace([string]$printer) -and $jobName.Contains(',')) {
                 $printer = $jobName.Substring(0, $jobName.LastIndexOf(','))
             }
+            # MSFT_PrintJob (PrintManagement) names the time SubmittedTime; Win32_PrintJob uses TimeSubmitted.
+            $submittedValue = Get-KNATObjectPropertyValue -InputObject $job -Name 'SubmittedTime'
+            if ($null -eq $submittedValue) { $submittedValue = Get-KNATObjectPropertyValue -InputObject $job -Name 'TimeSubmitted' }
             $record = [pscustomobject]@{
                 PrinterName  = $printer
                 JobId        = Get-KNATObjectPropertyValue -InputObject $job -Name 'ID'
@@ -85,7 +88,7 @@ function Get-KNATPrintJobInventoryTarget {
                 TotalPages   = Get-KNATObjectPropertyValue -InputObject $job -Name 'TotalPages'
                 PagesPrinted = Get-KNATObjectPropertyValue -InputObject $job -Name 'PagesPrinted'
                 SizeBytes    = Get-KNATObjectPropertyValue -InputObject $job -Name 'Size'
-                SubmittedAt  = ConvertTo-KNATDateTime (Get-KNATObjectPropertyValue -InputObject $job -Name 'TimeSubmitted')
+                SubmittedAt  = ConvertTo-KNATDateTime $submittedValue
                 Source       = $source
             }
             $record.PSObject.TypeNames.Insert(0, 'KNAT.PrintJobRecord')

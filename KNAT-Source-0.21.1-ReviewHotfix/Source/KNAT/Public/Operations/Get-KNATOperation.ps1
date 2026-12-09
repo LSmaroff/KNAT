@@ -58,9 +58,11 @@ function Get-KNATOperation {
         $records.Add($operation)
     }
 
+    # Sort on UTC so operations that start in the repeated hour after a daylight-saving change keep
+    # their real order.
     return @(
         $records |
-            Sort-Object -Property StartTime -Descending |
+            Sort-Object -Property @{ Expression = { ([datetime]$_.StartTime).ToUniversalTime() }; Descending = $true } |
             Select-Object -First $Tail
     )
 }

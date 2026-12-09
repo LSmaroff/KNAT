@@ -16,6 +16,8 @@ function New-KNATCimQueryContext {
         throw 'Get-CimInstance is not available in this PowerShell runtime.'
     }
 
+    # The time budget starts before the session is opened; Get-KNATCimOperationTimeout reads it.
+    $clock = [Diagnostics.Stopwatch]::StartNew()
     $session = $null
     $transport = 'LocalCim'
     if (-not $Target.IsLocal) {
@@ -37,6 +39,7 @@ function New-KNATCimQueryContext {
         OwnsSession   = ($null -ne $session)
         Transport     = $transport
         TimeoutSeconds = $TimeoutSeconds
+        Clock         = $clock
         CreatedAt     = [datetimeoffset]::Now
         IsDisposed    = $false
     }

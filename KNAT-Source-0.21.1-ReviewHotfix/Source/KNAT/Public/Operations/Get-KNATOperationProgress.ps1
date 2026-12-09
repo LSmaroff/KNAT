@@ -24,8 +24,13 @@ function Get-KNATOperationProgress {
     elseif (-not [IO.Path]::IsPathRooted($Path)) {
         throw "Progress path must be absolute: $Path"
     }
+    else {
+        # One file-system path for the check and the .NET read below, also for a drive-relative
+        # path such as 'C:progress.json' or a PowerShell drive name.
+        $Path = Resolve-KNATFileSystemPath -Path $Path
+    }
 
-    if (-not (Test-Path -LiteralPath $Path -PathType Leaf)) {
+    if (-not [IO.File]::Exists($Path)) {
         return
     }
 
@@ -34,15 +39,38 @@ function Get-KNATOperationProgress {
         return ConvertFrom-KNATProgressRecord -Record ([pscustomobject]$record)
     }
 
+    # The shared reader never blocks a running operation's appends. A line that is not a JSON object
+    # is skipped and reported in one warning, so the readable records are still returned: a complete
+    # line damaged by an interrupted write (the writer ends it before its next append), or a final
+    # line that has no line break yet (an append in progress or cut short).
     $records = New-Object 'System.Collections.Generic.Queue[object]'
-    $lineNumber = 0
-    foreach ($line in [IO.File]::ReadLines($Path)) {
-        $lineNumber++
-        if ([string]::IsNullOrWhiteSpace($line)) { continue }
-        try { $record = ConvertFrom-Json -InputObject $line -ErrorAction Stop }
-        catch { throw "Invalid progress JSON Lines record in '$Path' at line $lineNumber. $($_.Exception.Message)" }
-        $records.Enqueue((ConvertFrom-KNATProgressRecord -Record $record))
+    $incompleteLineNumber = 0
+    $damagedLineCount = 0
+    $firstDamagedLineNumber = 0
+    Read-KNATJsonLinesFile -Path $Path -RecordName 'progress' | ForEach-Object {
+        if (-not $_.Complete) {
+            if ($_.Terminated) {
+                $damagedLineCount++
+                if ($firstDamagedLineNumber -eq 0) { $firstDamagedLineNumber = $_.LineNumber }
+            }
+            else {
+                $incompleteLineNumber = $_.LineNumber
+            }
+            return
+        }
+        $records.Enqueue((ConvertFrom-KNATProgressRecord -Record $_.Record))
         while ($records.Count -gt $Tail) { $null = $records.Dequeue() }
+    }
+    # One warning per file read. It names line numbers only, never the line content.
+    $skipNotes = New-Object 'System.Collections.Generic.List[string]'
+    if ($damagedLineCount -gt 0) {
+        $skipNotes.Add(("Skipped {0} damaged progress record(s) in '{1}' that are not valid JSON objects, first at line {2}. A line can be damaged by an interrupted write." -f $damagedLineCount, $Path, $firstDamagedLineNumber))
+    }
+    if ($incompleteLineNumber -gt 0) {
+        $skipNotes.Add(("Skipped an incomplete final progress record at line {0} in '{1}'. It is still being written, or its write was interrupted." -f $incompleteLineNumber, $Path))
+    }
+    if ($skipNotes.Count -gt 0) {
+        Write-Warning ($skipNotes -join ' ')
     }
     return $records.ToArray()
 }

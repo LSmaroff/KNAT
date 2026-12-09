@@ -11,6 +11,7 @@ function Get-KNATSessionInventoryTarget {
     $records = New-Object System.Collections.Generic.List[object]
     $provider = 'TerminalServicesApi'
     $transport = if ($Target.IsLocal) { 'LocalWTS' } else { 'RemoteWTS' }
+    $rawSessionText = $null
     try {
         try {
             Initialize-KNATWtsApi
@@ -45,6 +46,7 @@ function Get-KNATSessionInventoryTarget {
             }
         }
         catch {
+            $records.Clear()
             $provider = 'QUserFallback'
             $transport = if ($Target.IsLocal) { 'LocalProcess' } else { 'RemoteTerminalServices' }
             $warnings.Add("Terminal Services API inventory was unavailable. $($_.Exception.Message)")
@@ -54,23 +56,56 @@ function Get-KNATSessionInventoryTarget {
             }
             $arguments = @()
             if (-not $Target.IsLocal) { $arguments += "/server:$($Target.ComputerName)" }
-            $lines = @(& $quserPath @arguments 2>&1)
-            if ($LASTEXITCODE -ne 0) {
-                throw "quser.exe returned exit code $LASTEXITCODE. $($lines -join ' ')"
+            $lines = @(& $quserPath @arguments 2>&1 | ForEach-Object { ([string]$_).TrimEnd() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) })
+            $exitCode = $LASTEXITCODE
+            if ($exitCode -eq 1 -and $lines.Count -eq 1 -and $lines[0] -match '^No User exists for ') {
+                # quser.exe exits 1 with this message when no user session exists. Only this known
+                # text means "no sessions"; any other non-zero exit (access denied, RPC) still fails.
+                $warnings.Add('quser.exe reported no interactive user sessions.')
+                $lines = @()
             }
-            $warnings.Add('Fallback session output was captured as raw text because localized quser columns are not parsed.')
+            elseif ($exitCode -ne 0) {
+                throw "quser.exe returned exit code $exitCode. $($lines -join ' ')"
+            }
+            $rawSessionText = [string[]]$lines
+            # The first line is the localized column header. Each further line is one user session.
+            foreach ($line in @($lines | Select-Object -Skip 1)) {
+                $record = [pscustomobject]@{
+                    ComputerName   = [string]$Target.ComputerName
+                    SessionId      = $null
+                    SessionName    = $null
+                    State          = $null
+                    IsActive       = $null
+                    IsDisconnected = $null
+                    IsConsole      = $null
+                    UserName       = $null
+                    Domain         = $null
+                    AccountName    = $null
+                    ClientName     = $null
+                    ClientAddress  = $null
+                    ProtocolType   = $null
+                    RawText        = [string]$line
+                }
+                $record.PSObject.TypeNames.Insert(0, 'KNAT.SessionRecord')
+                $records.Add($record)
+            }
+            if ($records.Count -gt 0) {
+                $warnings.Add('Fallback session rows hold raw quser.exe text because localized quser columns are not parsed. Session counts are unknown.')
+            }
         }
 
-        $activeCount = @($records | Where-Object IsActive).Count
-        $disconnectedCount = @($records | Where-Object IsDisconnected).Count
+        $isFallback = ($provider -eq 'QUserFallback')
         $data = [pscustomobject]@{
             SchemaVersion     = '1.0'
             ComputerName      = [string]$Target.ComputerName
-            SessionCount      = $records.Count
-            ActiveSessionCount = $activeCount
-            DisconnectedSessionCount = $disconnectedCount
+            SessionCount      = if ($isFallback) { $null } else { $records.Count }
+            ActiveSessionCount = if ($isFallback) { $null } else { @($records | Where-Object IsActive).Count }
+            DisconnectedSessionCount = if ($isFallback) { $null } else { @($records | Where-Object IsDisconnected).Count }
             Sessions          = $records.ToArray()
             CollectionProvider = $provider
+            RawSessionText    = $rawSessionText
+            Warnings          = $warnings.ToArray()
             CollectedAt       = [datetimeoffset]::Now
         }
         $data.PSObject.TypeNames.Insert(0, 'KNAT.SessionInventory')

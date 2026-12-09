@@ -1,3 +1,64 @@
+## 0.21.1 review hotfix
+
+GUI worker and completion:
+
+- One long-lived worker runspace runs every action, each on its own STA thread (`PSThreadOptions` `UseNewThread`). The thread ends with its action, so a busy worker released with `BeginStop` and `CloseAsync` (the window closed mid-action, or the five-second cancel abandonment) leaves no thread that keeps PowerShell 7 running. Do not switch back to `ReuseThread`. The first action imports the KNAT module, and the worker keeps the import for later actions.
+- If the worker cannot import the module, the action fails with "The KNAT module could not be imported in the GUI worker. <reason>".
+- `$completeAction` marks the run finished before it renders the outcome. Showing the outcome and running `OnComplete` have separate `try`/`catch` guards ("finished, but the window could not show the result" and "could not apply the result"), so `OnComplete` runs exactly once even when showing the result fails, and always before `$setBusy $false`, which runs in `finally`. A failure in either step is reported in the status bar and never ends the window session. Keep them separate: the DRA Execute `OnComplete` records the submitted operation. An error that escapes a WPF event handler ends `ShowDialog` and the whole session, so keep every handler guarded.
+- Outcomes built outside the worker (it could not start, it failed, or its result could not be read) carry no `Results`; a single `KNAT.GuiWorker` failure row is shown for them.
+
+Keyboard:
+
+- Esc closes an open overlay in the window `PreviewKeyDown` (tunneling) handler. Esc-to-cancel is a bubbling window `KeyDown` handler that acts only when the running action can be cancelled. An open drop-down therefore closes before a run is cancelled, and during a run that cannot be cancelled Esc is left to other controls.
+
+DRA group-move workspace:
+
+- A plan is bound to the path text it was imported from (`$draPlanMatchesPath` compares the trimmed path box with `DRAGroupMovePlanPathText`). After a path change, Validate, Preview, and Execute stay disabled until Import is selected again, and an import whose path changed while it ran is discarded.
+- A validation that finishes after a path, ticket, or reason edit is stored but marked dirty, as before. Both validations start from the imported plan, never from an earlier validation, and the GUI Ticket and Reason apply to every row.
+- The group-move buttons are disabled while any action runs. Import and Browse refuse while busy without clearing the plan or operation ID.
+
+Files and logging:
+
+- `Write-KNATJsonLine` no longer uses the `Local\KNAT.ApplicationLog` named mutex, which failed with Access Denied across accounts and elevation levels. Writers serialize through the file share mode (`FileMode.OpenOrCreate`, `FileAccess.ReadWrite`, `FileShare.Read`). The writer reads the last byte first and ends a cut-short final line with a line break before it appends the new record, so it needs read as well as write access; do not switch it to `FileMode.Append`, which cannot read or seek back. Writers retry a sharing violation for a bounded time: 30 seconds by default (`-TimeoutMilliseconds`, 0 to 300000), or 5 seconds for application log events that can fall back to the temporary log. Readers must open with `FileShare.ReadWrite` and `FileShare.Delete` so they never block a writer (`Read-KNATSharedTextFile`, `Read-KNATJsonLinesFile`, `Get-KNATLog`).
+- `Write-KNATJsonFile` retries a short sharing violation during `File.Replace` or `File.Move`, and restores the original file if `File.Replace` failed after renaming it to the backup name.
+- File helpers resolve every path once with `Resolve-KNATFileSystemPath`, against the PowerShell location, because PowerShell and .NET resolve relative paths against different directories. Paths outside the file system are rejected.
+- Log events and persisted results store dates as ISO 8601 text with an offset in both PowerShell editions (Windows PowerShell 5.1 used to write `\/Date(ms)\/` and lose the offset). `Get-KNATLog` still reads older 5.1 lines and returns every `Timestamp` as local time. It skips damaged lines (for example an interrupted write) with one warning that gives the count and the first line number, and it never leaves the log file locked.
+- A failure after the GUI window opened is logged as `FunctionFailed` (function `Show-KNATMainWindow`, "The KNAT GUI session failed.") instead of `ApplicationStartupFailed`. `ApplicationClosed` after any failure has `Status` and `ModeState` `Failed`; its `GuiActionCount` is null when the GUI session failed (unknown) and 0 when the GUI never started.
+
+Sensitive names (`Test-KNATSensitiveLogName`, used for log, support-bundle, and DRA parameter redaction or rejection):
+
+- A field name is sensitive when, after removing characters other than letters and digits, it contains `password`, `passphrase`, `smartcardpin`, `pincode`, `token`, `secret`, `credential`, `recoverykey`, `recoverypassword`, `privatekey`, `apikey`, `accesskey`, `authorization`, or `cookie`, in any case and anywhere in the name.
+- `pin` matches only as its own word (`PIN`, `UserPin`, `pin_code`, also `pins`) or at the end of the name. Names that merely contain the letters p-i-n, such as `DesktopInteract`, `mappingMode`, or `Ping`, are no longer redacted or rejected.
+
+GUI export and notices:
+
+- CSV text cells go through `ConvertTo-KNATCsvSafeValue`: text that starts with `=`, `+`, `-`, `@`, a tab, a carriage return, or a line feed gets a leading apostrophe. Numbers, text that is only a signed number (such as `-` or `-1`), and the JSON export are unchanged. `Export-KNATHealthReport` CSV output uses the same helper.
+- CSV nested values are JSON. A collection is always an array: one item gives `["x"]` and no items gives `[]`. Version, URI, and IP address values are written as text.
+- A target result with `Status` `SucceededWithWarnings` produces the GUI notice "The collector reported warnings for <target>; the results may be incomplete."
+
+Health:
+
+- A consolidated assessment gives each component an equal share of the remaining budget: `TimeoutSeconds` less a reserve of 20 percent (at least 1 second and at most 30 seconds), divided among the components still to run. A stalled component is then recorded as unavailable instead of the worker deadline discarding all evidence. The share becomes the component collector's CIM time budget (`New-KNATCimQueryContext -TimeoutSeconds`). Remote sessions also use it as `New-CimSession -OperationTimeoutSec`, and every query or registry call made through the context, local or remote, passes the remaining budget as `-OperationTimeoutSec`. The BitLocker `Invoke-CimMethod` calls are not bounded by it yet.
+
+Private contract additions (no public command or parameter changed):
+
+- `Read-KNATJsonFile -RequireObject` (configuration files must hold one JSON object); `Write-KNATJsonLine -TimeoutMilliseconds`; `Test-KNATConfigurationData` returns a `Warnings` string array; `Test-KNATConfiguration` also writes those warnings with `Write-Warning`, and its result shape is unchanged.
+- New private files: `Private\Paths\Resolve-KNATFileSystemPath.ps1`, `Private\Configuration\ConvertTo-KNATSafeJsonErrorDetail.ps1` (keeps the Windows PowerShell 5.1 parser reason and position without the file content), `Private\Configuration\Read-KNATSharedTextFile.ps1`, `Private\Operations\Read-KNATJsonLinesFile.ps1`, `Private\Results\ConvertTo-KNATCsvSafeValue.ps1`, `Private\Targets\Get-KNATCsvRecordLineNumber.ps1`, `Private\UI\Get-KNATGuiConfigurationNotice.ps1`, `Private\UI\ConvertTo-KNATGuiJsonValue.ps1` (copies a record with every date as ISO 8601 text for the GUI JSON export), `Private\Inventory\Get-KNATCimOperationTimeout.ps1`, and `Private\Inventory\ConvertTo-KNATCimTimeoutException.ps1`.
+- `Resolve-KNATADGroupDistinguishedNames` returns `[pscustomobject]@{ Records = <group results>; Failures = <@{ DistinguishedName; Message }> }` and no longer throws when an explicit provider fails for one DN. Its only caller is `Get-KNATADGroupMembershipInternal`. `Invoke-KNATADSearch` throws "Native LDAP search returned an object that is not a directory row." if the native provider ever emits something other than a dictionary.
+- `Get-KNATEventInventoryTarget -FilterXPath` (optional; used instead of the hashtable filter, for example by the logon preset's `-InteractiveOnly`) and `ConvertFrom-KNATEventXmlData -ErrorList` (optional `List[string]`).
+- `-ServiceQuerySucceeded` on `New-KNATConfigMgrClientHealthData`, `New-KNATTaniumClientHealthData`, and `New-KNATEndpointSecurityHealthData`; `-TotalHotFixCount` and `-MaximumHotFixes` on `New-KNATWindowsUpdateStatusData`. All are appended last and default to the old behavior.
+- A GUI action body can set `$ActionPayload.Warnings` to an array of strings. `Invoke-KNATGuiActionWork` adds them, without blanks or duplicates, to the outcome notice after the result-derived notices and before the display-limit notice. They are not added as result rows. The DRA group-move refresh uses this for the reader warning about an incomplete final line.
+- Every CIM call made through one `New-KNATCimQueryContext` shares one time budget equal to the collector's `TimeoutSeconds`, counted from the context's creation. Each call passes the remaining time, rounded up to whole seconds, as `-OperationTimeoutSec` (`Get-KNATCimOperationTimeout`). Once the budget is used up, further calls fail with a timeout, and WMI `WBEM_S_TIMEDOUT` (HRESULT 0x40004) is converted to a timeout. The BitLocker `Invoke-CimMethod` calls do not use the budget yet.
+- The GUI DRA gates are computed once as `$draEnabled`, `$draGroupMoveEnabled`, and `$draInstallPromptAllowed` with `($value -is [bool] -and $value)`. Do not reintroduce `[bool]` casts of DRA configuration values: `[bool]'false'` is `$true`.
+- `Invoke-KNATExecutionPlan -CheckpointInterval` (default 25): the checkpoint is rewritten every 25 completed targets and when the run ends, and a failed checkpoint or progress write warns once instead of stopping the run.
+
+Tests:
+
+- Unit tests must not read or write the operator's `Documents\KNAT` folder. Pass `$TestDrive` configuration and log paths, or use `Mock -ModuleName KNAT Get-KNATDataRoot { $TestDrive }`.
+- With Pester 3.4.0, a mock declared inside an `It` belongs to the enclosing `Context` and leaks into the later `It` blocks of that `Context`. Give each mocked test its own `Context`.
+- `Tests\Unit\Directory.Tests.ps1` builds genuine `System.DirectoryServices.Protocols` results offline: the internal constructors of `SearchResultAttributeCollection`, `SearchResultEntry`, and `SearchResponse` are invoked through reflection, with the `isSearchResult` (.NET Framework) or `_isSearchResult` (.NET) field set. Pass `.PSObject.BaseObject` in reflection argument arrays. `LdapConnection` is replaced with `Mock -ModuleName KNAT New-Object` and a `TypeName` parameter filter. PowerShell swallows exceptions thrown in `ScriptProperty` getters, so a fake must fail from a method or from the mock itself.
+- Static checks of `Show-KNATMainWindowCore.ps1` in `Gui.Tests.ps1` guard real behavior. If a later edit breaks one, report it rather than weakening the check.
+
 ## Version 0.21.0 GUI look and UI rules
 
 - Read `Documentation\UI-DESIGN-GUIDE.md` before changing `MainWindow.xaml` or the UI parts of `Show-KNATMainWindowCore.ps1`. It lists the theme tokens, component states, the High Contrast map, the motion and scaling rules, the controller's UI helpers, and how to verify a change.
@@ -7,14 +68,14 @@
 
 ## Version 0.20.0 GUI threading and layout
 
-- The window still runs in its own STA runspace. Actions run in a second, long-lived STA runspace created on first use by `New-KNATGuiActionWorker`; it imports `KNAT.psd1` once (about 0.7 seconds) and is closed when the window closes.
+- The window still runs in its own STA runspace. Actions run in a second, long-lived runspace created on first use by `New-KNATGuiActionWorker`; it imports `KNAT.psd1` once (about 0.7 seconds) and is closed when the window closes. Since 0.21.1 each action runs on its own STA thread (`PSThreadOptions` `UseNewThread`) that ends with the action, so a busy worker released with `BeginStop` and `CloseAsync` leaves no thread that keeps PowerShell 7 running; the module import is kept in the worker for later actions.
 - Every handler follows three phases. **Prepare** runs on the UI thread, reads controls, and validates; it calls `$failInput <control> <message>` to mark a field and stop. **Work** runs in the worker. **OnComplete** (optional, `param($Outcome, $Context)`) runs on the UI thread before the controls are re-enabled.
 - Work is sent as script text and re-created in the worker inside module scope, so it can call private helpers but cannot see variables from the window. Pass everything it needs with `-Variables` (copied by value). Never touch WPF objects, `$controls`, or `$state` from work code. `$ActionPayload` is a hashtable the work can fill for OnComplete.
 - `Invoke-KNATGuiActionWork` normalizes results with `ConvertTo-KNATGuiResultCollection`, applies notices and the display limit, builds display rows and JSON, and returns a `KNAT.GuiActionOutcome`. Failures become an error row instead of an exception.
 - A 150 ms `DispatcherTimer` polls for completion. Cancel calls `BeginStop`; if the action has not stopped five seconds later, the worker is abandoned (`CloseAsync`) and a new one is created for the next action. Cancellation stops PowerShell pipelines only; a blocked network call may finish in the background, and its result is discarded.
 - Use `-NotCancellable` for anything that writes a file or submits work. Cancel and Esc are hidden for those actions and closing the window is refused until they finish.
 - Only one action runs at a time. All action buttons, Export Results, and Clear Results are disabled while one runs.
-- DRA group-move validation passes `-Context @{ Generation = ... }`. Changing the CSV path, ticket, or reason increments `DRAGroupMoveInputGeneration`, and an outcome from an older generation is ignored.
+- DRA group-move validation passes `-Context @{ Generation = ... }`. Changing the CSV path, ticket, or reason increments `DRAGroupMoveInputGeneration`, and an outcome from an older generation is stored but marked dirty, so preview and execution stay disabled until validation runs again. Since 0.21.1 the plan is also bound to the path it was imported from (see the 0.21.1 section).
 - The Table view binds to `ConvertTo-KNATGuiDisplayRow` output; `$state.LastResults` keeps the original objects for JSON and export.
 - Tab content sits in a `ScrollViewer` whose child is bound to `ViewportWidth` with `MinWidth="700"`. Keep that pattern for new tabs so wide windows stretch and narrow windows scroll.
 - `Tests\Unit\GuiResponsiveWorkspace.Tests.ps1` covers the display rows, the work envelope, a real worker (start, busy rejection, cancel within five seconds, reuse), markup, and controller guards. A real-window harness that drives the actual controls is kept outside the package (`dev-tools\gui-harness.ps1` in the development workspace).
@@ -118,7 +179,7 @@ truncation, completeness, and provider warnings remain visible in status and his
 - No Active Directory create, set, enable, disable, add-member, remove-member, delete, credential, or alternate-identity operation is exposed.
 - Automated tests use synthetic response containers and do not contact a domain controller.
 
-## Current validation batch
+## 0.9.x validation batch (historical)
 
 Version 0.9.1 is a corrective release for the health Pester suite's imported-module
 version guard. The suite now derives the expected version from the module manifest
@@ -173,7 +234,10 @@ submitted is allowed to finish unless a later provider defines a safe stop metho
 Retry decisions require an explicit retryable signal. Submitted state-changing work
 is never automatically retried. Progress and per-target results are stored beneath
 the authoritative operation directory. Sensitive result property names are redacted
-before JSON Lines persistence.
+before JSON Lines persistence. Since 0.21.1 a name is sensitive when it contains one of
+the terms listed in the 0.21.1 section (password, token, secret, cookie, and others), or
+when `pin` is its own word or ends the name; names such as `DesktopInteract` or `Ping` are
+no longer redacted.
 
 Optional unit tests now target the installed Pester 3.4.0 assertion syntax. The
 no-dependency self-tests remain the primary compatibility checks.
@@ -228,6 +292,10 @@ available, with StandardCimv2 fallback. Process owners are opt-in and reverse DN
 is not performed. Event inventory uses Get-WinEvent FilterHashtable criteria with
 an explicit MaxEvents bound. Logon and Windows Update commands are typed presets
 over the generic event provider. No event command modifies audit policy or logs.
+Since 0.21.1 the logon preset's `-InteractiveOnly` uses an XPath filter instead, so
+logon types 2, 7, 10, and 11 are selected in the Security-log query itself (events
+4647, 4648, and 4779 carry no logon type and stay unfiltered). Event results set
+`Truncated` when more events matched than MaxEvents.
 
 
 ## 0.4.5 Security-log testing
@@ -304,7 +372,7 @@ credential objects are rejected before the artifact is written.
 - Endpoint-security collection reads the masvc service and selected Trellix or McAfee registry evidence only.
 - Endpoint-security management server names remain omitted unless explicitly selected.
 - Windows baseline collection reports operating-system, hardware, and OEMInformation evidence; it does not certify an approved baseline.
-- Consolidated assessments call existing bounded collectors and preserve partial evidence when a component is unavailable.
+- Consolidated assessments call existing bounded collectors and preserve partial evidence when a component is unavailable. Since 0.21.1 each component receives an equal share of the remaining assessment budget (`TimeoutSeconds` less a reserve of 20 percent, at least 1 second and at most 30 seconds), so a stalled remote component is recorded as unavailable instead of the worker deadline discarding all evidence. The share bounds local and remote CIM calls through the component's CIM time budget; the BitLocker `Invoke-CimMethod` calls are not bounded by it yet.
 - Health reporting writes only local CSV or JSON files. CSV omits management-server names; network and URI output paths are rejected.
 - No command invokes policy, update, scan, repair, install, restart, remediation, or compliance-evaluation actions.
 

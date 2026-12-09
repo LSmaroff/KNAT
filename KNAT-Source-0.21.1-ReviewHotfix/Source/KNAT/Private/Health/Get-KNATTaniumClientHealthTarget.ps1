@@ -11,6 +11,7 @@ function Get-KNATTaniumClientHealthTarget {
     $context = $null
     $warnings = New-Object System.Collections.Generic.List[string]
     $service = $null
+    $serviceQuerySucceeded = $false
     $clientVersion = $null
     $firstStart = $null
     $lastStatusUpdate = $null
@@ -26,6 +27,7 @@ function Get-KNATTaniumClientHealthTarget {
             $service = Invoke-KNATCimQuery -Context $context -ClassName 'Win32_Service' `
                 -Property @('Name','State','StartMode','Status','ProcessId') -Filter "Name='Tanium Client'" |
                 Select-Object -First 1
+            $serviceQuerySucceeded = $true
             $queryCount++
         }
         catch { $warnings.Add("Tanium Client service state was unavailable. $($_.Exception.Message)") }
@@ -65,7 +67,8 @@ function Get-KNATTaniumClientHealthTarget {
 
         $data = New-KNATTaniumClientHealthData -ComputerName $Target.ComputerName -Service $service `
             -ClientVersion $clientVersion -FirstStartText $firstStart -LastStatusUpdateText $lastStatusUpdate `
-            -ServerNames $serverNames -IncludeServerNames $IncludeServerNames -CollectionWarnings $warnings.ToArray()
+            -ServerNames $serverNames -IncludeServerNames $IncludeServerNames -CollectionWarnings $warnings.ToArray() `
+            -ServiceQuerySucceeded $serviceQuerySucceeded
         return New-KNATInventoryProviderResult -Target $Target -Provider 'Tanium' `
             -Transport $context.Transport -Data $data -Warnings $warnings.ToArray() `
             -QueryCount $queryCount -DurationMs $stopwatch.ElapsedMilliseconds

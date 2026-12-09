@@ -1,3 +1,153 @@
+## 0.21.1 - 2026-12-09
+
+Code-review hotfix for 0.21.0. A full review of the package found defects in the GUI, the execution runtime, inventory, Active Directory, health, DRA group moves, configuration, logging, and the launcher. This release fixes them and adds regression tests for each fix. No public command was renamed or removed, the module still exports 60 commands, and DRA stays parked and disabled by default. Data-contract additions are listed in the README section for 0.21.1.
+
+### GUI
+
+- The GUI window no longer closes when a background action fails without result rows (worker could not start, could not be read, or could not import the KNAT module). The failure is shown and the window always leaves its busy state, even if displaying a result fails.
+- The GUI worker reports 'The KNAT module could not be imported in the GUI worker' with the reason, instead of a confusing '&' expression error.
+- PowerShell 7 now exits after the GUI is closed during a running action or after a cancel that did not stop in time (the worker runs each action on its own STA thread).
+- Esc closes an open drop-down during a run, and cancels only runs that can be cancelled.
+- Screen readers announce the status bar text instead of the fixed word 'Status' (pwsh 7; Windows PowerShell 5.1 still runs WPF in legacy accessibility mode).
+- Command palette rows no longer take keyboard focus, and hovered rows use the high-contrast hover text colors.
+- The recent-computers menu grows up to 420 px, and long names end in an ellipsis with the full name in a tooltip.
+- GUI CSV export: text cells that start with =, +, -, @, a tab, a carriage return or a line feed now get a leading apostrophe, so spreadsheet programs show them as text instead of running them as formulas. Numbers, plain signed numbers such as - or -1, and the JSON export are unchanged.
+- GUI CSV export: nested values are always JSON arrays (one item gives ["x"], no items gives []). Version values, including the PowerShell 7 version, are written as text such as 10.0.26100 instead of JSON objects.
+- GUI Table view: in PowerShell 7, PowerShell version values show as text (for example 7.7.0) instead of a JSON object.
+- GUI notices: a target result with Status SucceededWithWarnings (for example an unreadable uninstall registry view or failed process-owner lookups) now shows 'The collector reported warnings for <target>; the results may be incomplete.' in the status bar, summary and Session History.
+- GUI DRA handoff: in PowerShell 7.5 and later, DRA parameter JSON keeps date-like text exactly as typed (ConvertFrom-Json -DateKind String), matching Windows PowerShell 5.1.
+- Actions that complete with warnings or other notices now show a warning (amber) status instead of a success status.
+- The JSON view always shows results as a JSON array, even for a single result or error row.
+- Warnings about an operation file that is still being written now appear in the Operations notice instead of the console.
+- When one operation record is unreadable, the remaining history is ordered correctly across the daylight-saving fall-back hour.
+- Configuration warnings are now shown once in the GUI at startup, and written as PowerShell warnings in command-line mode.
+- Export paths on PowerShell drives are checked at their real location, and drives that cannot be identified as local are rejected.
+- Health collection warnings are now included in the result notice.
+- JSON exports write dates as ISO 8601 text with time-zone offset on Windows PowerShell 5.1 too.
+- The window and background worker refuse to run KNAT code loaded from a folder other than the selected installation.
+- If the window cannot display a finished action's result, it still records what the action did (for example, a submitted DRA group-move batch and its operation ID) instead of skipping that step.
+
+### Launcher and application
+
+- Launcher: KNAT now starts when -ModulePath is given in 8.3 short-name form (for example C:\PROGRA~1\KNAT\...\KNAT.psd1) instead of refusing it with 'KNAT did not import from the selected manifest'.
+- Launcher: KNAT now validates and starts from folders whose path contains [ or ] (for example 'KNAT [Prod]'). It refuses to start, and names the folder, when the path has an unmatched [ (a lone ] is read literally and works) or when PowerShell's wildcard reading of the path also matches another folder (for example 'KNAT P'), so code from that other folder can never load. After import, the launcher checks that the module came from the validated folder.
+- Launcher: an empty, partial or malformed Application\Current.json now fails with a message that names the pointer file instead of a strict-mode property error. Both hosts require schemaVersion "1.0" and a text activeVersion.
+- Start-KNAT: a failure after the GUI window opened is logged as FunctionFailed (Show-KNATMainWindow) instead of ApplicationStartupFailed. ApplicationClosed after any failure has Status Failed, and GuiActionCount is null when the GUI session failed. Normal sessions log as before.
+
+### Operations and execution
+
+- Viewing the results or progress history of a running operation no longer makes the run fail with a file-sharing error; readers share the file and retry briefly.
+- A result or progress line that is still being written, or a tail of NUL bytes left by a power loss, is skipped with a warning instead of making the read fail or hiding the complete records (also on PowerShell 7).
+- A run that ends early (error, Ctrl+C, or a stopped pipeline) is now recorded as Interrupted, with unfinished targets marked Unknown, instead of staying Running or being reported as Completed.
+- A timed-out worker that is blocked in a .NET call no longer freezes the scheduler or the end of the run; it is stopped asynchronously and abandoned after at most 3 seconds.
+- A retry delay no longer pauses work on other targets.
+- Changed: the execution checkpoint is rewritten every 25 completed targets and at the end, instead of after every target; a failed checkpoint or progress write now warns once instead of stopping the run.
+- Progress records now report the current batch while a run is in progress.
+- Import-KNATTarget -ComputerNameColumn is now honoured even when the file also has ComputerName, DnsHostName or Name columns.
+- CSV RowNumber is now the physical line of each record, which stays correct with comment lines, blank lines and multi-line quoted fields.
+- An input object whose RowNumber is not a positive whole number no longer aborts the run.
+- A run that crosses the end of daylight saving time no longer fails at the end, and Get-KNATOperation now orders runs by UTC start time.
+- DNS and ICMP failures now show the underlying cause on Windows PowerShell 5.1.
+- Get-KNATOperationResult and Get-KNATOperationProgress now read the right file for drive-relative and single-letter PowerShell-drive -Path values.
+- Get-KNATOperationResult, Get-KNATOperationProgress -History and the GUI Operations workspace skip a result or progress line damaged by an interrupted write, instead of failing to read the whole operation. Skipped lines are reported in one warning that gives how many were skipped and the first line number, never the line content; in the GUI the warning appears in the notice.
+- An execution run that ends without an outcome for every target is now recorded as Interrupted instead of Completed.
+- A JSON Lines record is no longer joined to a final line that an interrupted earlier write left without a line break.
+- Stop-KNATOperation help now explains how a DRA group-move batch handles a stop request.
+
+### Inventory
+
+- Logon events: `-InteractiveOnly` now filters logon types 2, 7, 10 and 11 in the Security-log query, so `MaxEvents` no longer hides interactive logons behind newer network logons.
+- Logon events: `Get-KNATLogonEvent` without `-EventType` (and the GUI Logon Events view with no filter values) no longer fails every target with "The property 'Count' cannot be found on this object".
+- Event, logon and Windows Update event results add `Truncated` and a warning when more events matched than `MaxEvents`; the GUI shows its result-limit notice.
+- Event records keep unnamed EventData values (`Value1`, `Value2`, ...) and keep a binary property as one value; event XML that cannot be read gives a warning instead of an empty EventData.
+- Network inventory: adapters without a gateway, DNS server or subnet report empty lists; `PrimaryIPAddress` prefers an adapter with an IPv4 default gateway, skips loopback and link-local addresses, and is empty instead of failing when no IPv4 address exists.
+- Network connections: a filter value with no match returns no rows instead of failing the target; `State`, `RemoteAddress` and `RemotePort` are documented as TCP-only and no longer return unfiltered UDP endpoints.
+- Installed software: one unreadable, missing or mistyped uninstall value no longer drops the rest of the registry view (local and remote); failures are summarized in one warning per view, and remote reads skip values that are not needed.
+- Sessions: the quser.exe fallback returns its rows as raw text (`RawText`, `RawSessionText`) with unknown counts instead of reporting zero sessions; 'No User exists' is reported as no sessions.
+- Computer summary, hardware, operating-system and BitLocker inventory no longer fail with 'Index was outside the bounds of the array' on empty CIM results; a missing system drive gives a Partial summary with a warning.
+- Printers: `Local` and `Network` come from the PrintManagement queue type, `Default` and `WorkOffline` from Win32_Printer (unknown values are empty, not False; `Default` is empty for remote computers), and the Win32_Printer fallback no longer fails with 'Invalid query'. Print jobs report `SubmittedAt` on the PrintManagement path.
+- Inventory results now keep the collector's warning text in the result data, so the GUI notice and results.jsonl show the actual warnings.
+- Inventory targets that fail with a .NET TimeoutException or the WinRM 'within the time specified' message are now reported as TimedOut instead of Failed.
+- Computer summary failures now include the underlying cause (for example 'Access is denied.'), so they are classified correctly.
+- CIM queries and registry method calls for one target now share one time budget (the BitLocker method calls do not use it yet), so a slow component cannot start again with the full timeout; WMI timeouts (WBEM_S_TIMEDOUT) are reported as timeouts.
+
+### Active Directory
+
+- Native LDAP searches returned text attributes as byte arrays, so names showed as numbers, accounts looked disabled, and GUIDs and dates were wrong. Text is now decoded, and binary attributes such as objectGUID and objectSid stay binary.
+- Native LDAP searches no longer add a blank first result. An empty search returns no rows, and a detail lookup that finds one object no longer reports 'not resolved uniquely'.
+- WhenCreated and whenChanged from Native LDAP (LDAP GeneralizedTime) now show as UTC dates instead of being empty.
+- Never-set FILETIME values (0 or the maximum), such as accountExpires, pwdLastSet, lockoutTime and lastLogonTimestamp, now show as empty instead of 01/01/0001.
+- Domain profiles that leave out the optional server or preferredProvider keys no longer fail. server defaults to the domain and preferredProvider to ActiveDirectory.defaultProvider.
+- Get-KNATADGroupMembership in Both mode no longer drops nested groups when an account has many direct groups. When nested groups exceed the result limit, Truncated is true, IsComplete is false and a warning explains it.
+- Transitive and Both group membership now include the groups that contain the account's primary group (for example BUILTIN\Users through Domain Users). If that search fails, the result is marked incomplete with a warning.
+- One direct group that cannot be read (deleted, restricted or in another domain) no longer fails the whole membership lookup. It is listed by distinguished name, and the result is marked incomplete with a warning.
+- Get-KNATADGroupMember now lists contacts and foreign security principals. Member ObjectType can be Contact, ForeignSecurityPrincipal, another directory class name or Unknown, and managed service accounts are reported as Computer.
+- With Native LDAP, attributes with more values than the domain controller returns at once (for example member above 1500) are no longer empty. The first values are used, the search warns that the list is incomplete, and membership built from a partial memberOf is marked incomplete.
+- Changed: Directory object details (schema 1.1) cap each multi-valued attribute at ActiveDirectory.maximumResultLimit (500 by default). They list capped or partial attributes in the new TruncatedAttributes property and explain them in the new Warnings property.
+- Active Directory provider selection no longer fails with an index error under strict mode when a provider is missing from the provider list.
+
+### Health
+
+- Health reports: CSV rows from the six single-component health commands (endpoint health, ConfigMgr, Tanium, Windows Update, endpoint security and Windows baseline) now contain their values. This includes results read back from operation storage and raw component objects. OverallState stays blank on those rows.
+- Health reports: skipped, cancelled and Windows baseline rows no longer show a phantom FindingCount or CollectionWarningCount of 1. AssessedAt falls back to CollectedAt, and JSON records keep the target name of skipped and cancelled results.
+- Health reports: CSV text that begins with =, +, -, @, a tab or a line break is prefixed with an apostrophe so spreadsheet programs do not evaluate it. JSON is unchanged.
+- Health reports: session-only PowerShell drive letters are resolved to the folder they map to before the local-path checks, and unknown drive letters are rejected. The folder check, folder creation and write all use the Windows file-system namespace.
+- Endpoint health reports Unknown (coverage Partial) instead of Healthy/Complete when system-drive free space or every pending-restart check could not be evaluated. Windows Update status reports Unknown instead of Available when every restart check failed. Consolidated assessments in these cases report Incomplete.
+- ConfigMgr, Tanium and endpoint-security client health now report Unknown instead of a 'service was not found' warning when the Win32_Service query itself failed.
+- Consolidated health assessments, Windows baseline and endpoint health keep the collectors' failure causes (for example 'Access is denied.') when no evidence could be collected, so the target is classified AccessDenied instead of Failed.
+- Consolidated health assessments give each component an equal share of the remaining time budget instead of the whole TimeoutSeconds. One stalled component is then recorded as unavailable instead of all evidence being lost at the worker deadline.
+- Windows Update status adds TotalInstalledHotFixCount, MaximumHotFixes and Truncated. InstalledHotFixCount is still the number of returned records.
+- Endpoint-security health now parses the agent's compact LastUpdateCheck timestamp (yyyyMMddHHmmss).
+- Health JSON reports now store dates as ISO 8601 text with their offset in Windows PowerShell 5.1 as well as PowerShell 7.
+
+### DRA group moves
+
+- GUI: Execute DRA Group Moves turns off and clears the typed confirmation phrase as soon as the batch is submitted, so the same plan cannot be submitted twice, even after a failed run. Import and validate the plan again to run another execution.
+- DRA group moves: `Stop-KNATOperation` now stops `Invoke-KNATDRAGroupMove` between rows. The row being submitted or verified finishes and keeps its outcome; every later row is recorded as `Cancelled` and is not submitted, and the operation ends `Cancelled` with `CancelledCount`.
+- DRA group moves: after the first `SubmissionFailedOrUnknown` row, KNAT submits no further rows in the batch and records each remaining row as `NotSubmitted` (counted as skipped). A DRA outage no longer runs every remaining row into the vendor timeout.
+- DRA group moves: before each `Move-DRAGroup` call, a progress record names the row. Ctrl+C or an unexpected error now records the row in progress (`SubmissionFailedOrUnknown` with `Submitted` = `Unknown`, or `MovedVerificationFailed` when verification was running; error code `KNAT_DRA_MOVE_INTERRUPTED`) and closes the operation as `Interrupted` with an end time instead of leaving it `Running`.
+- DRA: `DRA.enabled`, `DRA.allowGroupMove` and a plan's `ReadyForExecution` now open only for the Boolean value `true`, so text such as `'false'` no longer opens them in `Invoke-KNATDRAGroupMove`, `Test-KNATDRAGroupMovePlan` or `Get-KNATDRAObject`. `Safety.confirmOncePerBatch` replaces the per-row prompts only when it is Boolean `true`.
+- DRA online validation: when both DRA lookups for one row fail, the remaining rows skip their lookups (`Online lookup skipped because both DRA lookups failed for row N.`), so an outage costs two lookups instead of two per row. The `DRA group-move preflight failed.` error now names the first row errors.
+- DRA group-move plans: `RowNumber` and duplicate-row messages now give the CSV line on which a row starts, including files with a `#TYPE` line, blank lines or quoted values that span lines.
+- DRA group moves: a batch whose final operation record is rejected is now closed as `Interrupted` instead of staying `Running`. The daylight-saving fall-back failure itself is fixed in `New-KNATOperation`.
+- DRA group-move plans are bound to the path they were imported from. Changing the path disables validation, preview and execution until the plan is imported again, and an import or validation whose path changed while it ran is not applied.
+- DRA group-move buttons stay disabled while any action runs; Import and Browse refuse while busy without clearing the plan or operation ID.
+- Changed: GUI group-move validation now requires a change ticket and a reason, applies them to every row (overriding per-row CSV values), and always validates the imported plan. Preview and Execute require a ticket and reason on every eligible move.
+- When online validation does not authorize execution, the GUI shows the plan-level reasons. Offline validation shows plan-level errors. Rows whose DRA lookups were skipped show NotResolved instead of OnlineValidated.
+- The DRA group-move completion message now explains that rows after a SubmissionFailedOrUnknown row are not submitted and are recorded as NotSubmitted.
+- DRA settings given as text (for example "false") no longer enable the DRA workspace, group moves, or the installer prompt.
+- Invalid DRA parameter JSON no longer repeats the entered text in the error on Windows PowerShell 5.1.
+- When you refresh a DRA group-move operation and its results file ends with an incomplete record, KNAT now shows the skipped-record warning in the result notice. Before, the warning was dropped without a trace.
+- Re-validating a DRA group-move plan no longer carries forward earlier online-lookup errors; CSV import errors are kept.
+- The diagnostic snapshot now reports DRA as enabled only when the setting is the Boolean value true.
+
+### Configuration, logging and support
+
+- Fields named with a plural PIN, such as PINs, UserPINs, DevicePINs or userpins, are hidden in logs and support bundles again, and DRA requests with such parameter names are rejected. Ordinary names such as Ping, Mapping or DesktopInteract are still shown.
+- An Active Directory domain profile that lists only name, domain, searchBase and enabled is validated correctly. A missing required key is reported as a field error and no longer as a strict-mode exception. An empty preferredProvider means the default provider. Unknown profile keys and doubtful server values are reported as warnings.
+- On Windows PowerShell 5.1, a malformed configuration file is no longer copied into warnings, diagnostics.json, the application log or validation errors. The parser reason and the line and column are kept.
+- Relative configuration paths are resolved against the PowerShell location. A bare file name no longer crashes, and a relative path no longer reads a different file than the one that was checked.
+- A configuration file that is not a single JSON object, for example 'true', '5' or '[{}]', is rejected. It no longer replaces the last-valid copy with the shipped defaults.
+- Configuration values of the wrong type, such as text for an integer, an array for a text setting or an object for a list, are reported as field errors and no longer cause host-dependent exceptions.
+- Security: When the user configuration is invalid and the last-valid copy is used, the DRA enabled, allowInstallPrompt and allowGroupMove gates stay closed at their shipped values, with a warning.
+- Get-KNATLog skips damaged lines with one warning and no longer fails on them. It never leaves the log file locked, reads while KNAT is writing, and returns timestamps as local time, including old Windows PowerShell 5.1 lines.
+- Logs and saved results store dates as ISO 8601 with the UTC offset in both PowerShell editions. Windows PowerShell 5.1 used to write \/Date(ms)\/ and lose the offset.
+- The support bundle's logs.json is always a JSON array. It holds the most recent events from up to 7 days of application logs, including the temporary fallback log, and the bundle README lists the dates included.
+- Writing JSON Lines files no longer uses a named mutex, which failed with Access Denied when KNAT ran under another account or elevation level at the same time. Writers now wait a bounded time for the file instead.
+- Configuration and operation JSON files can be read while KNAT is replacing them, and a short sharing violation no longer makes the replace fail.
+- Field names that merely contain 'pin', such as DesktopInteract, mappingMode and Ping, are no longer redacted or rejected as DRA parameters. Passwords, PINs, tokens, secrets, keys and cookies are still redacted.
+- The warning for a doubtful Active Directory profile server value now also covers a backslash, for example 'dc01\share', as well as a forward slash and whitespace.
+- Support bundles and DRA request files now resolve session-only PowerShell drives to the real local folder, and reject unknown drive letters with a clear error.
+
+### Tests
+
+- The NotCancellable and window-closing tests now fail when their guards are removed; new behaviour tests cover the GUI completion, worker and DRA group-move paths.
+- Gui.Tests and Application.Tests no longer write the operator's Documents\KNAT application log or knat.last-valid.json, and the shipped-configuration DRA test loads only the shipped defaults.
+- Added 59 inventory regression tests to `Tests\Unit\Inventory.Tests.ps1`, including the CIM time-budget and timeout-classification tests.
+- Changed: Directory unit tests now check the exact enabled/disabled polarity of generated LDAP filters.
+- The identity unit tests no longer read or write the operator's Documents\KNAT configuration.
+- The DRA installer rejection test now checks the guard messages behind launch and UNC tripwires, and the group-move online-validation guard test is no longer vacuous. New tests cover stop requests, the halt after a failed submission, interrupted batches, text gate values, preflight outages, a rejected final record and CSV line numbers (13 new Pester tests).
+
 ## 0.21.0 - 2026-12-08
 
 - Restyled the WPF window with the "Ember" look: theme resources (colors, radii, fonts, icons) at the top of `MainWindow.xaml`, a custom title bar through `WindowChrome`, a pill-shaped tab bar, a raised results sheet with a segmented Table, JSON, and Session History control, tinted status pills, and a status-bar dot that follows the last outcome.

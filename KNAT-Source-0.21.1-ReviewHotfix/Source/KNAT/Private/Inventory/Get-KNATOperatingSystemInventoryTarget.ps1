@@ -13,17 +13,19 @@ function Get-KNATOperatingSystemInventoryTarget {
     $queryCount = 0
     try {
         if ($ownsContext) { $Context = New-KNATCimQueryContext -Target $Target -TimeoutSeconds $TimeoutSeconds }
-        $operatingSystem = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_OperatingSystem' -Property @(
+        # Assign the first row directly: no row gives $null, while @(...)[0] on an empty result
+        # throws under strict mode before the null check below can run.
+        $operatingSystem = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_OperatingSystem' -Property @(
             'Caption', 'Version', 'BuildNumber', 'OSArchitecture', 'InstallDate',
             'LastBootUpTime', 'LocalDateTime', 'SystemDirectory', 'WindowsDirectory',
             'SystemDrive', 'MUILanguages', 'Locale', 'BootDevice', 'Organization'
-        ) | Select-Object -First 1)[0]
+        ) | Select-Object -First 1
         $queryCount++
         if ($null -eq $operatingSystem) { throw 'Win32_OperatingSystem returned no data.' }
 
         $timeZone = $null
         try {
-            $timeZone = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_TimeZone' -Property @('Caption', 'Bias') | Select-Object -First 1)[0]
+            $timeZone = Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_TimeZone' -Property @('Caption', 'Bias') | Select-Object -First 1
             $queryCount++
         }
         catch { $warnings.Add("Time-zone data was unavailable. $($_.Exception.Message)") }
@@ -84,7 +86,7 @@ function Get-KNATOperatingSystemInventoryTarget {
             SystemDirectory        = [string]$operatingSystem.SystemDirectory
             WindowsDirectory       = [string]$operatingSystem.WindowsDirectory
             SystemDrive            = [string]$operatingSystem.SystemDrive
-            Languages              = @($operatingSystem.MUILanguages)
+            Languages              = @($operatingSystem.MUILanguages | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
             Locale                 = [string]$operatingSystem.Locale
             BootDevice             = [string]$operatingSystem.BootDevice
             RegisteredOrganization = [string]$operatingSystem.Organization

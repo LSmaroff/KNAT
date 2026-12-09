@@ -1378,7 +1378,8 @@
       </Setter>
     </Style>
 
-    <!-- Right-click menus: Overlay panel, 238 wide, 34 px items with an icon and an optional keycap -->
+    <!-- Right-click menus: Overlay panel, at least 238 wide and up to 420 for long computer names, 34 px items with an
+         icon and an optional keycap -->
     <Style TargetType="ContextMenu">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="FontSize" Value="13"/>
@@ -1386,7 +1387,7 @@
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="ContextMenu">
-            <Border Margin="0,0,20,28" Width="238" Background="{DynamicResource OverlayBrush}" BorderBrush="{DynamicResource PanelEdgeBrush}"
+            <Border Margin="0,0,20,28" MinWidth="238" MaxWidth="420" Background="{DynamicResource OverlayBrush}" BorderBrush="{DynamicResource PanelEdgeBrush}"
                     BorderThickness="1" CornerRadius="12" Padding="5" Effect="{DynamicResource PanelShadowEffect}">
               <StackPanel IsItemsHost="True" KeyboardNavigation.DirectionalNavigation="Cycle"/>
             </Border>
@@ -1464,13 +1465,15 @@
     </Style>
 
     <!-- Command palette rows (Ctrl+K). Items carry Group, Icon (a Geometry), Title, Detail, Keys and Mono (true for computer
-         names). The selected row gets the hover fill and a 2 px accent edge; Enter runs it. -->
+         names). The selected row gets the hover fill and a 2 px accent edge; Enter runs it. Rows never take keyboard focus,
+         so the search box stays the only tab stop and keeps Up, Down and Enter. -->
     <Style x:Key="PaletteItem" TargetType="ListBoxItem">
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="FontSize" Value="13.5"/>
       <Setter Property="Height" Value="40"/>
       <Setter Property="Margin" Value="8,0"/>
       <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="Focusable" Value="False"/>
       <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
       <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
       <Setter Property="Template">
@@ -1484,6 +1487,7 @@
             <ControlTemplate.Triggers>
               <Trigger Property="IsMouseOver" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource ItemHoverTextBrush}"/>
               </Trigger>
               <Trigger Property="IsSelected" Value="True">
                 <Setter TargetName="Bd" Property="Background" Value="{DynamicResource ItemHoverBrush}"/>
@@ -1522,6 +1526,9 @@
           <Setter TargetName="Keys" Property="Visibility" Value="Collapsed"/>
         </DataTrigger>
         <DataTrigger Binding="{Binding IsSelected, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
+          <Setter TargetName="Detail" Property="Foreground" Value="{DynamicResource ItemHoverMutedBrush}"/>
+        </DataTrigger>
+        <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=ListBoxItem}}" Value="True">
           <Setter TargetName="Detail" Property="Foreground" Value="{DynamicResource ItemHoverMutedBrush}"/>
         </DataTrigger>
       </DataTemplate.Triggers>
@@ -2767,7 +2774,7 @@
           </StackPanel>
           <TextBlock x:Name="StatusText" Grid.Column="1" Text="Ready. No query has been started." FontSize="13" Foreground="{DynamicResource MutedBrush}"
                      TextTrimming="CharacterEllipsis" VerticalAlignment="Center" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}"
-                     AutomationProperties.LiveSetting="Polite" AutomationProperties.Name="Status"/>
+                     AutomationProperties.LiveSetting="Polite" AutomationProperties.HelpText="Status"/>
           <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center" Margin="10,0,0,0">
             <Button x:Name="CancelActionButton" Visibility="Collapsed" MinHeight="32" FontSize="13" Padding="12,0" Margin="0,0,6,0"
                     ToolTip="Stop the running read-only action (Esc). Actions that write or submit cannot be cancelled midway."

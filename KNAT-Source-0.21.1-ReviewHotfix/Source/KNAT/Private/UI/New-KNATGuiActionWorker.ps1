@@ -3,9 +3,12 @@ function New-KNATGuiActionWorker {
     .SYNOPSIS
         Creates the background runspace that runs GUI actions off the window thread.
     .DESCRIPTION
-        The runspace is single-threaded apartment (STA) with ReuseThread, matching the
-        apartment the window thread used for actions before 0.20.0. The KNAT module is
-        imported lazily by the first action, so creating a worker starts no query.
+        One long-lived runspace runs every action, each on its own single-threaded apartment
+        (STA) thread (UseNewThread), matching the apartment the window thread used for actions
+        before 0.20.0. The thread ends with its action, so a busy worker released with
+        CloseAsync leaves no thread that keeps the PowerShell process alive. The KNAT module
+        is imported lazily by the first action and kept for later actions, so creating a
+        worker starts no query.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -19,7 +22,9 @@ function New-KNATGuiActionWorker {
 
     $runspace = [RunspaceFactory]::CreateRunspace()
     $runspace.ApartmentState = [Threading.ApartmentState]::STA
-    $runspace.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::ReuseThread
+    # ReuseThread would park a foreground pipeline thread that only a synchronous Close or
+    # Dispose releases; after a busy close PowerShell 7 then never exits.
+    $runspace.ThreadOptions = [System.Management.Automation.Runspaces.PSThreadOptions]::UseNewThread
     $runspace.Open()
 
     $worker = [pscustomobject]@{

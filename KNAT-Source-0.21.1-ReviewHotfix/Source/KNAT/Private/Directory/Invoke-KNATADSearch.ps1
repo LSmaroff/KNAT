@@ -26,6 +26,11 @@ function Invoke-KNATADSearch {
             }
             else {
                 $raw = @(Invoke-KNATNativeLdapSearch -DomainProfile $DomainProfile -LdapFilter $LdapFilter -Properties $Properties -SizeLimit $sizeLimit)
+                # Native rows are always dictionaries. Any other object is stray pipeline
+                # output and would become a blank result and a wrong count, so fail loudly.
+                if (@($raw | Where-Object { $_ -isnot [System.Collections.IDictionary] }).Count -gt 0) {
+                    throw 'Native LDAP search returned an object that is not a directory row.'
+                }
             }
             $usedProvider = $candidate
             break
@@ -41,6 +46,20 @@ function Invoke-KNATADSearch {
     $selected = @($raw | Select-Object -First $ResultLimit)
     $items = New-Object System.Collections.Generic.List[object]
     foreach ($row in $selected) { $items.Add((& $Converter $row $DomainProfile @ConverterArguments)) }
+
+    # Native LDAP marks attributes whose values the server returned only in part
+    # (more values than its MaxValRange). Lists and counts built from them are low.
+    $partialAttributes = New-Object System.Collections.Generic.List[string]
+    foreach ($row in $selected) {
+        if ($row -is [System.Collections.IDictionary] -and $row.Contains('KNAT.PartialAttributes')) {
+            foreach ($name in @($row['KNAT.PartialAttributes'])) {
+                if (-not $partialAttributes.Contains([string]$name)) { $partialAttributes.Add([string]$name) }
+            }
+        }
+    }
+    if ($partialAttributes.Count -gt 0) {
+        $warnings.Add('The directory returned only part of the values of ' + ($partialAttributes -join ', ') + ' because they exceed its per-attribute value limit. Lists and counts built from them are incomplete.')
+    }
 
     $result = [pscustomobject]@{
         SchemaVersion = '1.0'; ObjectType = $ObjectType

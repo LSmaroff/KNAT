@@ -6,6 +6,8 @@ function Test-KNATConfigurationData {
     )
 
     $errors = New-Object System.Collections.Generic.List[string]
+    # Warnings do not make the configuration invalid; they point out settings that are ignored.
+    $warnings = New-Object System.Collections.Generic.List[string]
     $requiredSections = @(
         'Application', 'Paths', 'Runtime', 'Logging', 'Operations',
         'Targeting', 'Remoting', 'Safety', 'Identity', 'Inventory', 'Profiles',
@@ -54,25 +56,39 @@ function Test-KNATConfigurationData {
             @('Packages.defaultTimeoutMinutes', $Configuration.Packages.defaultTimeoutMinutes, 1, 1440)
         )
 
+        # Each value is parsed once. Only values that passed are compared with each other below,
+        # so a bad value gives its own message instead of a conversion exception. An array or an
+        # object is never an integer, even when it holds one number.
+        $integers = @{}
         foreach ($check in $rangeChecks) {
+            $rawValue = $check[1]
+            $isScalar = ($null -ne $rawValue) -and
+                (($rawValue -is [string]) -or ($rawValue -isnot [System.Collections.IEnumerable]))
             $value = 0
-            if (-not [int]::TryParse([string]$check[1], [ref]$value) -or
-                $value -lt [int]$check[2] -or $value -gt [int]$check[3]) {
+            if ($isScalar -and [int]::TryParse([string]$rawValue, [ref]$value) -and
+                $value -ge [int]$check[2] -and $value -le [int]$check[3]) {
+                $integers[$check[0]] = $value
+            }
+            else {
                 $errors.Add("$($check[0]) must be an integer from $($check[2]) through $($check[3]).")
             }
         }
 
-        if ([int]$Configuration.Remoting.defaultThrottleLimit -gt [int]$Configuration.Remoting.maximumThrottleLimit) {
-            $errors.Add('Remoting.defaultThrottleLimit cannot exceed Remoting.maximumThrottleLimit.')
-        }
-        if ([int]$Configuration.Targeting.warningThreshold -gt [int]$Configuration.Targeting.maximumTargets) {
-            $errors.Add('Targeting.warningThreshold cannot exceed Targeting.maximumTargets.')
-        }
-        if ([int]$Configuration.ActiveDirectory.defaultResultLimit -gt [int]$Configuration.ActiveDirectory.maximumResultLimit) {
-            $errors.Add('ActiveDirectory.defaultResultLimit cannot exceed ActiveDirectory.maximumResultLimit.')
-        }
-        if ([int]$Configuration.Health.diskCriticalFreePercent -ge [int]$Configuration.Health.diskWarningFreePercent) {
-            $errors.Add('Health.diskCriticalFreePercent must be lower than Health.diskWarningFreePercent.')
+        $comparisonChecks = @(
+            @('Remoting.defaultThrottleLimit', 'Remoting.maximumThrottleLimit', $false, 'Remoting.defaultThrottleLimit cannot exceed Remoting.maximumThrottleLimit.'),
+            @('Targeting.warningThreshold', 'Targeting.maximumTargets', $false, 'Targeting.warningThreshold cannot exceed Targeting.maximumTargets.'),
+            @('ActiveDirectory.defaultResultLimit', 'ActiveDirectory.maximumResultLimit', $false, 'ActiveDirectory.defaultResultLimit cannot exceed ActiveDirectory.maximumResultLimit.'),
+            @('Health.diskCriticalFreePercent', 'Health.diskWarningFreePercent', $true, 'Health.diskCriticalFreePercent must be lower than Health.diskWarningFreePercent.')
+        )
+        foreach ($comparison in $comparisonChecks) {
+            if (-not $integers.ContainsKey($comparison[0]) -or -not $integers.ContainsKey($comparison[1])) {
+                continue
+            }
+            $lowerValue = $integers[$comparison[0]]
+            $upperValue = $integers[$comparison[1]]
+            if ($lowerValue -gt $upperValue -or ($comparison[2] -and $lowerValue -eq $upperValue)) {
+                $errors.Add($comparison[3])
+            }
         }
 
         $enumChecks = @(
@@ -133,11 +149,23 @@ function Test-KNATConfigurationData {
             @('Tools.repositories', $Configuration.Tools.repositories)
         )
         foreach ($check in $arrayChecks) {
-            if ($null -eq $check[1] -or $check[1] -is [string] -or $check[1] -isnot [System.Collections.IEnumerable]) {
+            # A string or an object is enumerable but is not a list. One profile object given for
+            # domainProfiles is still accepted, as before, and is checked below as a one-entry list.
+            $isList = $check[1] -is [System.Collections.IList]
+            if ($check[0] -eq 'ActiveDirectory.domainProfiles' -and $check[1] -is [System.Collections.IDictionary]) {
+                $isList = $true
+            }
+            if (-not $isList) {
                 $errors.Add("$($check[0]) must be an array.")
             }
         }
 
+        # 'server' and 'preferredProvider' are optional: an empty or missing server means the
+        # domain, and an empty or missing preferredProvider means ActiveDirectory.defaultProvider.
+        # Keys are read with the indexer, which returns $null for a missing key, because dot
+        # access throws under strict mode. Unknown keys are reported as warnings only, so profile
+        # files that were accepted before stay valid.
+        $knownProfileKeys = @('name', 'domain', 'server', 'searchBase', 'enabled', 'preferredProvider')
         $profileNames = @{}
         foreach ($profile in @($Configuration.ActiveDirectory.domainProfiles)) {
             if ($profile -isnot [System.Collections.IDictionary]) {
@@ -149,25 +177,40 @@ function Test-KNATConfigurationData {
                     $errors.Add("Active Directory profile is missing required property '$requiredName'.")
                 }
             }
-            $profileName = [string]$profile.name
-            if ([string]::IsNullOrWhiteSpace($profileName)) {
-                $errors.Add('Active Directory profile name cannot be empty.')
+            $profileName = [string]$profile['name']
+            if ($profile.Contains('name')) {
+                if ([string]::IsNullOrWhiteSpace($profileName)) {
+                    $errors.Add('Active Directory profile name cannot be empty.')
+                }
+                elseif ($profileNames.ContainsKey($profileName.ToLowerInvariant())) {
+                    $errors.Add("Duplicate Active Directory profile name '$profileName'.")
+                }
+                else { $profileNames[$profileName.ToLowerInvariant()] = $true }
             }
-            elseif ($profileNames.ContainsKey($profileName.ToLowerInvariant())) {
-                $errors.Add("Duplicate Active Directory profile name '$profileName'.")
-            }
-            else { $profileNames[$profileName.ToLowerInvariant()] = $true }
-            if ([string]$profile.domain -notmatch '^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$') {
+            if ($profile.Contains('domain') -and
+                [string]$profile['domain'] -notmatch '^[A-Za-z0-9](?:[A-Za-z0-9.-]*[A-Za-z0-9])?$') {
                 $errors.Add("Active Directory profile '$profileName' has an invalid domain name.")
             }
-            if ([string]::IsNullOrWhiteSpace([string]$profile.searchBase) -or [string]$profile.searchBase -notmatch '(?i)(^|,)DC=') {
+            if ($profile.Contains('searchBase') -and
+                ([string]::IsNullOrWhiteSpace([string]$profile['searchBase']) -or [string]$profile['searchBase'] -notmatch '(?i)(^|,)DC=')) {
                 $errors.Add("Active Directory profile '$profileName' must contain a distinguished-name search base.")
             }
-            if ($profile.enabled -isnot [bool]) {
+            if ($profile.Contains('enabled') -and $profile['enabled'] -isnot [bool]) {
                 $errors.Add("Active Directory profile '$profileName' enabled must be Boolean.")
             }
-            if ($profile.Contains('preferredProvider') -and [string]$profile.preferredProvider -notin @('Auto','ActiveDirectoryModule','NativeLdap')) {
+            $preferredProvider = [string]$profile['preferredProvider']
+            if (-not [string]::IsNullOrWhiteSpace($preferredProvider) -and
+                $preferredProvider -notin @('Auto', 'ActiveDirectoryModule', 'NativeLdap')) {
                 $errors.Add("Active Directory profile '$profileName' has an unsupported preferredProvider.")
+            }
+            $profileServer = [string]$profile['server']
+            if ($profileServer.Length -gt 255 -or $profileServer -match '[\\/\s]') {
+                $warnings.Add("Active Directory profile '$profileName' server should be empty or a host name or address without whitespace or path separators.")
+            }
+            foreach ($profileKey in @($profile.Keys)) {
+                if ($knownProfileKeys -notcontains [string]$profileKey) {
+                    $warnings.Add("Active Directory profile '$profileName' has unknown property '$profileKey', which is ignored. Check its spelling.")
+                }
             }
         }
         $defaultProfile = [string]$Configuration.ActiveDirectory.defaultDomainProfile
@@ -186,14 +229,21 @@ function Test-KNATConfigurationData {
             }
         }
 
-        if ([string]::IsNullOrWhiteSpace([string]$Configuration.Identity.administrativeAccountSuffix)) {
-            $errors.Add('Identity.administrativeAccountSuffix cannot be empty.')
+        # A list, an object, or a number here would be read as text, and a list becomes one
+        # space-separated string.
+        foreach ($textCheck in @(
+                @('Identity.administrativeAccountSuffix', $Configuration.Identity.administrativeAccountSuffix),
+                @('Paths.dataFolderName', $Configuration.Paths.dataFolderName)
+            )) {
+            if ($null -ne $textCheck[1] -and $textCheck[1] -isnot [string]) {
+                $errors.Add("$($textCheck[0]) must be a text value.")
+            }
+            elseif ([string]::IsNullOrWhiteSpace([string]$textCheck[1])) {
+                $errors.Add("$($textCheck[0]) cannot be empty.")
+            }
         }
         if (-not [bool]$Configuration.Identity.requireVerifiedAssociationForPrivilegedActions) {
             $errors.Add('Identity.requireVerifiedAssociationForPrivilegedActions cannot be disabled.')
-        }
-        if ([string]::IsNullOrWhiteSpace([string]$Configuration.Paths.dataFolderName)) {
-            $errors.Add('Paths.dataFolderName cannot be empty.')
         }
         if (@($Configuration.Application.supportedWindowsReleases).Count -eq 0) {
             $errors.Add('Application.supportedWindowsReleases must contain at least one release.')
@@ -202,7 +252,21 @@ function Test-KNATConfigurationData {
             $errors.Add('Profiles.profileRoots must contain at least one absolute profile root.')
         }
         foreach ($profileRoot in @($Configuration.Profiles.profileRoots)) {
-            if (-not [IO.Path]::IsPathRooted([string]$profileRoot)) {
+            $profileRootText = [string]$profileRoot
+            # No Windows path can contain these characters. Windows PowerShell 5.1 (.NET Framework)
+            # throws on them in IsPathRooted and PowerShell 7 does not, so both reject them here.
+            if ($profileRootText -match '["<>|\x00-\x1F]') {
+                $errors.Add("Profiles.profileRoots contains a path with characters that are not allowed in a Windows path: $profileRootText")
+                continue
+            }
+            $isRooted = $false
+            try {
+                $isRooted = [IO.Path]::IsPathRooted($profileRootText)
+            }
+            catch {
+                $isRooted = $false
+            }
+            if (-not $isRooted) {
                 $errors.Add("Profiles.profileRoots contains a non-absolute path: $profileRoot")
             }
         }
@@ -212,6 +276,7 @@ function Test-KNATConfigurationData {
         SchemaVersion = '1.0'
         IsValid       = ($errors.Count -eq 0)
         Errors        = $errors.ToArray()
+        Warnings      = $warnings.ToArray()
     }
     $result.PSObject.TypeNames.Insert(0, 'KNAT.ConfigurationValidation')
     return $result

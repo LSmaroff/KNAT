@@ -7,14 +7,25 @@ function ConvertTo-KNATGuiDRAGroupMovePlanRow {
 
     process {
         foreach ($item in @($Plan.Items)) {
+            # Online validation skips the DRA lookups when DRA, its read provider or the move
+            # command is not ready. The reason is then only a plan-level error, so such rows are
+            # NotResolved rather than OnlineValidated.
+            $resolvedOnline = (
+                $null -ne $item.PSObject.Properties['SourceResolved'] -and
+                $null -ne $item.PSObject.Properties['TargetResolved'] -and
+                [bool]$item.SourceResolved -and [bool]$item.TargetResolved
+            )
             $status = if (-not [bool]$item.IsValid) {
                 'Invalid'
             }
             elseif ([bool]$item.IsNoOp) {
                 'NoOp'
             }
-            elseif ([bool]$item.OnlineValidated -and [bool]$item.EligibleForExecution) {
+            elseif ([bool]$item.OnlineValidated -and [bool]$item.EligibleForExecution -and $resolvedOnline) {
                 'OnlineValidated'
+            }
+            elseif ([bool]$item.OnlineValidated -and [bool]$item.EligibleForExecution) {
+                'NotResolved'
             }
             elseif ([bool]$item.EligibleForExecution) {
                 'OfflineValid'

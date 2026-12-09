@@ -37,6 +37,21 @@ function Resolve-KNATLocalSupportBundlePath {
         throw 'The support-bundle path extension must be .zip.'
     }
 
+    # Resolve PowerShell drive names (for example a session-only New-PSDrive rooted at a share)
+    # and drive-relative paths to the real file-system path, so the checks below validate the
+    # location that is written.
+    $providerInfo = $null
+    $psDriveInfo = $null
+    try {
+        $candidate = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($candidate, [ref]$providerInfo, [ref]$psDriveInfo)
+    }
+    catch {
+        throw "The support-bundle drive could not be validated as local: $([IO.Path]::GetPathRoot($candidate))"
+    }
+    if ($null -eq $providerInfo -or $providerInfo.Name -ne 'FileSystem') {
+        throw 'Support bundles must be written to a local file-system path.'
+    }
+
     $fullPath = [IO.Path]::GetFullPath($candidate)
     $fullPathHasNetworkPrefix = (
         $fullPath.Length -ge 2 -and
@@ -59,6 +74,9 @@ function Resolve-KNATLocalSupportBundlePath {
     }
     if ($driveInfo.DriveType -eq [IO.DriveType]::Network) {
         throw 'Support bundles cannot be written to mapped network drives.'
+    }
+    if ($driveInfo.DriveType -eq [IO.DriveType]::NoRootDirectory -or $driveInfo.DriveType -eq [IO.DriveType]::Unknown) {
+        throw "The support-bundle drive could not be validated as local: $driveRoot"
     }
     return $fullPath
 }

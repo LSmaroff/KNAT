@@ -11,6 +11,7 @@ function Get-KNATEndpointSecurityHealthTarget {
     $context = $null
     $warnings = New-Object System.Collections.Generic.List[string]
     $service = $null
+    $serviceQuerySucceeded = $false
     $agentVersion = $null
     $packageVersion = $null
     $lastUpdateCheck = $null
@@ -33,6 +34,7 @@ function Get-KNATEndpointSecurityHealthTarget {
             $service = Invoke-KNATCimQuery -Context $context -ClassName 'Win32_Service' `
                 -Property @('Name','DisplayName','State','StartMode','Status','ProcessId') -Filter "Name='masvc'" |
                 Select-Object -First 1
+            $serviceQuerySucceeded = $true
             $queryCount++
         }
         catch { $warnings.Add("Endpoint-security agent service state was unavailable. $($_.Exception.Message)") }
@@ -111,7 +113,8 @@ function Get-KNATEndpointSecurityHealthTarget {
             -NetworkIntrusionPreventionVersion $networkIntrusionPreventionVersion `
             -PolicyAgentVersion $policyAgentVersion -BaselinePluginVersion $baselinePluginVersion `
             -ManagementServerNames $managementServerNames `
-            -IncludeManagementServerNames $IncludeManagementServerNames -CollectionWarnings $warnings.ToArray()
+            -IncludeManagementServerNames $IncludeManagementServerNames -CollectionWarnings $warnings.ToArray() `
+            -ServiceQuerySucceeded $serviceQuerySucceeded
         return New-KNATInventoryProviderResult -Target $Target -Provider 'TrellixMcAfee' `
             -Transport $context.Transport -Data $data -Warnings $warnings.ToArray() `
             -QueryCount $queryCount -DurationMs $stopwatch.ElapsedMilliseconds

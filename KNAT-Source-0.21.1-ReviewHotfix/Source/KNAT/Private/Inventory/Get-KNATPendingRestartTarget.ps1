@@ -85,6 +85,8 @@ function Get-KNATPendingRestartTarget {
                 ErrorAction = 'Stop'
             }
             if ($null -ne $Context.CimSession) { $parameters.CimSession = $Context.CimSession }
+            $operationTimeout = Get-KNATCimOperationTimeout -Context $Context
+            if ($null -ne $operationTimeout) { $parameters.OperationTimeoutSec = $operationTimeout }
             $ccm = Invoke-CimMethod @parameters
             $queryCount++
             $checked.Add('ConfigMgr')

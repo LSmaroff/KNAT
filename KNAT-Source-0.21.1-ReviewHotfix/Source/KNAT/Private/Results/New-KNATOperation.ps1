@@ -92,7 +92,8 @@ function New-KNATOperation {
         catch {
             throw "EndTime is not a valid date and time: $EndTime"
         }
-        if ($resolvedEndTime -lt $StartTime) {
+        # Compare in UTC: local wall-clock times repeat an hour when daylight saving time ends.
+        if ($resolvedEndTime.ToUniversalTime() -lt $StartTime.ToUniversalTime()) {
             throw 'EndTime cannot be earlier than StartTime.'
         }
     }
@@ -121,7 +122,7 @@ function New-KNATOperation {
     }
 
     $duration = if ($null -ne $resolvedEndTime) {
-        $resolvedEndTime - $StartTime
+        $resolvedEndTime.ToUniversalTime() - $StartTime.ToUniversalTime()
     }
     else {
         $null

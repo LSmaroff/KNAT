@@ -11,6 +11,20 @@ function Get-KNATGuiResultNotice {
             continue
         }
 
+        # The GUI shows a successful target result's Data rows, not the result itself, so
+        # a 'SucceededWithWarnings' status would otherwise not be shown anywhere.
+        $statusProperty = $item.PSObject.Properties['Status']
+        if ($null -ne $statusProperty -and [string]$statusProperty.Value -match 'WithWarnings$') {
+            $targetProperty = $item.PSObject.Properties['Target']
+            $targetText = if ($null -ne $targetProperty -and -not [string]::IsNullOrWhiteSpace([string]$targetProperty.Value)) {
+                [string]$targetProperty.Value
+            }
+            else {
+                'the target'
+            }
+            $notices.Add(('The collector reported warnings for {0}; the results may be incomplete.' -f $targetText))
+        }
+
         $candidate = $item
         $dataProperty = $item.PSObject.Properties['Data']
         if ($null -ne $dataProperty -and $null -ne $dataProperty.Value) {
@@ -27,12 +41,15 @@ function Get-KNATGuiResultNotice {
             $notices.Add('The response reports incomplete directory results.')
         }
 
-        $warningProperty = $candidate.PSObject.Properties['Warnings']
-        if ($null -ne $warningProperty) {
-            foreach ($warning in @($warningProperty.Value)) {
-                $warningText = [string]$warning
-                if (-not [string]::IsNullOrWhiteSpace($warningText)) {
-                    $notices.Add($warningText.Trim())
+        # Health data names its warnings CollectionWarnings.
+        foreach ($warningPropertyName in @('Warnings', 'CollectionWarnings')) {
+            $warningProperty = $candidate.PSObject.Properties[$warningPropertyName]
+            if ($null -ne $warningProperty) {
+                foreach ($warning in @($warningProperty.Value)) {
+                    $warningText = [string]$warning
+                    if (-not [string]::IsNullOrWhiteSpace($warningText)) {
+                        $notices.Add($warningText.Trim())
+                    }
                 }
             }
         }

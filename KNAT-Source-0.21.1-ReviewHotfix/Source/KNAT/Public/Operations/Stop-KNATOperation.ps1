@@ -7,6 +7,10 @@ function Stop-KNATOperation {
         Writes an operation-scoped cancellation request. Cooperative KNAT workers
         stop scheduling new targets after observing the request. This command does
         not claim that already submitted remote work has stopped.
+
+        Invoke-KNATDRAGroupMove reads the request between rows: the row being submitted
+        or verified finishes and keeps its outcome, and every later row is recorded as
+        Cancelled and is not submitted.
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Medium')]
     [OutputType([pscustomobject])]

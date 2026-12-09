@@ -32,14 +32,36 @@ function New-KNATDRARequest {
     if (-not [IO.Path]::IsPathRooted($RequestRoot)) {
         throw 'RequestRoot must be an absolute local path.'
     }
+    # Resolve a PowerShell drive name (for example a session-only New-PSDrive rooted at a share)
+    # or a drive-relative path to the real file-system path, so the checks below validate the
+    # folder that is written.
+    $providerInfo = $null
+    $psDriveInfo = $null
+    try {
+        $RequestRoot = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($RequestRoot, [ref]$providerInfo, [ref]$psDriveInfo)
+    }
+    catch {
+        throw "The RequestRoot drive could not be validated as local: $([IO.Path]::GetPathRoot($RequestRoot))"
+    }
+    if ($null -eq $providerInfo -or $providerInfo.Name -ne 'FileSystem') {
+        throw 'RequestRoot must be a local file-system path.'
+    }
     $RequestRoot = [IO.Path]::GetFullPath($RequestRoot)
     if ($RequestRoot.StartsWith('\', [StringComparison]::Ordinal)) {
         throw 'RequestRoot must be a local path. UNC and network paths are not supported.'
     }
     $driveRoot = [IO.Path]::GetPathRoot($RequestRoot)
-    $driveInfo = New-Object -TypeName IO.DriveInfo -ArgumentList $driveRoot
+    try {
+        $driveInfo = New-Object -TypeName IO.DriveInfo -ArgumentList $driveRoot -ErrorAction Stop
+    }
+    catch {
+        throw "The RequestRoot drive could not be validated as local: $driveRoot"
+    }
     if ($driveInfo.DriveType -eq [IO.DriveType]::Network) {
         throw 'RequestRoot must be on a local drive. Mapped network drives are not supported.'
+    }
+    if ($driveInfo.DriveType -eq [IO.DriveType]::NoRootDirectory -or $driveInfo.DriveType -eq [IO.DriveType]::Unknown) {
+        throw "The RequestRoot drive could not be validated as local: $driveRoot"
     }
 
     $identity = Get-KNATIdentityContext -Configuration $Configuration

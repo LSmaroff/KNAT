@@ -49,7 +49,10 @@ function Get-KNATProcessInventoryTarget {
             $owner = $null
             if ($IncludeOwner) {
                 try {
-                    $ownerResult = Invoke-CimMethod -InputObject $process -MethodName 'GetOwner' -ErrorAction Stop
+                    $ownerParameters = @{ InputObject = $process; MethodName = 'GetOwner'; ErrorAction = 'Stop' }
+                    $ownerTimeout = Get-KNATCimOperationTimeout -Context $Context
+                    if ($null -ne $ownerTimeout) { $ownerParameters.OperationTimeoutSec = $ownerTimeout }
+                    $ownerResult = Invoke-CimMethod @ownerParameters
                     if ([uint32]$ownerResult.ReturnValue -eq 0 -and
                         -not [string]::IsNullOrWhiteSpace([string]$ownerResult.User)) {
                         $owner = if ([string]::IsNullOrWhiteSpace([string]$ownerResult.Domain)) {

@@ -7,7 +7,8 @@ function New-KNATConfigMgrClientHealthData {
         [AllowNull()][string]$ClientVersion,
         [AllowNull()][string]$AssignedSiteCode,
         [AllowNull()][string]$LastEvaluationTimeText,
-        [AllowEmptyCollection()][string[]]$CollectionWarnings = @()
+        [AllowEmptyCollection()][string[]]$CollectionWarnings = @(),
+        [bool]$ServiceQuerySucceeded = $true
     )
 
     $servicePresent = ($null -ne $Service)
@@ -18,7 +19,12 @@ function New-KNATConfigMgrClientHealthData {
     $state = 'NotInstalled'
 
     if ($installed) {
-        if (-not $servicePresent) {
+        if (-not $servicePresent -and -not $ServiceQuerySucceeded) {
+            # The service query failed, so whether CcmExec exists is unknown; the collection
+            # warning carries the reason. Do not report the service as missing.
+            $state = 'Unknown'
+        }
+        elseif (-not $servicePresent) {
             $state = 'Warning'
             $findings.Add([pscustomobject]@{ Severity='Warning'; Code='ServiceMissing'; Summary='ConfigMgr client evidence exists but the CcmExec service was not found.' })
         }

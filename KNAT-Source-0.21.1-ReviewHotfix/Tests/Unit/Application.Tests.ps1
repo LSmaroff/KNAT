@@ -14,13 +14,143 @@ Describe 'KNAT application lifecycle' {
         Remove-Item -LiteralPath $script:ApplicationTestRoot -Recurse -Force -ErrorAction SilentlyContinue
     }
 
-    It 'logs a complete command-line lifecycle' {
-        $logPath = Join-Path $script:ApplicationTestRoot 'application.jsonl'
-        $session = Start-KNAT -Mode CommandLine -LogPath $logPath -PassThru
-        $session.PSObject.TypeNames[0] | Should Be 'KNAT.ApplicationSession'
-        $session.ModeState | Should Be 'Ready'
-        $eventTypes = @((Get-KNATLog -Path $logPath).EventType)
-        ($eventTypes -contains 'ApplicationStarted') | Should Be $true
-        ($eventTypes -contains 'ApplicationClosed') | Should Be $true
+    Context 'command-line session' {
+        It 'logs a complete command-line lifecycle' {
+            Mock -ModuleName KNAT Get-KNATDataRoot { Join-Path $TestDrive 'operator-data-root' }
+            $logPath = Join-Path $script:ApplicationTestRoot 'application.jsonl'
+            $session = Start-KNAT -Mode CommandLine -LogPath $logPath `
+                -UserConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.user.json') `
+                -LastValidConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.last-valid.json') `
+                -PassThru
+            $session.PSObject.TypeNames[0] | Should Be 'KNAT.ApplicationSession'
+            $session.ModeState | Should Be 'Ready'
+            $eventTypes = @((Get-KNATLog -Path $logPath).EventType)
+            ($eventTypes -contains 'ApplicationStarted') | Should Be $true
+            ($eventTypes -contains 'ApplicationClosed') | Should Be $true
+            Assert-MockCalled -ModuleName KNAT Get-KNATDataRoot -Times 0 -Exactly -Scope It
+        }
+
+        It 'writes configuration warnings to the warning stream without changing the session output' {
+            Mock -ModuleName KNAT Get-KNATDataRoot { Join-Path $TestDrive 'operator-data-root' }
+            $userPath = Join-Path $TestDrive 'warned.user.json'
+            [IO.File]::WriteAllText($userPath, '{ "DRA": ')
+            $configurationWarnings = $null
+            $output = @(Start-KNAT -Mode CommandLine -LogPath (Join-Path $TestDrive 'warned.jsonl') `
+                -UserConfigurationPath $userPath `
+                -LastValidConfigurationPath (Join-Path $TestDrive 'warned.last-valid.json') `
+                -PassThru -WarningVariable configurationWarnings -WarningAction SilentlyContinue)
+            $output.Count | Should Be 1
+            $output[0].PSObject.TypeNames[0] | Should Be 'KNAT.ApplicationSession'
+            $output[0].ModeState | Should Be 'Ready'
+            $messages = @($configurationWarnings | ForEach-Object { [string]$_.Message })
+            $messages.Count | Should Be 1
+            $messages[0] | Should Match '^User configuration was not applied\.'
+
+            $cleanWarnings = $null
+            $null = Start-KNAT -Mode CommandLine -LogPath (Join-Path $TestDrive 'clean.jsonl') `
+                -UserConfigurationPath (Join-Path $TestDrive 'clean.user.json') `
+                -LastValidConfigurationPath (Join-Path $TestDrive 'clean.last-valid.json') `
+                -WarningVariable cleanWarnings -WarningAction SilentlyContinue
+            @($cleanWarnings).Count | Should Be 0
+            Assert-MockCalled -ModuleName KNAT Get-KNATDataRoot -Times 0 -Exactly -Scope It
+        }
+
+        It 'leaves configuration warnings to the window when the GUI is shown' {
+            Mock -ModuleName KNAT Get-KNATGuiAvailability {
+                [pscustomobject]@{ IsAvailable = $true; State = 'Available'; Message = 'Test GUI availability.' }
+            }
+            Mock -ModuleName KNAT Show-KNATMainWindow { [pscustomobject]@{ ActionCount = 0 } }
+            $userPath = Join-Path $TestDrive 'gui-warned.user.json'
+            [IO.File]::WriteAllText($userPath, '{ "DRA": ')
+            $guiWarnings = $null
+            $null = Start-KNAT -Mode Gui -LogPath (Join-Path $TestDrive 'gui-warned.jsonl') `
+                -UserConfigurationPath $userPath `
+                -LastValidConfigurationPath (Join-Path $TestDrive 'gui-warned.last-valid.json') `
+                -WarningVariable guiWarnings -WarningAction SilentlyContinue
+            @($guiWarnings).Count | Should Be 0
+            Assert-MockCalled -ModuleName KNAT Show-KNATMainWindow -Times 1 -Exactly -Scope It
+        }
+    }
+
+    Context 'GUI session failure after the window opened' {
+        It 'logs a failure inside the GUI session as a GUI session failure and closes the session as Failed' {
+            Mock -ModuleName KNAT Get-KNATGuiAvailability {
+                [pscustomobject]@{ IsAvailable = $true; State = 'Available'; Message = 'Test GUI availability.' }
+            }
+            Mock -ModuleName KNAT Show-KNATMainWindow { throw 'Simulated GUI session failure.' }
+            $logPath = Join-Path $script:ApplicationTestRoot 'gui-session-failure.jsonl'
+            {
+                Start-KNAT -Mode Gui -LogPath $logPath `
+                    -UserConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.user.json') `
+                    -LastValidConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.last-valid.json')
+            } | Should Throw 'Simulated GUI session failure.'
+
+            $events = @(Get-KNATLog -Path $logPath)
+            (@($events | ForEach-Object { [string]$_.EventType }) -join ',') |
+                Should BeExactly 'ApplicationStarted,ConfigurationLoaded,FunctionFailed,ApplicationClosed'
+            $events[2].Function | Should BeExactly 'Show-KNATMainWindow'
+            $events[2].Status | Should BeExactly 'Failed'
+            $events[2].Message | Should BeExactly 'The KNAT GUI session failed.'
+            $events[2].Data.ErrorMessage | Should BeExactly 'Simulated GUI session failure.'
+            $events[3].Status | Should BeExactly 'Failed'
+            $events[3].Message | Should BeExactly 'KNAT application session ended after a failure.'
+            $events[3].Data.ModeState | Should BeExactly 'Failed'
+            $events[3].Data.SelectedMode | Should BeExactly 'Gui'
+            ($null -eq $events[3].Data.GuiActionCount) | Should Be $true
+            Assert-MockCalled -ModuleName KNAT Show-KNATMainWindow -Times 1 -Exactly -Scope It
+        }
+    }
+
+    Context 'GUI mode failure before the window opened' {
+        It 'still logs a failure before the GUI session as a startup failure' {
+            Mock -ModuleName KNAT Get-KNATGuiAvailability {
+                [pscustomobject]@{ IsAvailable = $true; State = 'Available'; Message = 'Test GUI availability.' }
+            }
+            Mock -ModuleName KNAT Show-KNATMainWindow { throw 'The GUI session must not start.' }
+            Mock -ModuleName KNAT New-KNATLogEvent -ParameterFilter { $EventType -eq 'ConfigurationLoaded' } {
+                throw 'Simulated configuration event failure.'
+            }
+            $logPath = Join-Path $script:ApplicationTestRoot 'gui-startup-failure.jsonl'
+            {
+                Start-KNAT -Mode Gui -LogPath $logPath `
+                    -UserConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.user.json') `
+                    -LastValidConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.last-valid.json')
+            } | Should Throw 'Simulated configuration event failure.'
+
+            $events = @(Get-KNATLog -Path $logPath)
+            (@($events | ForEach-Object { [string]$_.EventType }) -join ',') |
+                Should BeExactly 'ApplicationStarted,ApplicationStartupFailed,ApplicationClosed'
+            $events[1].Function | Should BeExactly 'Start-KNAT'
+            $events[1].Message | Should BeExactly 'KNAT application initialization failed.'
+            $events[2].Status | Should BeExactly 'Failed'
+            $events[2].Data.ModeState | Should BeExactly 'Failed'
+            $events[2].Data.GuiActionCount | Should Be 0
+            Assert-MockCalled -ModuleName KNAT Show-KNATMainWindow -Times 0 -Exactly -Scope It
+        }
+    }
+
+    Context 'GUI session that closes normally' {
+        It 'logs a GUI session that closes normally with its action count' {
+            Mock -ModuleName KNAT Get-KNATGuiAvailability {
+                [pscustomobject]@{ IsAvailable = $true; State = 'Available'; Message = 'Test GUI availability.' }
+            }
+            Mock -ModuleName KNAT Show-KNATMainWindow { [pscustomobject]@{ ActionCount = 3 } }
+            $logPath = Join-Path $script:ApplicationTestRoot 'gui-session-normal.jsonl'
+            $session = Start-KNAT -Mode Gui -LogPath $logPath `
+                -UserConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.user.json') `
+                -LastValidConfigurationPath (Join-Path $script:ApplicationTestRoot 'knat.last-valid.json') `
+                -PassThru
+            $session.ModeState | Should BeExactly 'Ready'
+            $session.ModeMessage | Should BeExactly 'The KNAT read-only WPF shell closed normally.'
+
+            $events = @(Get-KNATLog -Path $logPath)
+            (@($events | ForEach-Object { [string]$_.EventType }) -join ',') |
+                Should BeExactly 'ApplicationStarted,ConfigurationLoaded,ApplicationClosed'
+            $events[2].Status | Should BeExactly 'Initialized'
+            $events[2].Message | Should BeExactly 'KNAT application session completed.'
+            $events[2].Data.ModeState | Should BeExactly 'Ready'
+            $events[2].Data.GuiActionCount | Should Be 3
+            Assert-MockCalled -ModuleName KNAT Show-KNATMainWindow -Times 1 -Exactly -Scope It
+        }
     }
 }

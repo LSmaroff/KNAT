@@ -39,6 +39,20 @@ function Resolve-KNATLocalGuiExportPath {
         throw "The GUI export path extension must be $expectedExtension for format $Format."
     }
 
+    # Resolve PowerShell drive names (for example a session-only New-PSDrive rooted at a share)
+    # to the real file-system path, so the checks below validate the location that is written.
+    $providerInfo = $null
+    $psDriveInfo = $null
+    try {
+        $candidate = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($candidate, [ref]$providerInfo, [ref]$psDriveInfo)
+    }
+    catch {
+        throw "The GUI export drive could not be validated as local: $([IO.Path]::GetPathRoot($candidate))"
+    }
+    if ($null -eq $providerInfo -or $providerInfo.Name -ne 'FileSystem') {
+        throw 'GUI exports must be written to a local file-system path.'
+    }
+
     $fullPath = [IO.Path]::GetFullPath($candidate)
     $fullPathHasNetworkPrefix = (
         $fullPath.Length -ge 2 -and
@@ -54,13 +68,16 @@ function Resolve-KNATLocalGuiExportPath {
         throw 'The GUI export path does not have a valid local drive root.'
     }
     try {
-        $driveInfo = New-Object -TypeName IO.DriveInfo -ArgumentList $driveRoot -ErrorAction Stop
+        $driveType = Get-KNATGuiDriveType -DriveRoot $driveRoot
     }
     catch {
         throw "The GUI export drive could not be validated as local: $driveRoot"
     }
-    if ($driveInfo.DriveType -eq [IO.DriveType]::Network) {
+    if ($driveType -eq [IO.DriveType]::Network) {
         throw 'GUI exports cannot be written to mapped network drives.'
+    }
+    if ($driveType -eq [IO.DriveType]::NoRootDirectory -or $driveType -eq [IO.DriveType]::Unknown) {
+        throw "The GUI export drive could not be validated as local: $driveRoot"
     }
     return $fullPath
 }

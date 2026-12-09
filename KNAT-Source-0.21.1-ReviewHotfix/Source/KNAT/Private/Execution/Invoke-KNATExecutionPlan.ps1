@@ -8,7 +8,8 @@ function Invoke-KNATExecutionPlan {
         [ValidateRange(0, 10)][int]$RetryCount = 1,
         [ValidateRange(0, 60000)][int]$RetryDelayMilliseconds = 2000,
         [ValidateRange(10, 1000)][int]$PollMilliseconds = 50,
-        [AllowNull()][System.Collections.IDictionary]$WorkerContextData
+        [AllowNull()][System.Collections.IDictionary]$WorkerContextData,
+        [ValidateRange(1, 1000)][int]$CheckpointInterval = 25
     )
 
     if ($ExecutionPlan.PSObject.TypeNames -notcontains 'KNAT.ExecutionPlan') {
@@ -30,79 +31,34 @@ function Invoke-KNATExecutionPlan {
     $startTime = [datetime]::Now
     $lastResultsPath = $null
     $lastProgressPath = $null
+    $checkpointPath = $null
+    $operation = $null
+    $cancelWasRequested = $false
+    $finishedNormally = $false
+    $completionsSinceCheckpoint = 0
+    $checkpointWarningWritten = $false
+    $progressWarningWritten = $false
+    # How long the cleanup waits for workers it stops before it abandons them.
+    $stopWaitMilliseconds = 3000
 
     foreach ($target in $ExecutionPlan.Targets) {
         $targetStates[[string]$target.InputIndex] = if ($target.EligibleForExecution) { 'Pending' } else { 'Skipped' }
     }
-
-    $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
-
-    foreach ($target in $ExecutionPlan.IneligibleTargets) {
-        $status = if ($target.IsDuplicate) { 'SkippedDuplicate' } else { 'SkippedInvalidTarget' }
-        $resultParameters = @{
-            OperationId     = $operationId
-            FunctionName    = $ExecutionPlan.Function
-            Target          = if (-not [string]::IsNullOrWhiteSpace([string]$target.ComputerName)) { [string]$target.ComputerName } elseif (-not [string]::IsNullOrWhiteSpace([string]$target.InputValue)) { [string]$target.InputValue } else { '<empty>' }
-            OriginalTarget  = [string]$target.InputValue
-            TargetType      = [string]$target.TargetType
-            RowNumber       = $target.RowNumber
-            Succeeded       = $false
-            Changed         = $false
-            Status          = $status
-            DurationMs      = 0
-            Transport       = $null
-            Provider        = 'KNAT.Execution'
-            Data            = [pscustomobject]@{ ValidationMessage = $target.ValidationMessage; DuplicateOfIndex = $target.DuplicateOfIndex }
+    $batchByIndex = @{}
+    foreach ($batch in @($ExecutionPlan.Batches)) {
+        foreach ($batchTarget in @($batch.Targets)) {
+            $batchByIndex[[string]$batchTarget.InputIndex] = [int]$batch.BatchNumber
         }
-        if ($ExecutionPlan.ReadOnly) { $resultParameters.ReadOnly = $true } else { $resultParameters.StateChanging = $true }
-        $targetResult = New-KNATTargetResult @resultParameters
-        $results.Add($targetResult)
-        $write = Save-KNATTargetResult -TargetResult $targetResult -OperationRoot $root
-        $lastResultsPath = $write.ResultsPath
-        $skippedCount++
-        $completedCount++
     }
-
-    $operationParameters = @{
-        FunctionName        = $ExecutionPlan.Function
-        Category            = $ExecutionPlan.Category
-        OperationId         = $operationId
-        StartTime           = $startTime
-        TargetCount         = $ExecutionPlan.TargetCount
-        CompletedCount      = $completedCount
-        SucceededCount      = $succeededCount
-        FailedCount         = $failedCount
-        SkippedCount        = $skippedCount
-        CancelledCount      = $cancelledCount
-        TimedOutCount       = $timedOutCount
-        RestartRequiredCount = $restartRequiredCount
-        Status              = 'Running'
-        CheckpointPath      = $checkpointWrite.CheckpointPath
-    }
-    if ($ExecutionPlan.ReadOnly) { $operationParameters.ReadOnly = $true } else { $operationParameters.StateChanging = $true }
-    $operation = New-KNATOperation @operationParameters
-    $null = Save-KNATOperationRecord -Operation $operation -OperationRoot $root
-
-    $initialProgress = New-KNATProgressEvent `
-        -OperationId $operationId `
-        -FunctionName $ExecutionPlan.Function `
-        -Status 'Running' `
-        -TotalCount $ExecutionPlan.TargetCount `
-        -CompletedCount $completedCount `
-        -SkippedCount $skippedCount `
-        -BatchCount $ExecutionPlan.Batches.Count `
-        -Message 'Execution plan started.'
-    $progressWrite = Save-KNATProgressEvent -ProgressEvent $initialProgress -OperationRoot $root
-    $lastProgressPath = $progressWrite.CurrentPath
 
     $pending = New-Object System.Collections.Queue
-    foreach ($target in $ExecutionPlan.EligibleTargets) {
-        $pending.Enqueue([pscustomobject]@{ Target = $target; Attempt = 1 })
-        $attemptCounts[[string]$target.InputIndex] = 0
-    }
-
     $pool = $null
     $active = New-Object System.Collections.ArrayList
+    # Workers asked to stop after a timeout. They are disposed once their pipeline has ended, so a
+    # worker blocked in a .NET or native call never blocks the scheduler.
+    $stopping = New-Object System.Collections.ArrayList
+    # A worker taken off the active list and not yet disposed or moved to the stopping list.
+    $currentJob = $null
     $wrapperScript = @'
 param($Target, $WorkerContext, $WorkerText)
 $worker = [scriptblock]::Create($WorkerText)
@@ -110,10 +66,84 @@ $worker = [scriptblock]::Create($WorkerText)
 '@
 
     try {
+        $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
+        $checkpointPath = $checkpointWrite.CheckpointPath
+
+        foreach ($target in $ExecutionPlan.IneligibleTargets) {
+            $status = if ($target.IsDuplicate) { 'SkippedDuplicate' } else { 'SkippedInvalidTarget' }
+            $resultParameters = @{
+                OperationId     = $operationId
+                FunctionName    = $ExecutionPlan.Function
+                Target          = if (-not [string]::IsNullOrWhiteSpace([string]$target.ComputerName)) { [string]$target.ComputerName } elseif (-not [string]::IsNullOrWhiteSpace([string]$target.InputValue)) { [string]$target.InputValue } else { '<empty>' }
+                OriginalTarget  = [string]$target.InputValue
+                TargetType      = [string]$target.TargetType
+                RowNumber       = $target.RowNumber
+                Succeeded       = $false
+                Changed         = $false
+                Status          = $status
+                DurationMs      = 0
+                Transport       = $null
+                Provider        = 'KNAT.Execution'
+                Data            = [pscustomobject]@{ ValidationMessage = $target.ValidationMessage; DuplicateOfIndex = $target.DuplicateOfIndex }
+            }
+            if ($ExecutionPlan.ReadOnly) { $resultParameters.ReadOnly = $true } else { $resultParameters.StateChanging = $true }
+            $targetResult = New-KNATTargetResult @resultParameters
+            $write = Save-KNATTargetResult -TargetResult $targetResult -OperationRoot $root
+            $lastResultsPath = $write.ResultsPath
+            $results.Add($targetResult)
+            $skippedCount++
+            $completedCount++
+        }
+
+        $operationParameters = @{
+            FunctionName        = $ExecutionPlan.Function
+            Category            = $ExecutionPlan.Category
+            OperationId         = $operationId
+            StartTime           = $startTime
+            TargetCount         = $ExecutionPlan.TargetCount
+            CompletedCount      = $completedCount
+            SucceededCount      = $succeededCount
+            FailedCount         = $failedCount
+            SkippedCount        = $skippedCount
+            CancelledCount      = $cancelledCount
+            TimedOutCount       = $timedOutCount
+            RestartRequiredCount = $restartRequiredCount
+            Status              = 'Running'
+            CheckpointPath      = $checkpointPath
+        }
+        if ($ExecutionPlan.ReadOnly) { $operationParameters.ReadOnly = $true } else { $operationParameters.StateChanging = $true }
+        $operation = New-KNATOperation @operationParameters
+        $null = Save-KNATOperationRecord -Operation $operation -OperationRoot $root
+
+        $initialProgress = New-KNATProgressEvent `
+            -OperationId $operationId `
+            -FunctionName $ExecutionPlan.Function `
+            -Status 'Running' `
+            -TotalCount $ExecutionPlan.TargetCount `
+            -CompletedCount $completedCount `
+            -SkippedCount $skippedCount `
+            -BatchCount $ExecutionPlan.Batches.Count `
+            -Message 'Execution plan started.'
+        $progressWrite = Save-KNATProgressEvent -ProgressEvent $initialProgress -OperationRoot $root
+        $lastProgressPath = $progressWrite.CurrentPath
+
+        foreach ($target in $ExecutionPlan.EligibleTargets) {
+            $pending.Enqueue([pscustomobject]@{ Target = $target; Attempt = 1; NotBefore = [datetime]::MinValue })
+            $attemptCounts[[string]$target.InputIndex] = 0
+        }
+
         $pool = [runspacefactory]::CreateRunspacePool(1, $ExecutionPlan.ThrottleLimit)
         $pool.Open()
 
         while ($pending.Count -gt 0 -or $active.Count -gt 0) {
+            for ($index = $stopping.Count - 1; $index -ge 0; $index--) {
+                $stoppedJob = $stopping[$index]
+                if ($stoppedJob.AsyncResult.IsCompleted) {
+                    $stopping.RemoveAt($index)
+                    $stoppedJob.PowerShell.Dispose()
+                }
+            }
+
             $cancellationRequested = Test-KNATCancellationRequested -OperationId $operationId -OperationRoot $root
 
             if ($cancellationRequested -and $pending.Count -gt 0) {
@@ -130,23 +160,30 @@ $worker = [scriptblock]::Create($WorkerText)
                     }
                     if ($ExecutionPlan.ReadOnly) { $parameters.ReadOnly = $true } else { $parameters.StateChanging = $true }
                     $targetResult = New-KNATTargetResult @parameters
-                    $results.Add($targetResult)
                     $write = Save-KNATTargetResult -TargetResult $targetResult -OperationRoot $root
                     $lastResultsPath = $write.ResultsPath
+                    $results.Add($targetResult)
                     $cancelledCount++
                     $completedCount++
                 }
             }
 
-            while (-not $cancellationRequested -and $pending.Count -gt 0 -and $active.Count -lt $ExecutionPlan.ThrottleLimit) {
+            # A worker that is still stopping keeps its runspace, so it counts against the throttle
+            # limit. A retry that is not due yet goes back to the end of the queue.
+            $dispatchChecks = $pending.Count
+            while (-not $cancellationRequested -and $dispatchChecks -gt 0 -and $pending.Count -gt 0 -and
+                ($active.Count + $stopping.Count) -lt $ExecutionPlan.ThrottleLimit) {
+                $dispatchChecks--
                 $entry = $pending.Dequeue()
+                if ($entry.NotBefore -gt [datetime]::UtcNow) {
+                    $pending.Enqueue($entry)
+                    continue
+                }
                 $target = $entry.Target
                 $attempt = [int]$entry.Attempt
                 $attemptCounts[[string]$target.InputIndex] = $attempt
                 $targetStates[[string]$target.InputIndex] = 'InProgress'
 
-                $powerShell = [powershell]::Create()
-                $powerShell.RunspacePool = $pool
                 $contextData = [ordered]@{
                     OperationId      = $operationId
                     Attempt          = $attempt
@@ -163,6 +200,9 @@ $worker = [scriptblock]::Create($WorkerText)
                     }
                 }
                 $context = [pscustomobject]$contextData
+
+                $powerShell = [powershell]::Create()
+                $powerShell.RunspacePool = $pool
                 $null = $powerShell.AddScript($wrapperScript).AddArgument($target).AddArgument($context).AddArgument($WorkerScript.ToString())
                 $asyncResult = $powerShell.BeginInvoke()
                 $stopwatch = [Diagnostics.Stopwatch]::StartNew()
@@ -178,6 +218,7 @@ $worker = [scriptblock]::Create($WorkerText)
                 if (-not $job.AsyncResult.IsCompleted -and -not $isTimedOut) { continue }
 
                 $active.RemoveAt($index)
+                $currentJob = $job
                 $job.Stopwatch.Stop()
                 $workerOutput = @()
                 $workerFailure = $null
@@ -186,7 +227,11 @@ $worker = [scriptblock]::Create($WorkerText)
                 $failureState = $null
 
                 if ($isTimedOut) {
-                    try { $job.PowerShell.Stop() } catch { }
+                    # PowerShell.Stop() would wait until a worker blocked in a .NET or native call
+                    # returns. BeginStop does not wait; the worker is disposed once it has stopped.
+                    try { $null = $job.PowerShell.BeginStop($null, $null) } catch { }
+                    $null = $stopping.Add($job)
+                    $currentJob = $null
                     $failureState = 'TimedOut'
                     $retryable = [bool]$ExecutionPlan.ReadOnly
                     $workerFailure = New-KNATErrorRecord `
@@ -240,10 +285,14 @@ $worker = [scriptblock]::Create($WorkerText)
                         -BaseDelayMilliseconds $RetryDelayMilliseconds `
                         -FailureState $failureState
                     if ($decision.ShouldRetry -and -not (Test-KNATCancellationRequested -OperationId $operationId -OperationRoot $root)) {
-                        if ($decision.DelayMilliseconds -gt 0) { Start-Sleep -Milliseconds $decision.DelayMilliseconds }
+                        # The retry waits in the queue, so the delay does not hold up other targets.
                         $targetStates[[string]$job.Target.InputIndex] = 'Pending'
-                        $pending.Enqueue([pscustomobject]@{ Target = $job.Target; Attempt = $decision.NextAttempt })
-                        $job.PowerShell.Dispose()
+                        $pending.Enqueue([pscustomobject]@{
+                            Target = $job.Target; Attempt = $decision.NextAttempt
+                            NotBefore = [datetime]::UtcNow.AddMilliseconds($decision.DelayMilliseconds)
+                        })
+                        if (-not $isTimedOut) { $job.PowerShell.Dispose() }
+                        $currentJob = $null
                         continue
                     }
                 }
@@ -273,9 +322,9 @@ $worker = [scriptblock]::Create($WorkerText)
                 }
                 if ($ExecutionPlan.ReadOnly) { $parameters.ReadOnly = $true } else { $parameters.StateChanging = $true }
                 $targetResult = New-KNATTargetResult @parameters
-                $results.Add($targetResult)
                 $write = Save-KNATTargetResult -TargetResult $targetResult -OperationRoot $root
                 $lastResultsPath = $write.ResultsPath
+                $results.Add($targetResult)
 
                 if ($isSuccess) {
                     $targetStates[[string]$job.Target.InputIndex] = 'Succeeded'
@@ -291,64 +340,193 @@ $worker = [scriptblock]::Create($WorkerText)
                     $failedCount++
                 }
                 $completedCount++
-                $job.PowerShell.Dispose()
+                if (-not $isTimedOut) { $job.PowerShell.Dispose() }
+                $currentJob = $null
 
-                $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
+                # The checkpoint and progress files are advisory and results.jsonl is authoritative,
+                # so a failed update is reported once and does not stop the run. The checkpoint is
+                # rewritten every CheckpointInterval completions and again when the run ends.
+                $completionsSinceCheckpoint++
+                if ($completionsSinceCheckpoint -ge $CheckpointInterval) {
+                    try {
+                        $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
+                        $checkpointPath = $checkpointWrite.CheckpointPath
+                        $completionsSinceCheckpoint = 0
+                    }
+                    catch {
+                        if (-not $checkpointWarningWritten) {
+                            $checkpointWarningWritten = $true
+                            Write-Warning ("The execution checkpoint could not be updated; the run continues. {0}" -f $_.Exception.Message)
+                        }
+                    }
+                }
                 $progressStatus = if (Test-KNATCancellationRequested -OperationId $operationId -OperationRoot $root) { 'CancellationRequested' } else { 'Running' }
                 $progress = New-KNATProgressEvent `
                     -OperationId $operationId -FunctionName $ExecutionPlan.Function -Status $progressStatus `
                     -TotalCount $ExecutionPlan.TargetCount -CompletedCount $completedCount `
                     -SucceededCount $succeededCount -FailedCount $failedCount -SkippedCount $skippedCount `
                     -CancelledCount $cancelledCount -TimedOutCount $timedOutCount `
+                    -CurrentBatch ([int]$batchByIndex[[string]$job.Target.InputIndex]) `
                     -BatchCount $ExecutionPlan.Batches.Count -CurrentTarget $job.Target.ComputerName
-                $progressWrite = Save-KNATProgressEvent -ProgressEvent $progress -OperationRoot $root
-                $lastProgressPath = $progressWrite.CurrentPath
+                try {
+                    $progressWrite = Save-KNATProgressEvent -ProgressEvent $progress -OperationRoot $root
+                    $lastProgressPath = $progressWrite.CurrentPath
+                }
+                catch {
+                    if (-not $progressWarningWritten) {
+                        $progressWarningWritten = $true
+                        Write-Warning ("The operation progress could not be updated; the run continues. {0}" -f $_.Exception.Message)
+                    }
+                }
             }
 
             if ($active.Count -gt 0 -or $pending.Count -gt 0) { Start-Sleep -Milliseconds $PollMilliseconds }
         }
+
+        try {
+            $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
+            $checkpointPath = $checkpointWrite.CheckpointPath
+        }
+        catch {
+            Write-Warning ("The final execution checkpoint could not be written. {0}" -f $_.Exception.Message)
+        }
+        $cancelWasRequested = Test-KNATCancellationRequested -OperationId $operationId -OperationRoot $root
+        # A run that has no outcome for every target did not finish, so it is never reported as
+        # Completed or Cancelled.
+        $finalStatus = if ($completedCount -lt [int]$ExecutionPlan.TargetCount) { 'Interrupted' }
+        elseif ($cancelWasRequested -and $cancelledCount -gt 0) { 'Cancelled' }
+        elseif (($failedCount + $timedOutCount) -gt 0) { 'CompletedWithErrors' }
+        else { 'Completed' }
+        $endTime = [datetime]::Now
+        if ($endTime.ToUniversalTime() -lt $startTime.ToUniversalTime()) { $endTime = $startTime }
+
+        $finalOperationParameters = @{
+            FunctionName = $ExecutionPlan.Function; Category = $ExecutionPlan.Category
+            OperationId = $operationId; StartTime = $startTime; EndTime = $endTime
+            TargetCount = $ExecutionPlan.TargetCount; CompletedCount = $completedCount
+            SucceededCount = $succeededCount; FailedCount = $failedCount; SkippedCount = $skippedCount
+            CancelledCount = $cancelledCount; TimedOutCount = $timedOutCount
+            RestartRequiredCount = $restartRequiredCount; Status = $finalStatus
+            CheckpointPath = $checkpointPath; ReportPath = $lastResultsPath
+        }
+        if ($ExecutionPlan.ReadOnly) { $finalOperationParameters.ReadOnly = $true } else { $finalOperationParameters.StateChanging = $true }
+        $operation = New-KNATOperation @finalOperationParameters
+        $null = Save-KNATOperationRecord -Operation $operation -OperationRoot $root
+        # The operation record holds the end state; once it is written the run has finished.
+        $finishedNormally = $true
+
+        # Progress records have no Interrupted status: Failed with this message marks the early end.
+        $finalProgressStatus = if ($finalStatus -eq 'Interrupted') { 'Failed' } else { $finalStatus }
+        $finalProgressMessage = if ($finalStatus -eq 'Interrupted') { 'Execution was interrupted before completion.' } else { 'Execution plan completed.' }
+        $finalProgress = New-KNATProgressEvent `
+            -OperationId $operationId -FunctionName $ExecutionPlan.Function -Status $finalProgressStatus `
+            -TotalCount $ExecutionPlan.TargetCount -CompletedCount $completedCount `
+            -SucceededCount $succeededCount -FailedCount $failedCount -SkippedCount $skippedCount `
+            -CancelledCount $cancelledCount -TimedOutCount $timedOutCount `
+            -CurrentBatch $ExecutionPlan.Batches.Count -BatchCount $ExecutionPlan.Batches.Count `
+            -Message $finalProgressMessage
+        try {
+            $progressWrite = Save-KNATProgressEvent -ProgressEvent $finalProgress -OperationRoot $root
+            $lastProgressPath = $progressWrite.CurrentPath
+        }
+        catch {
+            Write-Warning ("The final operation progress could not be written. {0}" -f $_.Exception.Message)
+        }
     }
     finally {
-        foreach ($job in @($active)) {
-            try { $job.PowerShell.Stop() } catch { }
-            $job.PowerShell.Dispose()
+        if (-not $finishedNormally) {
+            # A stop request (GUI Cancel, closing the window, Ctrl+C) or an error ended the run early.
+            # Record a terminal state first, so the operation never stays 'Running', and only then
+            # stop the workers. Every result is discarded: the pipeline may be stopping.
+            foreach ($stateKey in @($targetStates.Keys)) {
+                if (@('Pending', 'InProgress') -contains [string]$targetStates[$stateKey]) {
+                    $targetStates[$stateKey] = 'Unknown'
+                }
+            }
+            $outcomeCount = $succeededCount + $failedCount + $skippedCount + $cancelledCount + $timedOutCount
+            $recordedCompletedCount = [math]::Min([int]$ExecutionPlan.TargetCount, [math]::Max($completedCount, $outcomeCount))
+            try {
+                $interruptedCheckpoint = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
+                $checkpointPath = $interruptedCheckpoint.CheckpointPath
+            }
+            catch { }
+            try {
+                $interruptedEndTime = [datetime]::Now
+                if ($interruptedEndTime.ToUniversalTime() -lt $startTime.ToUniversalTime()) { $interruptedEndTime = $startTime }
+                $interruptedParameters = @{
+                    FunctionName = $ExecutionPlan.Function; Category = $ExecutionPlan.Category
+                    OperationId = $operationId; StartTime = $startTime; EndTime = $interruptedEndTime
+                    TargetCount = $ExecutionPlan.TargetCount; CompletedCount = $recordedCompletedCount
+                    SucceededCount = $succeededCount; FailedCount = $failedCount; SkippedCount = $skippedCount
+                    CancelledCount = $cancelledCount; TimedOutCount = $timedOutCount
+                    RestartRequiredCount = $restartRequiredCount; Status = 'Interrupted'
+                    CheckpointPath = $checkpointPath; ReportPath = $lastResultsPath
+                }
+                if ($ExecutionPlan.ReadOnly) { $interruptedParameters.ReadOnly = $true } else { $interruptedParameters.StateChanging = $true }
+                $interruptedOperation = New-KNATOperation @interruptedParameters
+                $null = Save-KNATOperationRecord -Operation $interruptedOperation -OperationRoot $root
+                $operation = $interruptedOperation
+            }
+            catch { }
+            try {
+                $interruptedProgress = New-KNATProgressEvent `
+                    -OperationId $operationId -FunctionName $ExecutionPlan.Function -Status 'Failed' `
+                    -TotalCount $ExecutionPlan.TargetCount -CompletedCount $recordedCompletedCount `
+                    -SucceededCount $succeededCount -FailedCount $failedCount -SkippedCount $skippedCount `
+                    -CancelledCount $cancelledCount -TimedOutCount $timedOutCount `
+                    -BatchCount $ExecutionPlan.Batches.Count -Message 'Execution was interrupted before completion.'
+                $progressWrite = Save-KNATProgressEvent -ProgressEvent $interruptedProgress -OperationRoot $root
+                $lastProgressPath = $progressWrite.CurrentPath
+            }
+            catch { }
         }
+
+        # Stop the remaining workers without waiting on any of them, then wait a bounded time, only
+        # with .NET wait handles, for the ones stopped here. PowerShell.Dispose and RunspacePool
+        # Close or Dispose would wait for a worker blocked in a .NET or native call, so such a
+        # worker is abandoned and the pool is closed asynchronously.
+        $jobsToStop = New-Object System.Collections.ArrayList
+        foreach ($job in @($active.ToArray())) { $null = $jobsToStop.Add($job) }
+        if ($null -ne $currentJob) { $null = $jobsToStop.Add($currentJob) }
+        $active.Clear()
+        foreach ($job in $jobsToStop) {
+            if (-not $job.AsyncResult.IsCompleted) {
+                try { $null = $job.PowerShell.BeginStop($null, $null) } catch { }
+            }
+            $null = $stopping.Add($job)
+        }
+        $stopClock = [Diagnostics.Stopwatch]::StartNew()
+        foreach ($job in $jobsToStop) {
+            $remainingMilliseconds = $stopWaitMilliseconds - $stopClock.ElapsedMilliseconds
+            if ($remainingMilliseconds -le 0) { break }
+            if (-not $job.AsyncResult.IsCompleted) {
+                try { $null = $job.AsyncResult.AsyncWaitHandle.WaitOne([int]$remainingMilliseconds) } catch { }
+            }
+        }
+        $workerAbandoned = $false
+        foreach ($job in $stopping) {
+            if ($job.AsyncResult.IsCompleted) {
+                try { $job.PowerShell.Dispose() } catch { }
+            }
+            else {
+                $workerAbandoned = $true
+            }
+        }
+        $stopping.Clear()
         if ($null -ne $pool) {
-            $pool.Close()
-            $pool.Dispose()
+            if ($workerAbandoned) {
+                try { $null = $pool.BeginClose($null, $null) } catch { }
+            }
+            else {
+                try { $pool.Close() } catch { }
+                try { $pool.Dispose() } catch { }
+            }
         }
     }
 
-    $checkpointWrite = Save-KNATExecutionCheckpoint -ExecutionPlan $ExecutionPlan -TargetStates $targetStates -OperationRoot $root
-    $cancelWasRequested = Test-KNATCancellationRequested -OperationId $operationId -OperationRoot $root
-    $finalStatus = if ($cancelWasRequested -and $cancelledCount -gt 0) { 'Cancelled' }
-    elseif (($failedCount + $timedOutCount) -gt 0) { 'CompletedWithErrors' }
-    else { 'Completed' }
-    $endTime = [datetime]::Now
-
-    $finalOperationParameters = @{
-        FunctionName = $ExecutionPlan.Function; Category = $ExecutionPlan.Category
-        OperationId = $operationId; StartTime = $startTime; EndTime = $endTime
-        TargetCount = $ExecutionPlan.TargetCount; CompletedCount = $completedCount
-        SucceededCount = $succeededCount; FailedCount = $failedCount; SkippedCount = $skippedCount
-        CancelledCount = $cancelledCount; TimedOutCount = $timedOutCount
-        RestartRequiredCount = $restartRequiredCount; Status = $finalStatus
-        CheckpointPath = $checkpointWrite.CheckpointPath; ReportPath = $lastResultsPath
-    }
-    if ($ExecutionPlan.ReadOnly) { $finalOperationParameters.ReadOnly = $true } else { $finalOperationParameters.StateChanging = $true }
-    $operation = New-KNATOperation @finalOperationParameters
-    $null = Save-KNATOperationRecord -Operation $operation -OperationRoot $root
-
-    $finalProgress = New-KNATProgressEvent `
-        -OperationId $operationId -FunctionName $ExecutionPlan.Function -Status $finalStatus `
-        -TotalCount $ExecutionPlan.TargetCount -CompletedCount $completedCount `
-        -SucceededCount $succeededCount -FailedCount $failedCount -SkippedCount $skippedCount `
-        -CancelledCount $cancelledCount -TimedOutCount $timedOutCount `
-        -CurrentBatch $ExecutionPlan.Batches.Count -BatchCount $ExecutionPlan.Batches.Count `
-        -Message 'Execution plan completed.'
-    $progressWrite = Save-KNATProgressEvent -ProgressEvent $finalProgress -OperationRoot $root
-    $lastProgressPath = $progressWrite.CurrentPath
-
+    # After an early end, execution only gets here when an error stopped the run in a session with
+    # no enclosing try/catch. The operation is then the 'Interrupted' record written above, returned
+    # with the targets collected so far, never a 'Completed' status for a cut-short run.
     $executionResult = [pscustomobject]@{
         SchemaVersion = '1.0'
         Operation     = $operation
@@ -356,7 +534,7 @@ $worker = [scriptblock]::Create($WorkerText)
         AttemptCounts = $attemptCounts
         ResultsPath   = $lastResultsPath
         ProgressPath  = $lastProgressPath
-        CheckpointPath = $checkpointWrite.CheckpointPath
+        CheckpointPath = $checkpointPath
         CancellationRequested = $cancelWasRequested
     }
     $executionResult.PSObject.TypeNames.Insert(0, 'KNAT.ExecutionResult')

@@ -10,6 +10,7 @@ function Get-KNATConfigMgrClientHealthTarget {
     $context = $null
     $warnings = New-Object System.Collections.Generic.List[string]
     $service = $null
+    $serviceQuerySucceeded = $false
     $clientVersion = $null
     $siteCode = $null
     $lastEvaluation = $null
@@ -20,6 +21,7 @@ function Get-KNATConfigMgrClientHealthTarget {
             $service = Invoke-KNATCimQuery -Context $context -ClassName 'Win32_Service' `
                 -Property @('Name','State','StartMode','Status','ProcessId') -Filter "Name='CcmExec'" |
                 Select-Object -First 1
+            $serviceQuerySucceeded = $true
             $queryCount++
         }
         catch { $warnings.Add("CcmExec service state was unavailable. $($_.Exception.Message)") }
@@ -43,7 +45,7 @@ function Get-KNATConfigMgrClientHealthTarget {
 
         $data = New-KNATConfigMgrClientHealthData -ComputerName $Target.ComputerName -Service $service `
             -ClientVersion $clientVersion -AssignedSiteCode $siteCode -LastEvaluationTimeText $lastEvaluation `
-            -CollectionWarnings $warnings.ToArray()
+            -CollectionWarnings $warnings.ToArray() -ServiceQuerySucceeded $serviceQuerySucceeded
         return New-KNATInventoryProviderResult -Target $Target -Provider 'ConfigMgr' `
             -Transport $context.Transport -Data $data -Warnings $warnings.ToArray() `
             -QueryCount $queryCount -DurationMs $stopwatch.ElapsedMilliseconds

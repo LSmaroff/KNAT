@@ -4,8 +4,11 @@ function Test-KNATConfiguration {
         Validates a KNAT user-configuration override.
 
     .DESCRIPTION
-        Parses a partial user override, rejects unknown properties, merges it
-        over the shipped defaults, and validates the effective configuration.
+        Parses a partial user override, which must be one JSON object, rejects
+        unknown properties, merges it over the shipped defaults, and validates
+        the effective configuration. An unknown property inside an Active
+        Directory domain profile is reported as a warning. A relative Path is
+        resolved against the current PowerShell location.
         This command does not modify configuration files.
     #>
     [CmdletBinding()]
@@ -20,11 +23,14 @@ function Test-KNATConfiguration {
     try {
         $defaultPath = Join-Path -Path $script:KNATModuleRoot -ChildPath 'Config\default.settings.json'
         $defaults = Read-KNATJsonFile -Path $defaultPath
-        $override = Read-KNATJsonFile -Path $Path
+        $override = Read-KNATJsonFile -Path $Path -RequireObject
         $effective = Merge-KNATConfigurationData -DefaultConfiguration $defaults -OverrideConfiguration $override
         $validation = Test-KNATConfigurationData -Configuration $effective
         foreach ($message in $validation.Errors) {
             $errors.Add($message)
+        }
+        foreach ($message in @($validation.Warnings)) {
+            Write-Warning $message
         }
     }
     catch {

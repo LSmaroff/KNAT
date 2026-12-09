@@ -51,6 +51,50 @@ Describe 'KNAT path services' {
         }
         $rejected | Should Be $true
     }
+
+    Context 'File-system path resolution' {
+        It 'resolves a relative path against the PowerShell location, not the process directory' {
+            $locationRoot = Join-Path -Path $TestDrive -ChildPath 'location'
+            $processRoot = Join-Path -Path $TestDrive -ChildPath 'process'
+            $null = New-Item -Path $locationRoot -ItemType Directory -Force
+            $null = New-Item -Path $processRoot -ItemType Directory -Force
+            $savedDirectory = [Environment]::CurrentDirectory
+            Push-Location -LiteralPath $locationRoot
+            try {
+                [Environment]::CurrentDirectory = $processRoot
+                $actual = & $module { Resolve-KNATFileSystemPath -Path '.\sub\knat.user.json' }
+                $parent = & $module { Resolve-KNATFileSystemPath -Path '..\process\x.json' }
+            }
+            finally {
+                [Environment]::CurrentDirectory = $savedDirectory
+                Pop-Location
+            }
+            $actual | Should Be ([IO.Path]::Combine($locationRoot, 'sub\knat.user.json'))
+            $parent | Should Be ([IO.Path]::Combine($processRoot, 'x.json'))
+        }
+
+        It 'returns an absolute file-system path unchanged' {
+            $path = Join-Path -Path $TestDrive -ChildPath 'absolute.json'
+            (& $module { param($Path) Resolve-KNATFileSystemPath -Path $Path } $path) | Should Be $path
+        }
+
+        It 'rejects a relative path while the location is in another provider' {
+            Push-Location -LiteralPath 'HKCU:\'
+            try {
+                { & $module { Resolve-KNATFileSystemPath -Path 'knat.user.json' } } | Should Throw 'must be a file-system path'
+            }
+            finally {
+                Pop-Location
+            }
+        }
+
+        It 'keeps an absolute path on a drive letter that is not mapped' {
+            $used = @(Get-PSDrive -PSProvider FileSystem | ForEach-Object { $_.Name.ToUpperInvariant() })
+            $letter = @([char[]]'QRSTUVWXYZ' | Where-Object { $used -notcontains ([string]$_) })[0]
+            $path = '{0}:\Data\..\KNAT\knat.user.json' -f $letter
+            (& $module { param($Path) Resolve-KNATFileSystemPath -Path $Path } $path) | Should Be ('{0}:\KNAT\knat.user.json' -f $letter)
+        }
+    }
 }
 
 Remove-Module -Name $module.Name -Force -ErrorAction SilentlyContinue
