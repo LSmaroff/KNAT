@@ -1,0 +1,148 @@
+{
+  "schemaVersion": "1.0",
+  "Application": {
+    "displayName": "Kirtland NIPR Admin Tool",
+    "shortName": "KNAT",
+    "preferredPowerShellVersion": "7.7",
+    "minimumPowerShellVersion": "5.1",
+    "supportedWindowsReleases": [
+      "24H2",
+      "25H2"
+    ]
+  },
+  "Paths": {
+    "dataRootMode": "DocumentsKnownFolder",
+    "dataFolderName": "KNAT"
+  },
+  "Runtime": {
+    "preferPowerShell7": true,
+    "allowWindowsPowerShell51Fallback": true
+  },
+  "Identity": {
+    "mappingMode": "NotConfigured",
+    "administrativeAccountSuffix": ".adw",
+    "allowDirectAdministrativeSession": true,
+    "requireVerifiedAssociationForPrivilegedActions": true
+  },
+  "Logging": {
+    "format": "JsonLines",
+    "maximumFileSizeMB": 25,
+    "retentionDays": 90,
+    "diagnosticLogging": false
+  },
+  "Operations": {
+    "historyRetentionDays": 180,
+    "checkpointBatchSize": 25
+  },
+  "Targeting": {
+    "maximumTargets": 1000,
+    "warningThreshold": 100
+  },
+  "Remoting": {
+    "defaultThrottleLimit": 15,
+    "maximumThrottleLimit": 64,
+    "defaultTimeoutSeconds": 60,
+    "retryCount": 1,
+    "enableCimDcomFallback": false
+  },
+  "Safety": {
+    "confirmOncePerBatch": true,
+    "requireTicket": false,
+    "requireReason": false
+  },
+  "Inventory": {
+    "defaultDetailLevel": "Standard",
+    "fullInventoryWarningThreshold": 50
+  },
+  "Profiles": {
+    "excludedFolderNames": [
+      "Default",
+      "Public",
+      "Administrator",
+      "SDC_Admin",
+      "USAF_Admin"
+    ],
+    "excludedSids": [],
+    "excludedAccounts": [],
+    "includeRoamingProfiles": false,
+    "protectDisconnectedSessions": true,
+    "profileRoots": [
+      "C:\\Users"
+    ]
+  },
+  "ActiveDirectory": {
+    "domainProfiles": [],
+    "defaultDomainProfile": "",
+    "defaultProvider": "Auto",
+    "defaultResultLimit": 100,
+    "maximumResultLimit": 500,
+    "serverTimeLimitSeconds": 20,
+    "clientTimeoutSeconds": 30
+  },
+  "DRA": {
+    "enabled": false,
+    "allowInstallPrompt": false,
+    "allowGroupMove": false,
+    "defaultDomain": "",
+    "restServer": "",
+    "restPort": 0,
+    "hostServer": "",
+    "hostPort": 0,
+    "timeoutSeconds": 100,
+    "requestTypes": [
+      "UnlockAccount",
+      "EnableAccount",
+      "DisableAccount",
+      "ResetPassword",
+      "AddGroupMember",
+      "RemoveGroupMember",
+      "UpdateAttribute",
+      "MoveObject",
+      "UpdateOrganizationalMailbox",
+      "Other"
+    ]
+  },
+  "Health": {
+    "diskWarningFreePercent": 15,
+    "diskCriticalFreePercent": 5,
+    "defaultCollectionLevel": "Standard"
+  },
+  "ConfigMgr": {
+    "enabled": true
+  },
+  "Tanium": {
+    "enabled": true,
+    "displayServerNames": false
+  },
+  "WindowsUpdate": {
+    "applicableScanThrottle": 5,
+    "installThrottle": 5
+  },
+  "Packages": {
+    "deploymentThrottle": 5,
+    "batchSize": 25,
+    "defaultTimeoutMinutes": 60,
+    "defaultCleanupPolicy": "RemoveOnSuccess"
+  },
+  "Tools": {
+    "repositories": [],
+    "allowLooseScripts": true,
+    "followReparsePoints": false,
+    "maximumScriptSizeMB": 10,
+    "maximumPackageSizeMB": 500,
+    "cacheMetadata": true
+  },
+  "RSAT": {
+    "allowInstall": true,
+    "featureSource": ""
+  },
+  "Reports": {
+    "defaultFormat": "Json",
+    "includeTechnicalErrors": false
+  },
+  "Maintenance": {
+    "removeExpiredDataAtStartup": false,
+    "maximumReleaseZipMB": 500,
+    "maximumExpandedReleaseMB": 2048
+  }
+}
