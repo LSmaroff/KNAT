@@ -1,0 +1,501 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KNAT 0.21 · your look</title>
+<style>
+/* Board chrome: neutral, so only the KNAT frames carry colour. */
+:root { color-scheme: dark; --pg:#0c0c0e; --pg2:#161619; --pg3:#202024; --pgline:#6b6b78; --pgtext:#ececf1; --pgmuted:#a6a6b0; }
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body { background: var(--pg); color: var(--pgtext); font: 14px/1.55 "Segoe UI Variable Text", "Segoe UI", sans-serif; }
+:focus-visible { outline: 2px solid #fff; outline-offset: 2px; }
+.wrap { max-width: 1680px; margin: 0 auto; padding: 22px 22px 40px; }
+.bhead { display: flex; align-items: flex-end; gap: 12px 28px; flex-wrap: wrap; margin-bottom: 16px; }
+.bhead h1 { margin: 0; font: 600 26px/1.2 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.01em; }
+.bhead p { margin: 4px 0 0; color: var(--pgmuted); max-width: 900px; }
+.picks { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 18px; padding: 0; list-style: none; }
+.picks li { padding: 3px 11px; border-radius: 999px; background: var(--pg3); font-size: 12.5px; }
+.toc { display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 22px; font-size: 13px; }
+.toc a { color: var(--pgmuted); text-decoration: none; border-bottom: 1px solid #ffffff30; }
+.toc a:hover { color: var(--pgtext); }
+.state { margin: 0 0 34px; scroll-margin-top: 16px; }
+.state h2 { margin: 0 0 4px; font: 600 18px/1.3 "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.state .what { margin: 0 0 12px; color: var(--pgmuted); max-width: 1000px; }
+.state .what b { color: var(--pgtext); font-weight: 600; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 26px 22px; }
+@media (max-width: 1100px) { .grid2 { grid-template-columns: 1fr; } }
+.frame { position: relative; width: 100%; aspect-ratio: 1240 / 860; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff17, 0 30px 70px -30px #000; background: #0e0c0b; }
+.scaler { position: absolute; left: 0; top: 0; width: 1240px; height: 860px; transform-origin: 0 0; }
+.notes { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 9px; font-size: 12.5px; color: var(--pgmuted); }
+.notes span b { color: var(--pgtext); font-weight: 600; }
+.notes a.real { margin-left: auto; color: var(--pgtext); text-decoration: none; border-bottom: 1px solid #ffffff40; }
+.fullwrap { padding: 14px 16px 24px; }
+.fullwrap .back { display: inline-block; margin-bottom: 10px; color: var(--pgmuted); text-decoration: none; font-size: 13px; }
+.fullwrap .back:hover { color: var(--pgtext); }
+.fullframe { width: 1240px; height: 860px; border-radius: 12px; overflow: hidden; box-shadow: 0 0 0 1px #ffffff17, 0 30px 70px -30px #000; }
+.tag { display: inline-block; padding: 1px 8px; border-radius: 999px; font-size: 11.5px; font-weight: 600; margin-right: 6px; }
+.tag.x { background: #23331f; color: #9fe08a; }
+.tag.h { background: #3a2c17; color: #f5c77a; }
+.tok { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.sw { border-radius: 12px; overflow: hidden; background: var(--pg2); box-shadow: inset 0 0 0 1px #ffffff14; }
+.sw i { display: block; height: 46px; }
+.sw div { padding: 7px 10px 9px; font-size: 12px; color: var(--pgmuted); }
+.sw div b { display: block; color: var(--pgtext); font-weight: 600; font-size: 12.5px; }
+.sw code { font: 12px Consolas, monospace; color: var(--pgtext); }
+.specs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; margin-top: 14px; }
+.spec { background: var(--pg2); border-radius: 12px; padding: 12px 14px; box-shadow: inset 0 0 0 1px #ffffff10; font-size: 13px; }
+.spec h3 { margin: 0 0 6px; font: 600 14px "Segoe UI Variable Display", "Segoe UI", sans-serif; }
+.spec p { margin: 3px 0; color: var(--pgmuted); }
+.spec p b { color: var(--pgtext); font-weight: 600; }
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+/* ---------------- KNAT 0.21 window, drawn at 1240 x 860 ---------------- */
+.k { --canvas:#0E0C0B; --base:#141211; --raised:#1B1918; --overlay:#232120; --hover:#2C2928; --stroke:#3E3B3A; --line:#696765;
+     --text:#F3EDEA; --muted:#B6A7A0; --faint:#978982; --a1:#F9BF60; --a2:#FE843D; --a3:#F36164; --onacc:#21120A;
+     --grad: linear-gradient(120deg, #F9BF60, #FE843D 55%, #F36164);
+     --ok:#78DCA9; --okbg:#243229; --warn:#EFCE6F; --warnbg:#373020; --bad:#FA6863; --badbg:#39201E;
+     --sel:#302016; --chipon:#3E2719; --chipline:#FE843Db0; --ring:#FE843D3a;
+     --font: "Segoe UI Variable Text", "Segoe UI", sans-serif; --fontd: "Segoe UI Variable Display", "Segoe UI", sans-serif; --mono: Consolas, monospace;
+     position: relative; width: 1240px; height: 860px; display: flex; flex-direction: column; overflow: hidden;
+     color: var(--text); font: 14px/1.45 var(--font); -webkit-font-smoothing: antialiased; forced-color-adjust: none;
+     background: radial-gradient(820px 340px at 14% -14%, #F9BF6024, transparent 62%), radial-gradient(700px 340px at 104% 110%, #F3616416, transparent 60%), var(--canvas); }
+.k svg.i { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.k svg.i.f { fill: currentColor; stroke: none; }
+.k .mono { font-family: var(--mono); }
+.k u { text-underline-offset: 3px; }
+/* title bar (drawn by KNAT) */
+.tb { height: 38px; flex: none; display: flex; align-items: center; gap: 10px; padding-left: 16px; font-size: 12.5px; color: var(--muted); }
+.tb .logo { width: 14px; height: 14px; border-radius: 4px; background: var(--grad); }
+.tb .ttl { color: var(--text); font-weight: 600; }
+.tb .sess { margin-left: auto; margin-right: 6px; }
+.tb .caps { display: flex; height: 100%; }
+.tb .caps span { width: 46px; display: grid; place-items: center; color: var(--muted); }
+/* workspace tab bar */
+.tabsrow { flex: none; display: flex; align-items: center; gap: 12px; padding: 2px 16px 0; }
+.tabs { display: flex; gap: 3px; padding: 4px; border-radius: 12px; background: var(--base); box-shadow: inset 0 0 0 1px #ffffff0d; }
+.tab { height: 32px; display: flex; align-items: center; gap: 7px; padding: 0 11px; border-radius: 8px; color: var(--muted); font-size: 13px; white-space: nowrap; position: relative; }
+.tab.on { color: var(--text); background: linear-gradient(110deg, #F9BF6038, #F3616414); box-shadow: inset 0 0 0 1px #FE843D50; }
+.tab.on svg { color: var(--a1); }
+.tab.dim { opacity: .5; }
+.tab .busy { width: 7px; height: 7px; border-radius: 50%; background: var(--a2); box-shadow: 0 0 0 3px #FE843D33; animation: breathe 1.4s ease-in-out infinite; }
+@keyframes breathe { 50% { box-shadow: 0 0 0 5px #FE843D10; } }
+.cmdk { margin-left: auto; height: 34px; display: flex; align-items: center; gap: 8px; padding: 0 8px 0 12px; border-radius: 10px; color: var(--muted); font-size: 13px; box-shadow: inset 0 0 0 1px var(--line); }
+.kb { font: 11.5px/1 var(--font); padding: 4px 6px; border-radius: 6px; background: var(--overlay); color: var(--muted); box-shadow: inset 0 -1px 0 #00000060; white-space: nowrap; }
+/* main column */
+.main { flex: 1; min-height: 0; display: flex; flex-direction: column; padding: 0 16px; }
+.ws { flex: none; padding: 14px 6px 12px; }
+.hrow { display: flex; align-items: baseline; gap: 12px; margin-bottom: 12px; }
+.hrow h1 { margin: 0; font: 600 22px/1.2 var(--fontd); letter-spacing: -.01em; }
+.hrow .sub { color: var(--muted); font-size: 13px; }
+.row { display: grid; gap: 12px; align-items: end; }
+.row + .row, .row + .chips, .chips + .row, .hint + .row { margin-top: 12px; }
+.lbl { display: block; margin-bottom: 5px; font-size: 12.5px; color: var(--muted); }
+.inp { height: 38px; display: flex; align-items: center; gap: 9px; padding: 0 12px; border-radius: 10px; background: var(--base); box-shadow: inset 0 0 0 1px var(--line); white-space: nowrap; overflow: hidden; }
+.inp .end { margin-left: auto; color: var(--muted); display: flex; align-items: center; gap: 6px; font-size: 12px; }
+.inp.ph { color: var(--faint); }
+.inp.dis { background: transparent; box-shadow: inset 0 0 0 1px var(--stroke); color: var(--faint); }
+.inp.focus { box-shadow: inset 0 0 0 1.5px var(--a2), 0 0 0 4px var(--ring); }
+.inp.err { box-shadow: inset 0 0 0 2px var(--bad), 0 0 0 4px #FA686330; }
+.inp.big { height: 42px; font-size: 15px; }
+.btn > svg { margin-right: 8px; }
+.btn > .kb { margin-left: 8px; }
+.btn { height: 38px; display: inline-flex; align-items: center; justify-content: center; gap: 0; padding: 0 16px; border-radius: 10px; background: var(--overlay); color: var(--text); box-shadow: inset 0 0 0 1px #ffffff14; font-size: 13.5px; white-space: pre; }
+.btn.big { height: 42px; }
+.btn.pri { background: var(--grad); color: var(--onacc); font-weight: 600; box-shadow: 0 8px 22px -10px #FE843DA0; }
+.btn.ghost { background: transparent; box-shadow: none; color: var(--text); }
+.btn.dis { opacity: .42; }
+.btn.pri.dis { opacity: 1; background: var(--overlay); color: var(--faint); box-shadow: none; }
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip { height: 32px; display: inline-flex; align-items: center; gap: 9px; padding: 0 13px 0 10px; border-radius: 999px; box-shadow: inset 0 0 0 1px var(--line); font-size: 13px; }
+.chip::before { content: ""; width: 14px; height: 14px; border-radius: 4px; box-shadow: inset 0 0 0 1.5px var(--line); flex: none; }
+.chip.on { background: var(--chipon); box-shadow: inset 0 0 0 1px var(--chipline); }
+.chip.on::before { background: var(--grad); box-shadow: none; }
+.chip.dis { color: var(--faint); box-shadow: inset 0 0 0 1px var(--stroke); }
+.chip.dis::before { box-shadow: inset 0 0 0 1.5px var(--stroke); }
+.hint { margin: 8px 0 0; font-size: 12.5px; color: var(--muted); max-width: 1120px; }
+.sect { display: flex; align-items: center; gap: 10px; margin: 18px 0 10px; font-size: 12.5px; color: var(--muted); }
+.sect::after { content: ""; flex: 1; height: 1px; background: var(--stroke); }
+.ferr { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; color: var(--bad); }
+/* results sheet */
+.sheet { flex: 1; min-height: 0; display: flex; flex-direction: column; margin: 0 -16px; padding: 6px 18px 12px; background: var(--raised); border-radius: 22px 22px 0 0; box-shadow: 0 -18px 40px -20px #000, inset 0 1px 0 #ffffff12; position: relative; }
+.grip { height: 12px; display: grid; place-items: center; flex: none; }
+.grip i { width: 44px; height: 4px; border-radius: 4px; background: var(--stroke); }
+.rhead { flex: none; display: flex; align-items: center; gap: 14px; margin-bottom: 10px; }
+.seg { display: inline-flex; padding: 3px; border-radius: 11px; background: var(--base); }
+.seg span { height: 30px; padding: 0 13px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; color: var(--muted); }
+.seg span.on { background: var(--overlay); color: var(--text); box-shadow: 0 1px 2px #0007, inset 0 0 0 1px #ffffff12; }
+.rsum { font-size: 13px; color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.rsum b { color: var(--text); font-weight: 600; }
+.rhead .r { margin-left: auto; display: flex; gap: 4px; }
+.tbl { flex: 1; min-height: 0; border-radius: 12px; overflow: hidden; background: var(--base); box-shadow: inset 0 0 0 1px #ffffff0a; position: relative; }
+.tr { display: grid; align-items: center; height: 38px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
+.tr > span { overflow: hidden; text-overflow: ellipsis; padding-right: 14px; }
+.tr + .tr { box-shadow: inset 0 1px 0 #ffffff08; }
+.tr.th { height: 34px; background: var(--overlay); color: var(--muted); font-size: 12.5px; }
+.tr.sel { background: var(--sel); box-shadow: inset 3px 0 0 var(--a2); }
+.tr.alt { background: #ffffff04; }
+.pill { display: inline-flex; align-items: center; height: 22px; padding: 0 9px; border-radius: 999px; font-size: 12px; }
+.pill.ok { background: var(--okbg); color: var(--ok); }
+.pill.warn { background: var(--warnbg); color: var(--warn); }
+.pill.bad { background: var(--badbg); color: var(--bad); }
+.pill.mid { background: var(--overlay); color: var(--muted); }
+.cut { -webkit-mask-image: linear-gradient(90deg, #000 88%, transparent); mask-image: linear-gradient(90deg, #000 88%, transparent); }
+/* status bar */
+.status { flex: none; height: 44px; display: flex; align-items: center; gap: 10px; margin: 0 -16px; padding: 0 12px 0 18px; background: var(--raised); box-shadow: inset 0 1px 0 #ffffff0c; font-size: 13px; color: var(--muted); }
+.status .dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.status .msg { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status .msg b { color: var(--text); font-weight: 600; }
+.status .r { margin-left: auto; display: flex; gap: 6px; align-items: center; }
+.status .btn { height: 32px; font-size: 13px; padding: 0 13px; }
+.prog { width: 90px; height: 6px; border-radius: 6px; background: var(--overlay); overflow: hidden; flex: none; position: relative; }
+.prog i { position: absolute; top: 0; bottom: 0; width: 40%; border-radius: 6px; background: var(--grad); animation: sweep 1.2s cubic-bezier(.45,0,.55,1) infinite; }
+@keyframes sweep { from { left: -40%; } to { left: 100%; } }
+/* empty state */
+.empty { position: absolute; inset: 34px 0 0; display: grid; place-content: center; text-align: center; gap: 8px; color: var(--muted); font-size: 13.5px; }
+.empty b { color: var(--text); font: 600 16px var(--fontd); }
+.empty .tips { display: flex; gap: 10px; justify-content: center; margin-top: 6px; flex-wrap: wrap; }
+.empty .tips span { display: inline-flex; align-items: center; gap: 8px; padding: 6px 12px; border-radius: 999px; background: var(--overlay); }
+/* overlays */
+.scrim { position: absolute; inset: 0; background: #0000008c; }
+.pal { position: absolute; left: 50%; top: 92px; width: 620px; margin-left: -310px; border-radius: 16px; background: var(--overlay); box-shadow: 0 0 0 1px #ffffff18, 0 30px 80px -20px #000; overflow: hidden; }
+.pal .q { height: 54px; display: flex; align-items: center; gap: 12px; padding: 0 18px; font-size: 16px; box-shadow: inset 0 -1px 0 #ffffff12; }
+.pal .q .caret { width: 1.5px; height: 20px; background: var(--a2); margin-left: -8px; }
+.pal .grp { padding: 10px 18px 4px; font-size: 12px; color: var(--muted); }
+.pal .it { height: 40px; display: flex; align-items: center; gap: 12px; margin: 0 8px; padding: 0 10px; border-radius: 10px; font-size: 13.5px; }
+.pal .it .sub { color: var(--muted); font-size: 12.5px; }
+.pal .it .kb { margin-left: auto; }
+.pal .it.on { background: var(--hover); box-shadow: inset 2px 0 0 var(--a2); }
+.pal .foot { display: flex; gap: 16px; padding: 10px 18px; margin-top: 8px; font-size: 12px; color: var(--muted); box-shadow: inset 0 1px 0 #ffffff12; }
+.help { position: absolute; left: 50%; top: 86px; width: 900px; margin-left: -450px; border-radius: 18px; background: var(--overlay); box-shadow: 0 0 0 1px #ffffff18, 0 30px 80px -20px #000; padding: 20px 24px 18px; }
+.help h3 { margin: 0 0 4px; font: 600 18px var(--fontd); }
+.help .sub { color: var(--muted); font-size: 13px; margin: 0 0 14px; }
+.help .cols { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0 26px; }
+.help h4 { margin: 0 0 6px; font: 600 12.5px var(--font); color: var(--muted); }
+.help .kr { display: flex; align-items: center; gap: 10px; min-height: 34px; font-size: 13px; box-shadow: inset 0 -1px 0 #ffffff0a; }
+.help .kr .kb { margin-left: auto; }
+.help .new { color: var(--a1); font-size: 11.5px; }
+.menu { position: absolute; width: 238px; border-radius: 12px; background: var(--overlay); box-shadow: 0 0 0 1px #ffffff18, 0 18px 50px -12px #000; padding: 6px; }
+.menu .it { height: 34px; display: flex; align-items: center; gap: 10px; padding: 0 10px; border-radius: 8px; font-size: 13px; }
+.menu .it .kb { margin-left: auto; }
+.menu .it.on { background: var(--hover); }
+.menu hr { border: 0; height: 1px; background: #ffffff12; margin: 5px 4px; }
+.toast { position: absolute; right: 24px; bottom: 58px; display: flex; align-items: center; gap: 10px; padding: 10px 16px 10px 13px; border-radius: 12px; background: var(--overlay); box-shadow: 0 0 0 1px #ffffff18, 0 16px 40px -12px #000; font-size: 13px; }
+.toast .ok { color: var(--ok); }
+
+/* High Contrast (example: High Contrast Black). KNAT drops its own colours and uses the system's. */
+.k.hc { --canvas:#000; --base:#000; --raised:#000; --overlay:#000; --hover:#000; --stroke:#fff; --line:#fff; --text:#fff; --muted:#fff; --faint:#3FF23F;
+        --a1:#1AEBFF; --a2:#1AEBFF; --a3:#1AEBFF; --grad:#1AEBFF; --onacc:#000; --sel:#1AEBFF; --chipon:#000; --chipline:#fff; --ring:transparent;
+        --ok:#fff; --okbg:#000; --warn:#fff; --warnbg:#000; --bad:#fff; --badbg:#000; background: #000; }
+.k.hc .tab.on { background: #1AEBFF; color: #000; box-shadow: none; }
+.k.hc .tab.on svg { color: #000; }
+.k.hc .btn { box-shadow: inset 0 0 0 1px #fff; }
+.k.hc .btn.pri { box-shadow: none; }
+.k.hc .inp.focus { box-shadow: inset 0 0 0 2px #FFFF00; }
+.k.hc .tr.sel { color: #000; box-shadow: none; }
+.k.hc .tr.sel .pill { background: transparent; color: #000; box-shadow: inset 0 0 0 1px #000; }
+.k.hc .cut { -webkit-mask-image: none; mask-image: none; }
+.k.hc .pill { box-shadow: inset 0 0 0 1px #fff; }
+.k.hc .sheet, .k.hc .status, .k.hc .tabs { box-shadow: inset 0 0 0 1px #fff; }
+.k.hc .tb .logo { background: #fff; }
+.k.hc .seg span.on { background: #1AEBFF; color: #000; box-shadow: none; }
+.k.hc .chip.on::before { background: #fff; }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-monitor" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2.5"/><path d="M8.5 20h7M12 16v4"/></symbol>
+  <symbol id="i-heart" viewBox="0 0 24 24"><path d="M12 20s-7.5-4.6-7.5-10.2A4.3 4.3 0 0 1 12 7.2a4.3 4.3 0 0 1 7.5 2.6C19.5 15.4 12 20 12 20z"/><path d="M7.5 12h2.5l1.2-2 1.8 4 1.2-2h2.3"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4.5 4.5"/></symbol>
+  <symbol id="i-tools" viewBox="0 0 24 24"><path d="M14.5 5.5a4 4 0 0 0-5.3 5.2L4 16v4h4l5.3-5.2a4 4 0 0 0 5.2-5.3l-2.6 2.6-2.7-.6-.6-2.7z"/></symbol>
+  <symbol id="i-report" viewBox="0 0 24 24"><path d="M7 3.5h7l4 4V20a.5.5 0 0 1-.5.5h-10A.5.5 0 0 1 7 20z"/><path d="M14 3.5v4h4M10 12h5M10 16h5"/></symbol>
+  <symbol id="i-pulse" viewBox="0 0 24 24"><path d="M3 12h4l2.2-5 4 10 2.3-5H21"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.5h3.5M12 8v4.2l2.8 1.8"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="7" y="5" width="3.2" height="14" rx="1.2"/><rect x="13.8" y="5" width="3.2" height="14" rx="1.2"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l10.5-6.5z"/></symbol>
+  <symbol id="i-export" viewBox="0 0 24 24"><path d="M12 4v11M7.5 10.5 12 15l4.5-4.5M5 20h14"/></symbol>
+  <symbol id="i-clear" viewBox="0 0 24 24"><path d="M5 7h14M10 7V4.5h4V7M7 7l.8 12.5h8.4L17 7"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="M7 10l5 5 5-5"/></symbol>
+  <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8"/><path d="M12 8v4.5l3 1.8"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5v5.5M12 16.3v.2"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8.5" y="8.5" width="11" height="11" rx="2.5"/><path d="M15.5 8.5V6a1.5 1.5 0 0 0-1.5-1.5H6A1.5 1.5 0 0 0 4.5 6v8A1.5 1.5 0 0 0 6 15.5h2.5"/></symbol>
+  <symbol id="i-cmd" viewBox="0 0 24 24"><path d="M9 6.5A2.5 2.5 0 1 0 6.5 9H17.5A2.5 2.5 0 1 0 15 6.5V17.5A2.5 2.5 0 1 0 17.5 15H6.5A2.5 2.5 0 1 0 9 17.5z"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5.5" y="10.5" width="13" height="9.5" rx="2.5"/><path d="M8.5 10.5V8a3.5 3.5 0 0 1 7 0v2.5"/></symbol>
+</svg>
+
+<div class="wrap">
+  <header class="bhead">
+    <div>
+      <h1>KNAT 0.21 · your look</h1>
+      <p>Built from your 32 picks and applied to KNAT's real screens. Labels, buttons and messages are KNAT 0.20.0's own; computer names, rows and times are demo data. This is a browser mock-up for sign-off: the WPF window will match its colours, spacing and layout, with small rendering differences.</p>
+    </div>
+  </header>
+  <ul class="picks" aria-label="Your picks">
+    <li>Started from Ember</li><li>Deep near-black, neutral</li><li>Amber → orange → rose gradient, vivid</li><li>No panels: content on the background</li><li>Tab bar across the top</li><li>Soft rounded corners</li><li>Roomy spacing</li><li>Segoe UI Variable</li><li>Tinted status pills</li><li>Softly lit background</li>
+  </ul>
+  <nav class="toc" aria-label="States on this board">
+    <a href="#s-done">After a run</a><a href="#s-run">Running</a><a href="#s-reject">Input rejected</a><a href="#s-fail">Action failed</a><a href="#s-empty">First launch</a><a href="#s-pal">Ctrl+K commands</a><a href="#s-help">F1 shortcuts</a><a href="#s-copy">Copying</a><a href="#s-hc">High Contrast</a><a href="#s-tokens">Colours and sizes</a>
+  </nav>
+
+  <section class="state" id="s-done">
+    <h2>After a run</h2>
+    <p class="what">The default state. <b>The workspace sits straight on the softly lit background</b> and the results rise as a sheet you can drag taller or shorter (the grip is KNAT's existing splitter). Status words in any column become tinted pills: green for Running, Completed or Healthy-type values, amber for pending and warning values, red only for failures, grey for neutral states like Stopped.</p>
+    <div class="frame"><div class="scaler" data-f="done"></div></div>
+    <div class="notes"><span><span class="tag x">XAML only</span>styles, tab bar, sheet, status pills</span><span><span class="tag h">Small hook</span>drawing KNAT's own dark title bar (WindowChrome; Windows draws the standard title bar light)</span></div>
+  </section>
+
+  <div class="grid2">
+    <section class="state" id="s-run">
+      <h2>Running</h2>
+      <p class="what">Inputs stay editable while actions, Export and Clear wait. <b>A breathing dot marks the tab that's working</b>, so you can look at another tab and still see it. Esc or Cancel stops a read-only run and keeps these results; write actions say "This action cannot be cancelled midway." and hide Cancel.</p>
+      <div class="frame"><div class="scaler" data-f="run"></div></div>
+      <div class="notes"><span><span class="tag x">XAML only</span>progress sweep, disabled styles</span><span><span class="tag h">Small hook</span>the dot on the working tab</span></div>
+    </section>
+    <section class="state" id="s-reject">
+      <h2>Input rejected</h2>
+      <p class="what">0.20.0 already marks the field, focuses it and keeps your results. <b>New: KNAT's message also shows under the field</b>, so you don't have to hover for the tooltip. The write area below the line is labelled as writing a local file.</p>
+      <div class="frame"><div class="scaler" data-f="reject"></div></div>
+      <div class="notes"><span><span class="tag h">Small hook</span>show the message under the field</span></div>
+    </section>
+    <section class="state" id="s-fail">
+      <h2>Action failed</h2>
+      <p class="what">Same messages as today: the failure row goes in the Table and the status bar says what failed. <b>Red is kept for real failures only</b>, so it stays meaningful. The error text is an example from Windows Remote Management.</p>
+      <div class="frame"><div class="scaler" data-f="fail"></div></div>
+      <div class="notes"><span><span class="tag x">XAML only</span></span></div>
+    </section>
+    <section class="state" id="s-empty">
+      <h2>First launch</h2>
+      <p class="what">Instead of an empty grid, the results sheet says what to do first. <b>It disappears as soon as there are rows.</b></p>
+      <div class="frame"><div class="scaler" data-f="empty"></div></div>
+      <div class="notes"><span><span class="tag x">XAML only</span>shown while the table is empty</span></div>
+    </section>
+    <section class="state" id="s-pal">
+      <h2>Ctrl+K commands</h2>
+      <p class="what">Type to find any read-only action, tab or recent target. <b>Write actions aren't listed:</b> you do those on their own tab, with their usual confirmations. Recent targets are kept for this session only unless you decide otherwise.</p>
+      <div class="frame"><div class="scaler" data-f="pal"></div></div>
+      <div class="notes"><span><span class="tag h">Hook</span>Ctrl+K binding, filtering, running the chosen button</span></div>
+    </section>
+    <section class="state" id="s-help">
+      <h2>F1 shortcuts</h2>
+      <p class="what">Every key at a glance. Most are KNAT's existing access keys (Alt+underlined letter). <b>New ones are marked.</b></p>
+      <div class="frame"><div class="scaler" data-f="help"></div></div>
+      <div class="notes"><span><span class="tag h">Small hook</span>F1 and Ctrl+1–7 bindings</span></div>
+    </section>
+    <section class="state" id="s-copy">
+      <h2>Copying</h2>
+      <p class="what">Right-click any cell to copy the value, the row, or the selected rows as tab-separated text. Ctrl+C still copies selected rows. <b>A small toast confirms it and fades by itself.</b></p>
+      <div class="frame"><div class="scaler" data-f="copy"></div></div>
+      <div class="notes"><span><span class="tag h">Small hook</span>copy value, toast</span></div>
+    </section>
+    <section class="state" id="s-hc">
+      <h2>High Contrast</h2>
+      <p class="what">With a Windows contrast theme on, KNAT drops its gradient, glow and tints and uses the theme's own colours (shown: High Contrast Black). <b>0.20.0 does this for the main button already;</b> 0.21 extends it to every new style.</p>
+      <div class="frame"><div class="scaler" data-f="hc"></div></div>
+      <div class="notes"><span><span class="tag x">XAML</span>plus the existing startup check</span></div>
+    </section>
+  </div>
+
+  <section class="state" id="s-tokens">
+    <h2>Colours and sizes</h2>
+    <p class="what">Contrast is checked against the surfaces each colour sits on. Text passes 4.5:1, input borders and focus rings pass 3:1.</p>
+    <div class="tok" id="tok"></div>
+    <div class="specs">
+      <div class="spec"><h3>Type</h3><p><b>Page heading</b> Segoe UI Variable Display 22, semibold</p><p><b>Body and controls</b> Segoe UI Variable Text 14 (labels 12.5)</p><p><b>Table</b> 13 · <b>Names and IDs</b> Consolas 13</p><p>Falls back to Segoe UI on Windows 10.</p></div>
+      <div class="spec"><h3>Shape and spacing</h3><p><b>Corners</b> fields and buttons 10 · tab bar 12/8 · table 12 · results sheet 22 · toggles fully round</p><p><b>Spacing</b> 4 · 8 · 12 · 16 · 20 · 24</p><p><b>Heights</b> fields and buttons 38 (Target row 42) · rows 38</p></div>
+      <div class="spec"><h3>Motion</h3><p><b>Overlays and toasts</b> fade and rise 6 px in 140 ms, out in 100 ms</p><p><b>Progress</b> one sweep every 1.2 s · <b>Tab dot</b> breathes every 1.4 s</p><p>All motion stops when Windows "Animation effects" is off.</p></div>
+      <div class="spec"><h3>Focus</h3><p><b>Ring</b> 1.5 px orange (#FE843D) plus a soft 4 px halo</p><p>7.98:1 on the background; on every control reached with Tab.</p></div>
+    </div>
+  </section>
+</div>
+
+<script>
+(() => {
+'use strict';
+const USER = 'DEMO\\admin.demo';
+const I = (n, cls) => '<svg class="i' + (cls ? ' ' + cls : '') + '"><use href="#i-' + n + '"/></svg>';
+const kb = t => '<span class="kb">' + t + '</span>';
+
+function titlebar() {
+  return '<div class="tb"><span class="logo"></span><span class="ttl">Kirtland NIPR Admin Tool</span><span class="sess">KNAT 0.21.0 | ' + USER + '</span><div class="caps"><span>&#8211;</span><span>&#9633;</span><span>&#10005;</span></div></div>';
+}
+const TABS = [['monitor', 'Endpoint'], ['heart', 'Health'], ['search', 'Directory Search'], ['tools', 'Directory Tools'], ['report', 'Directory Reports'], ['pulse', 'Diagnostics'], ['history', 'Operations'], ['pause', 'DRA (Parked)']];
+function tabbar(active, busy) {
+  return '<div class="tabsrow"><div class="tabs">' + TABS.map((t, i) => '<span class="tab' + (i === active ? ' on' : '') + (i === 7 ? ' dim' : '') + '">' + I(t[0]) + t[1] + (i === busy ? '<span class="busy"></span>' : '') + '</span>').join('') +
+    '</div><span class="cmdk">' + I('cmd') + 'Commands' + kb('Ctrl+K') + '</span></div>';
+}
+function endpointWs(o) {
+  o = o || {};
+  const dis = o.running ? ' dis' : '';
+  const target = o.target || 'WKS-DEMO-0142';
+  return '<section class="ws">' +
+    '<div class="hrow"><h1>Endpoint</h1><span class="sub">One computer at a time · read-only</span></div>' +
+    '<div class="row" style="grid-template-columns: 1fr auto auto"><div><span class="lbl">Target</span><div class="inp big' + (o.focusTarget ? ' focus' : '') + '">' + I('monitor') + '<span class="mono">' + target + '</span><span class="end">' + I('clock') + 'Recent' + I('chev') + '</span></div></div>' +
+    '<span class="btn big' + dis + '">Computer <u>S</u>ummary</span><span class="btn big' + dis + '">Health Assess<u>m</u>ent</span></div>' +
+    '<div class="chips" style="margin-top:10px"><span class="chip">Include Tanium server names</span><span class="chip">Include endpoint-security management server names</span></div>' +
+    '<p class="hint">Health actions are read-only. Management server names remain excluded unless explicitly selected.</p>' +
+    '<div class="sect">Inventory</div>' +
+    '<div class="row" style="grid-template-columns: 210px 1fr 96px 92px 76px auto"><div><span class="lbl">Inventory view</span><div class="inp">Services<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Optional filter</span><div class="inp ph">Comma-separated names</div></div>' +
+    '<div><span class="lbl">Protocol</span><div class="inp dis">Any<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Limit</span><div class="inp">200<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Days</span><div class="inp dis">7</div></div>' +
+    '<span class="btn pri' + (o.running ? ' dis' : '') + '">' + I('play', 'f') + '<u>R</u>un Inventory</span></div>' +
+    '<div class="chips" style="margin-top:12px"><span class="chip dis">Include owner</span><span class="chip dis">Include process command line</span><span class="chip dis">Include software updates</span><span class="chip dis">Include system components</span><span class="chip on">Automatic services not running</span><span class="chip dis">Interactive logons only</span></div>' +
+    '<p class="hint">Inventory actions are read-only and limited to one target. Limit bounds event/network queries and displayed rows. Process owner and command-line details remain opt-in; reverse DNS is not performed; update-event views do not initiate a scan. Options that do not apply to the selected view are disabled.</p>' +
+    '</section>';
+}
+function resultsHead(view, summary, o) {
+  o = o || {};
+  const segs = ['Table', 'JSON', 'Session History'];
+  const dis = o.running || o.noExport ? ' dis' : '';
+  return '<div class="rhead"><div class="seg">' + segs.map(s => '<span' + (s === view ? ' class="on"' : '') + '>' + s + '</span>').join('') + '</div>' +
+    '<span class="rsum">' + summary + '</span><div class="r"><span class="btn ghost' + dis + '">' + I('export') + '<u>E</u>xport Results...</span><span class="btn ghost' + (o.running ? ' dis' : '') + '">' + I('clear') + 'C<u>l</u>ear Results</span></div></div>';
+}
+const SVC_COLS = '150px 270px 330px 110px 90px 100px 160px';
+const SVC_HEAD = ['Name', 'DisplayName', 'Description', 'State', 'Status', 'StartMode', 'DelayedAutoStart'];
+const SVC = [
+  ['CcmExec', 'SMS Agent Host', 'Provides change and configuration management services using Microsoft Configuration Manager.', 'Stopped', 'OK', 'Auto', 'False'],
+  ['edgeupdate', 'Microsoft Edge Update Service (edgeupdate)', 'Keeps your Microsoft software up to date. If this service is disabled or stopped, your Microsoft software will not be kept up to date.', 'Stopped', 'OK', 'Auto', 'True'],
+  ['MapsBroker', 'Downloaded Maps Manager', 'Windows service for application access to downloaded maps.', 'Stopped', 'OK', 'Auto', 'True'],
+  ['sppsvc', 'Software Protection', 'Enables the download, installation and enforcement of digital licenses for Windows and Windows applications.', 'Stopped', 'OK', 'Auto', 'True'],
+  ['TaniumClient', 'Tanium Client', '', 'StopPending', 'OK', 'Auto', 'False'],
+  ['WinRM', 'Windows Remote Management (WS-Management)', 'Windows Remote Management (WinRM) service implements the WS-Management protocol for remote management.', 'Stopped', 'OK', 'Auto', 'False']
+];
+function statePill(v) {
+  const ok = ['Running', 'Completed', 'OK', 'Available'], warn = ['StopPending', 'StartPending', 'Warning', 'AttentionRequired', 'Rejected', 'Incomplete'], bad = ['Failed', 'Critical', 'Error'];
+  const c = ok.indexOf(v) >= 0 ? 'ok' : warn.indexOf(v) >= 0 ? 'warn' : bad.indexOf(v) >= 0 ? 'bad' : 'mid';
+  return '<span class="pill ' + c + '">' + v + '</span>';
+}
+function table(cols, head, rows, sel, pillCols, monoCols) {
+  return '<div class="tbl"><div class="tr th cut" style="grid-template-columns:' + cols + '">' + head.map(h => '<span>' + h + '</span>').join('') + '</div>' +
+    rows.map((r, i) => '<div class="tr cut' + (i === sel ? ' sel' : '') + (i % 2 && i !== sel ? ' alt' : '') + '" style="grid-template-columns:' + cols + '">' +
+      r.map((c, j) => '<span' + ((monoCols || []).indexOf(j) >= 0 ? ' class="mono"' : '') + '>' + (pillCols.indexOf(j) >= 0 ? statePill(c) : c) + '</span>').join('') + '</div>').join('') + '</div>';
+}
+function svcTable(sel) { return table(SVC_COLS, SVC_HEAD, SVC, sel, [3, 4], [0]); }
+const SUM_DONE = '<b>Endpoint Inventory</b> · 6 row(s) · 14:22:07 · 2.1 s';
+function status(kind, msg, right) {
+  const dot = { ok: 'var(--ok)', warn: 'var(--warn)', bad: 'var(--bad)', idle: 'var(--faint)' }[kind];
+  return '<div class="status">' + (kind === 'run' ? '<span class="prog"><i></i></span>' : '<span class="dot" style="background:' + dot + '"></span>') +
+    '<span class="msg">' + msg + '</span><div class="r">' + (right || '') + '<span class="btn ghost">Close</span></div></div>';
+}
+function win(cls, active, busy, ws, sheet, stat, over) {
+  return '<div class="k' + (cls ? ' ' + cls : '') + '" aria-hidden="true">' + titlebar() + tabbar(active, busy) + '<div class="main">' + ws +
+    '<div class="sheet"><div class="grip"><i></i></div>' + sheet + '</div>' + stat + '</div>' + (over || '') + '</div>';
+}
+
+const F = {};
+F.done = () => win('', 0, -1, endpointWs({ answered: '14:22' }), resultsHead('Table', SUM_DONE) + svcTable(0),
+  status('ok', '<b>Endpoint Inventory</b> completed with 6 result(s) in 2.1 s.'));
+F.run = () => win('', 0, 0, endpointWs({ running: true, focusTarget: true, target: 'WKS-DEMO-0157' }), resultsHead('Table', SUM_DONE, { running: true }) + svcTable(-1),
+  status('run', '<b>Endpoint Inventory</b> is running (4 s). The window stays available. Press Esc or Cancel to stop it.', '<span class="btn">Cancel' + kb('Esc') + '</span>'));
+
+function healthWs() {
+  return '<section class="ws">' +
+    '<div class="hrow"><h1>Health</h1><span class="sub">Read-only evidence for one computer</span></div>' +
+    '<div class="row" style="grid-template-columns: 1fr 250px 110px 120px 96px auto"><div><span class="lbl">Target</span><div class="inp">' + I('monitor') + '<span class="mono">WKS-DEMO-0142</span></div></div>' +
+    '<div><span class="lbl">Assessment</span><div class="inp">Consolidated assessment<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Disk warn %</span><div class="inp">15</div></div>' +
+    '<div><span class="lbl" style="color:var(--bad)">Disk critical %</span><div class="inp err">20</div></div>' +
+    '<div><span class="lbl">Hot fixes</span><div class="inp">10</div></div>' +
+    '<span class="btn pri">' + I('play', 'f') + 'Run <u>A</u>ssessment</span>' +
+    '<div class="ferr" style="grid-column: 3 / -1; margin-top: -4px">' + I('alert') + 'Disk critical percent must be less than disk warning percent.</div></div>' +
+    '<div class="chips" style="margin-top:12px"><span class="chip">Include Tanium server names</span><span class="chip">Include endpoint-security management server names</span></div>' +
+    '<p class="hint">Assessment actions collect read-only operational evidence for one target. They do not scan, repair, install, restart, remediate, or certify compliance. Management server names remain opt-in.</p>' +
+    '<div class="sect">' + I('lock') + 'Health report · writes a local file</div>' +
+    '<div class="row" style="grid-template-columns: 1fr 110px auto auto auto"><div><span class="lbl">Local health report path</span><div class="inp"><span class="mono">C:\\KNAT\\Reports\\WKS-DEMO-0142-health.json</span></div></div>' +
+    '<div><span class="lbl">Format</span><div class="inp">Auto<span class="end">' + I('chev') + '</span></div></div>' +
+    '<span class="chip" style="height:38px">Create directory</span><span class="chip" style="height:38px">Overwrite</span><span class="btn">Write Health Report</span></div>' +
+    '</section>';
+}
+F.reject = () => win('', 1, -1, healthWs(),
+  resultsHead('Table', '<b>Health Assessment</b> · 1 row(s) · 14:20:12 · 3.4 s') +
+  table('120px 160px 170px 130px 190px 420px', ['SchemaVersion', 'ComputerName', 'OverallState', 'ComponentCount', 'AvailableComponentCount', 'ComponentStates'],
+    [['1.0', 'WKS-DEMO-0142', 'AttentionRequired', '6', '6', '{"EndpointHealth":"Warning","ConfigMgr":"Warning",…']], -1, [2], [1]),
+  status('warn', '<b>Health Assessment</b> was not started. Disk critical percent must be less than disk warning percent.'));
+
+F.fail = () => win('', 0, -1, endpointWs({ target: 'WKS-DEMO-0199' }),
+  resultsHead('Table', '<b>Computer Summary</b> · failed · 14:25:41', { noExport: true }) +
+  table('190px 110px 170px 700px', ['Action', 'Status', 'ErrorType', 'ErrorMessage'],
+    [['Computer Summary', 'Failed', 'KNAT.GuiWorker', 'WinRM cannot complete the operation. Verify that the specified computer name is valid, that the computer is accessible over the network…']], -1, [1]),
+  status('bad', '<b>Computer Summary</b> failed: WinRM cannot complete the operation. Verify that the specified computer name is valid, that the computer is accessible over the network…'));
+
+F.empty = () => win('', 0, -1, endpointWs({ target: '.', focusTarget: true }),
+  resultsHead('Table', 'No results yet.', { noExport: true }) +
+  '<div class="tbl"><div class="empty"><b>Run an action to see results here</b><span>Table and JSON show the latest run. Session History lists every action in this session.</span>' +
+  '<div class="tips"><span>Type a computer name, then ' + kb('Enter') + ' for Computer Summary</span><span>' + kb('Ctrl+K') + ' every command</span><span>' + kb('F1') + ' shortcuts</span></div></div></div>',
+  status('idle', 'Ready. No query has been started.'));
+
+function dirWs() {
+  return '<section class="ws">' +
+    '<div class="hrow"><h1>Directory Search</h1><span class="sub">Bounded, read-only</span></div>' +
+    '<div class="row" style="grid-template-columns: 160px 1fr 150px 92px auto"><div><span class="lbl">Object type</span><div class="inp">User<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Name query</span><div class="inp">smith</div></div><div><span class="lbl">Match mode</span><div class="inp">Starts with<span class="end">' + I('chev') + '</span></div></div>' +
+    '<div><span class="lbl">Limit</span><div class="inp">50<span class="end">' + I('chev') + '</span></div></div><span class="btn pri">' + I('search') + '<u>S</u>earch</span></div>' +
+    '<p class="hint">Directory searches are bounded and read-only. User queries search display name; computer and group queries search name.</p></section>';
+}
+const PAL = '<div class="scrim"></div><div class="pal"><div class="q">' + I('search') + '<span class="caret" style="margin-left:0"></span><span style="color:var(--faint)">Type an action, a tab or a computer name</span><span class="kb" style="margin-left:auto">Esc</span></div>' +
+  '<div class="grp">Recent targets · this session</div>' +
+  '<div class="it on">' + I('clock') + '<span class="mono">WKS-DEMO-0142</span><span class="sub">Open in Endpoint · last used 14:22</span></div>' +
+  '<div class="it">' + I('clock') + '<span class="mono">WKS-DEMO-0157</span><span class="sub">Open in Endpoint · last used 14:09</span></div>' +
+  '<div class="grp">This tab</div>' +
+  '<div class="it">' + I('search') + 'Search<span class="sub">Directory Search</span>' + kb('Alt+S') + '</div>' +
+  '<div class="grp">Go to</div>' +
+  '<div class="it">' + I('monitor') + 'Endpoint' + kb('Ctrl+1') + '</div>' +
+  '<div class="it">' + I('heart') + 'Health' + kb('Ctrl+2') + '</div>' +
+  '<div class="foot"><span>' + kb('↑') + ' ' + kb('↓') + ' move</span><span>' + kb('Enter') + ' run</span><span>' + kb('Esc') + ' close</span><span style="margin-left:auto">Write actions stay on their tabs</span></div></div>';
+F.pal = () => win('', 2, -1, dirWs(), resultsHead('Table', '<b>Directory Search</b> · 3 row(s) · 14:24:51 · 0.6 s') +
+  table('170px 260px 220px 440px', ['SamAccountName', 'DisplayName', 'Enabled', 'DistinguishedName'],
+    [['jsmith', 'Smith, Jordan', 'True', 'CN=Smith\\, Jordan,OU=Users,OU=Demo,DC=demo,DC=local'], ['asmithers', 'Smithers, Alex', 'True', 'CN=Smithers\\, Alex,OU=Users,OU=Demo,DC=demo,DC=local'], ['rsmithson', 'Smithson, Riley', 'False', 'CN=Smithson\\, Riley,OU=Users,OU=Demo,DC=demo,DC=local']], -1, [], [0, 3]),
+  status('ok', '<b>Directory Search</b> completed with 3 result(s) in 0.6 s.'), PAL);
+
+function kr(label, key, isNew) { return '<div class="kr">' + label + (isNew ? ' <span class="new">new</span>' : '') + kb(key) + '</div>'; }
+const HELP = '<div class="scrim"></div><div class="help"><h3>Keyboard shortcuts</h3><p class="sub">Alt + the underlined letter presses a button on this tab. Enter in a field runs that field\'s read-only action, never a write.</p><div class="cols">' +
+  '<div><h4>Everywhere</h4>' + kr('Commands', 'Ctrl+K', true) + kr('This list', 'F1', true) + kr('Go to tab 1–7', 'Ctrl+1 … 7', true) + kr('Stop a read-only run', 'Esc') + kr('Next control', 'Tab') + kr('Resize results (on the grip)', '↑ ↓') + '</div>' +
+  '<div><h4>This tab · Endpoint</h4>' + kr('Computer Summary', 'Alt+S') + kr('Health Assessment', 'Alt+M') + kr('Run Inventory', 'Alt+R') + kr('Computer Summary from Target', 'Enter') + kr('Recent targets', 'Alt+↓', true) + '</div>' +
+  '<div><h4>Results</h4>' + kr('Export Results...', 'Alt+E') + kr('Clear Results', 'Alt+L') + kr('Copy selected rows', 'Ctrl+C') + kr('Copy a value', 'Right-click', true) + kr('Table, JSON, Session History', 'Ctrl+Tab') + '</div>' +
+  '</div></div>';
+F.help = () => win('', 0, -1, endpointWs({ answered: '14:22' }), resultsHead('Table', SUM_DONE) + svcTable(0),
+  status('ok', '<b>Endpoint Inventory</b> completed with 6 result(s) in 2.1 s.'), HELP);
+
+const MENU = '<div class="menu" style="left:104px; top:604px"><div class="it on">' + I('copy') + 'Copy value' + '</div><div class="it">' + I('copy') + 'Copy row</div><div class="it">' + I('copy') + 'Copy selected rows' + kb('Ctrl+C') + '</div><hr><div class="it">' + I('export') + 'Export Results...' + kb('Alt+E') + '</div></div>' +
+  '<div class="toast"><svg class="i ok"><use href="#i-check"/></svg>Copied <span class="mono">CcmExec</span></div>';
+F.copy = () => win('', 0, -1, endpointWs({ answered: '14:22' }), resultsHead('Table', SUM_DONE) + svcTable(0),
+  status('ok', '<b>Endpoint Inventory</b> completed with 6 result(s) in 2.1 s.'), MENU);
+
+F.hc = () => win('hc', 0, -1, endpointWs({ answered: '14:22', focusTarget: true }), resultsHead('Table', SUM_DONE) + svcTable(0),
+  status('ok', '<b>Endpoint Inventory</b> completed with 6 result(s) in 2.1 s.'));
+
+/* ?full=<state> shows one window at its real size (1240 x 860, KNAT's default). */
+const full = new URLSearchParams(location.search).get('full');
+if (full && F[full]) {
+  document.querySelector('.wrap').remove();
+  const d = document.createElement('div');
+  d.className = 'fullwrap';
+  d.innerHTML = '<a class="back" href="final-look.html#s-' + full + '">&#8592; Back to the board</a><div class="fullframe">' + F[full]() + '</div>';
+  document.body.appendChild(d);
+  return;
+}
+document.querySelectorAll('[data-f]').forEach(el => {
+  const key = el.getAttribute('data-f');
+  el.innerHTML = F[key]();
+  const notes = el.closest('.state').querySelector('.notes');
+  if (notes) notes.insertAdjacentHTML('beforeend', '<a class="real" href="?full=' + key + '">Open at real size</a>');
+});
+
+/* swatches */
+const TOK = [['Background', '#0E0C0B', 'window canvas'], ['Base', '#141211', 'fields, table, tab bar'], ['Raised', '#1B1918', 'results sheet, status bar'], ['Overlay', '#232120', 'buttons, menus, header row'], ['Hover', '#2C2928', 'hovered rows and items'], ['Line', '#696765', 'field borders · 3.32:1 on base'],
+  ['Text', '#F3EDEA', '16.8:1 on background'], ['Muted text', '#B6A7A0', 'labels · 7.53:1 on raised'], ['Faint text', '#978982', 'placeholders · 5.53:1 on base'],
+  ['Accent 1', '#F9BF60', 'gradient start'], ['Accent 2', '#FE843D', 'focus ring · 7.98:1'], ['Accent 3', '#F36164', 'gradient end'], ['On accent', '#21120A', 'text on the gradient · ≥5.8:1'],
+  ['OK', '#78DCA9', 'pill 8.07:1'], ['Warning', '#EFCE6F', 'pill 8.55:1'], ['Error', '#FA6863', 'pill 5.16:1 · border 6.43:1']];
+document.getElementById('tok').innerHTML = '<div class="sw"><i style="background:linear-gradient(120deg,#F9BF60,#FE843D 55%,#F36164)"></i><div><b>Accent gradient</b><code>120°</code> primary button, active tab, toggles</div></div>' +
+  TOK.map(t => '<div class="sw"><i style="background:' + t[1] + '"></i><div><b>' + t[0] + '</b><code>' + t[1] + '</code> ' + t[2] + '</div></div>').join('');
+
+function fit() { document.querySelectorAll('.frame').forEach(f => { const s = f.querySelector('.scaler'); if (s && f.clientWidth) s.style.transform = 'scale(' + (f.clientWidth / 1240) + ')'; }); }
+new ResizeObserver(fit).observe(document.body);
+fit();
+})();
+</script>
+</body>
+</html>
