@@ -112,7 +112,29 @@
   },
   "Tanium": {
     "enabled": true,
-    "displayServerNames": false
+    "displayServerNames": false,
+    "api": {
+      "enabled": false,
+      "serverUrl": "",
+      "requestTimeoutSeconds": 60,
+      "pageSize": 100,
+      "maximumResults": 500,
+      "maximumLookupNames": 25,
+      "maximumMembershipGroups": 100,
+      "busyRetryCount": 1,
+      "busyRetryDelaySeconds": 60,
+      "clientCertificateMode": "None",
+      "clientCertificateThumbprint": "",
+      "allowTokenPersistence": false,
+      "allowLiveQuestions": false,
+      "liveQuestion": {
+        "maximumTargets": 25,
+        "sensorAllowList": [],
+        "stableWaitSeconds": 10,
+        "maximumWaitSeconds": 120,
+        "pollIntervalSeconds": 5
+      }
+    }
   },
   "WindowsUpdate": {
     "applicableScanThrottle": 5,

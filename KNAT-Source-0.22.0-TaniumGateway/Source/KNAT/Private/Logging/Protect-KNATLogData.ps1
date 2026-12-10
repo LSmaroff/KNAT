@@ -26,8 +26,12 @@ function Protect-KNATLogData {
     if ($InputObject -is [datetimeoffset] -or $InputObject -is [datetime]) {
         return $InputObject.ToString('o', [System.Globalization.CultureInfo]::InvariantCulture)
     }
-    if ($InputObject -is [string] -or
-        $InputObject -is [char] -or
+    # Text that looks like a Tanium API token is scrubbed wherever it appears, whatever the name
+    # of the property that holds it.
+    if ($InputObject -is [string]) {
+        return Protect-KNATTaniumText -Text $InputObject
+    }
+    if ($InputObject -is [char] -or
         $InputObject -is [bool] -or
         $InputObject -is [timespan] -or
         $InputObject -is [guid] -or

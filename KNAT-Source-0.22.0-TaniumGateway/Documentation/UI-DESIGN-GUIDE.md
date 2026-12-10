@@ -52,7 +52,7 @@ The approved board is `final-look.html` in `KNAT\UI-DESIGN\`, the folder beside 
 1. Theme tokens: surfaces, lines, text, accent, status, selection, focus, light, fonts (section 4).
 2. Icons: `Geometry` resources on a 24-unit grid, drawn at 16 px by the `Icon` style (stroke) or `IconFilled`.
 3. Focus and text styles: `FocusRing`, `FocusRingPill`, `FocusRingTab`, `FocusRingWorkspaceTab`, `FocusRingCell`, `FieldLabel`, `HintText`, `PageHeading`, `PageSubtitle`, `BodyMuted`, `Keycap`, `SectionRule`, `Notice`, `RisePanel`.
-4. Controls: buttons, text fields, drop-down lists, chips (check boxes).
+4. Controls: buttons, text fields, password fields, drop-down lists, chips (check boxes).
 5. Tabs, result views, scroll bars, tables, cell text, status pills, the field error line, the Commands button, the activity bar, menus, tooltips, command-list rows, shortcut rows, empty-state tips.
 6. The window: frame, background glow, title bar, workspace tabs with the Commands button, the grip, the results sheet with its empty state, the status bar, the toast, the command list overlay, and the shortcut sheet overlay.
 
@@ -130,7 +130,7 @@ Every colour is a resource. Controls read brushes and thicknesses with `{Dynamic
 | `MonoFont` | Consolas | Computer, account, and object names, IDs, paths |
 | `IconFont` | Segoe Fluent Icons, Segoe MDL2 Assets | Caption button glyphs |
 
-The window's own font is `Segoe UI Variable Text, Segoe UI`. Icons (`IconMonitor`, `IconHeart`, `IconSearch`, `IconTools`, `IconReport`, `IconPulse`, `IconHistory`, `IconPause`, `IconPlay`, `IconExport`, `IconClear`, `IconChevron`, `IconClock`, `IconAlert`, `IconCheck`, `IconCopy`, `IconCommand`, `IconLock`) are line drawings on a 24-unit grid. A tab's icon is the `Geometry` in its `Tag`.
+The window's own font is `Segoe UI Variable Text, Segoe UI`. Icons (`IconMonitor`, `IconHeart`, `IconSearch`, `IconTools`, `IconReport`, `IconPulse`, `IconHistory`, `IconPause`, `IconPlay`, `IconExport`, `IconClear`, `IconChevron`, `IconClock`, `IconAlert`, `IconCheck`, `IconCopy`, `IconCommand`, `IconLock`, `IconNodes`) are line drawings on a 24-unit grid. A tab's icon is the `Geometry` in its `Tag`.
 
 ### Measured contrast
 
@@ -207,10 +207,11 @@ Every control below covers default, hover, pressed, keyboard focus, and disabled
 - **`CaptionButton`, `CaptionCloseButton`**: minimize, maximize or restore, and close in the title bar. They are not tab stops; Alt+Space opens the same commands. Close turns Windows red on hover.
 - **`CommandsButton`**: the outlined Commands button with its Ctrl+K keycap at the right of the tab row. It is the workspace `TabControl`'s `Tag`.
 - **Text fields** (implicit `TextBox` style): Base fill, Line edge, radius 10, 14 px text. Focus: orange ring and halo. Invalid (`Validation.HasError`): 2 px red ring and red halo. Disabled: transparent fill, Stroke edge, Faint text. `Tag`, when set, is a placeholder in Faint shown while the field is empty. The template must not bind the `PART_ContentHost` margin to `Padding`: WPF already applies `Padding` inside the content host, and binding it again doubles it (typed text would start to the right of the placeholder).
+- **Password fields** (implicit `PasswordBox` style, 0.22.0): the text-field look, focus ring, invalid ring, and disabled state, with no placeholder (a `PasswordBox` has no text to test). Used only for the Tanium API token. The controller reads `SecurePassword`, which returns a new copy on every read; dispose each copy, and never read `Password`.
 - **`PaletteSearchBox`**: the command-list search field, with no box of its own and 16 px text.
 - **Drop-down lists** (implicit `ComboBox` style): look like text fields with a muted chevron; the list opens on Overlay with 34 px items.
 - **Chips** (implicit `CheckBox` style): a 32 px pill with a Line edge and a 14 px box, 8 px apart. Hover: Hover fill. Checked: `ChipOnBrush` fill, `ChipLineBrush` edge, and the gradient in the box; checked and hovered, the edge turns solid orange. Disabled: transparent fill, Stroke edge and box, Faint text (a disabled checked box is filled with Stroke).
-- **Workspace tabs** (`WorkspaceTabs`, implicit `TabItem` style): icon and label in a pill track. Selected: `TabOnBrush` with an orange edge, amber icon. The tab whose action is running shows a breathing orange dot. The controller marks that tab with `AutomationProperties.ItemStatus` "Running", which also tells screen readers. The parked DRA tab is dimmed while disabled.
+- **Workspace tabs** (`WorkspaceTabs`, implicit `TabItem` style): icon and label in a pill track. Selected: `TabOnBrush` with an orange edge, amber icon. The tab whose action is running shows a breathing orange dot. The controller marks that tab with `AutomationProperties.ItemStatus` "Running", which also tells screen readers. The parked DRA and Tanium tabs are dimmed while disabled.
 - **Result views** (`ResultTabs`, `SegmentTab`): Table, JSON, and Session History as a segmented control, then the summary line and the result commands (the `TabControl`'s `Tag`).
 - **Tables** (implicit `DataGrid` styles): Base body, radius 12, an Overlay header strip 34 high, 38 px rows, faint row lines and alternate rows. The selected row gets `SelectionBrush` and a 3 px orange left edge; a focused cell gets a thin ring (`FocusRingCell`). Long text is trimmed with an ellipsis and the full value in a tooltip (`TrimmedCellText`); names and IDs use `MonoCellText`; status words use `StatusCell` (section 7).
 - **Field error line** (`FieldError`): an alert icon and the reason in red, under the row that holds the rejected field. The field's label turns red too. All of it clears as soon as the field is edited. Field rows are `Grid`s with labels in row 0, fields in row 1, and one error line in row 2: a `ContentControl` with `Style="{StaticResource FieldError}"` and `Tag="FieldError"`. The message spans from the field's column to the end of the row, starting further left when that space is under 280 px.
@@ -253,7 +254,7 @@ A column gets pills when its header is Status, State, or Severity, or ends in "S
 |---|---|---|
 | Everywhere | Ctrl+K | Command list (press again to close) |
 | | F1 | Shortcut sheet for the current tab (press again to close) |
-| | Ctrl+1 to Ctrl+8 (number pad too) | Go to that tab. Disabled tabs are skipped, so with DRA parked the sheet shows Ctrl+1 to Ctrl+7 |
+| | Ctrl+1 to Ctrl+9 (number pad too) | Go to that tab. Disabled tabs are skipped, so with DRA and Tanium parked the sheet shows Ctrl+1 to Ctrl+7 |
 | | Esc | Close the open overlay; otherwise the focused control uses it (an open drop-down or menu closes); otherwise stop a cancellable read-only run |
 | | Tab, Shift+Tab | Next or previous control, in reading order |
 | | Arrow keys on the grip | Resize the workspace and the results |
@@ -331,7 +332,7 @@ Rules:
 - **Maximized**, Windows pushes the frame 8 px past each screen edge, so the content steps in by 8 px and the draggable caption strip is 30 px high.
 - **Tabs** scroll: each tab is a `ScrollViewer` whose first child is a grid at least 700 wide and as wide as the viewport. Keep that pattern for new tabs, so wide windows stretch and narrow ones scroll.
 - **Workspace and results** split 11 to 9 (each at least 150 high), resizable with the grip.
-- **Tab bar**: the 3 px gap between workspace tabs is a margin on the `Chip` border inside the `TabItem` template, and `FocusRingWorkspaceTab` leaves the same gap. Never set `Margin` on a `TabItem` or in a `TabItem` style: `TabPanel` takes it off the item's slot twice, which clipped the right edge of the selected chip before 0.21.1 (`Gui.Tests.ps1` checks this). The eight tabs and the Commands button need about 1100 DIP. Narrower windows wrap the tabs onto two rows, and WPF's `TabPanel` moves the row with the selected tab next to the content (as in 0.20.0).
+- **Tab bar**: the 3 px gap between workspace tabs is a margin on the `Chip` border inside the `TabItem` template, and `FocusRingWorkspaceTab` leaves the same gap. Never set `Margin` on a `TabItem` or in a `TabItem` style: `TabPanel` takes it off the item's slot twice, which clipped the right edge of the selected chip before 0.21.1 (`Gui.Tests.ps1` checks this). Since 0.22.0 the nine tabs and the Commands button need a window about 1330 DIP wide with Tanium parked ("Tanium (Parked)" is 139 DIP) and about 1280 with it open ("Tanium" is 89 DIP); the eight tabs of 0.21 fit in about 1100. Narrower windows, including the 1240 default, wrap the tabs onto two rows, and WPF's `TabPanel` moves the row with the selected tab next to the content (as in 0.20.0). Measured tab widths (100 percent): Endpoint 100, Health 86, Directory Search 142, Directory Tools 133, Directory Reports 148, Diagnostics 114, Operations 111, DRA (Parked) 124, Tanium (Parked) 139; Commands 162.
 - **Checked sizes** (0.21.0): 1240x860 at 100 percent; 1240x792 at 125 percent and 1240x648 at 150 percent (the launch sizes on a 1920x1080 screen); 720x860 at 200 percent (a narrow screen below the 800 minimum, where tabs wrap and the workspace scrolls sideways); maximized at 200 percent.
 - The window sets `UseLayoutRounding`, and borders and edges set `SnapsToDevicePixels`, so lines stay sharp at 125 and 150 percent. Keep both.
 
@@ -359,6 +360,8 @@ UI helpers added in 0.21.0, all inside `Show-KNATMainWindowCore`. They only read
 
 Original helpers changed only in UI ways: `$writeStatus` takes `-Tone` and `-Lead`; `$setResults` takes `-Lead`; `$markInvalid` and `$clearInvalid` also fill and clear the error line and the label colour; the busy state also sets the running tab's `ItemStatus` and the activity bar; status calls pass a tone. `$uiControlNames` lists the elements added in 0.21.0, and the High Contrast block and `$animate` sit after the work-area clamp.
 
+0.22.0 adds the Tanium helpers (`$getTaniumToken`, `$checkTaniumToken`, `$getTaniumCertificate`, `$newTaniumVariables`, `$getTaniumPayload`, `$applyTaniumOutcome`, `$refreshTaniumTokenState`, `$showTaniumSetupStatus`, `$refreshTaniumControls`, `$fillTaniumCertificates`, `$startTaniumTokenSave`, `$startTaniumQuestionWait`) and one hook in `$completeAction`: an `OnComplete` callback may put a script block in `$state.ChainedAction`, which runs once after the busy state is left. Test Connection uses it to save a remembered token, and Ask Live Question uses it to start the cancellable answer wait.
+
 Rules for new hooks: keep them in the controller next to related helpers; never call an action command from a UI helper; respect `$animate` for anything that moves; add new element names to `$uiControlNames`; and say in the change report that a hook was needed.
 
 ## 14. WPF and PowerShell pitfalls
@@ -373,6 +376,8 @@ Rules for new hooks: keep them in the controller next to related helpers; never 
 - PowerShell 5.1: no `?:`, `??`, `?.`, `&&`, or `||`; `[Type]::new()` is fine. Under `Set-StrictMode -Version Latest`, reading a property that does not exist throws, so test with `$object.PSObject.Properties['Name']` first.
 - `pwsh -File script.ps1 -List a,b` passes `a,b` as one string; split it inside the script. A value that starts with a dash can be read as a parameter name (`-max` matched `-Maximize`).
 - Line-ending checks: Git Bash `grep` and `awk` hide carriage returns; count `\r\n` with Python or PowerShell instead.
+- Under strict mode, dot access to a missing key of an ordered dictionary (the effective configuration) throws, for example `$c.Tanium.api.enabled` when `api` is absent. Read optional settings through a helper that uses the indexer (`Get-KNATTaniumApiSettings`).
+- `PasswordBox.SecurePassword` hands out a new `SecureString` each time; dispose every copy, and clear the box when the window closes.
 
 ## 15. Verifying a UI change
 
@@ -402,7 +407,7 @@ Some things cannot be scripted and need a person at the machine: keyboard focus 
 - In High Contrast the primary button uses the plain button style (kept from 0.20.0) instead of a highlighted gradient.
 - The board fades long cell text at the right edge; the window trims with an ellipsis and shows the full value in a tooltip.
 - There is no Windows 11 snap-layout flyout on the maximize button, because KNAT draws its own caption buttons.
-- The tab row wraps onto two rows below about 1080 DIP; the board shows one row.
+- The tab row wraps onto two rows below about 1330 DIP (1280 with Tanium open), which includes the 1240 default window; the board shows one row.
 - Maximized, the draggable caption strip is 30 px instead of 38.
 - Pills use half their height as the radius (WPF cannot reproduce CSS `border-radius: 999px`).
 
@@ -414,7 +419,7 @@ Some things cannot be scripted and need a person at the machine: keyboard focus 
 
 **Add a field.** Put it in a field-row `Grid`: its `FieldLabel` text in row 0 and the control in row 1 of the same column, with the row's one `FieldError` line in row 2. `$getFieldParts` finds the label and the error line from there (it climbs at most three parents). Set `AutomationProperties.Name`, `Tag` for a placeholder, and `MonoFont` for names, IDs, and paths. Reject input only through the existing path: `& $failInput <control> <message>` in the input helper the action's prepare step runs (such as `$getTarget`); `$rejectInput` then shows the error line, the red label, and the Warn status.
 
-**Add a tab.** Give the `TabItem` a `Header` and an icon `Geometry` in `Tag`, and use the `ScrollViewer` plus 700-minimum grid pattern. Ctrl+number and the command list follow the tab order.
+**Add a tab.** Give the `TabItem` a `Header` and an icon `Geometry` in `Tag`, and use the `ScrollViewer` plus 700-minimum grid pattern. Ctrl+number and the command list follow the tab order, and Ctrl+number stops at 9. A gated tab ships disabled with "(Parked)" in its header and `IconPause` (DRA, Tanium); the controller renames it and swaps the icon only when its gate is the Boolean `true`. Measure the tab row again (section 12): each tab adds 90 to 150 DIP.
 
 **Add a status word.** Add a `DataTrigger` to `StatusCell` in the right colour group and list the word in section 7.
 
@@ -424,3 +429,4 @@ Some things cannot be scripted and need a person at the machine: keyboard focus 
 
 - 0.21.0: guide created with the Ember build, after the elimination test.
 - 0.21.1: Esc order (overlay, then the focused control, then cancel of a cancellable run), `StatusText` announced by its text, context-menu widths (238 to 420) with trimmed recent names, and command-list rows that do not take focus and use the hover text colors.
+- 0.22.0: Tanium tab (parked by default), implicit `PasswordBox` style, `IconNodes`, Ctrl+9, `$state.ChainedAction`, and the nine-tab row that wraps at the 1240 default.

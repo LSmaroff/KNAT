@@ -141,6 +141,7 @@
     <Geometry x:Key="IconCopy">M11,8.5 H17 A2.5,2.5 0 0 1 19.5,11 V17 A2.5,2.5 0 0 1 17,19.5 H11 A2.5,2.5 0 0 1 8.5,17 V11 A2.5,2.5 0 0 1 11,8.5 Z M15.5,8.5 V6 A1.5,1.5 0 0 0 14,4.5 H6 A1.5,1.5 0 0 0 4.5,6 V14 A1.5,1.5 0 0 0 6,15.5 H8.5</Geometry>
     <Geometry x:Key="IconCommand">M9,6.5 A2.5,2.5 0 1 0 6.5,9 H17.5 A2.5,2.5 0 1 0 15,6.5 V17.5 A2.5,2.5 0 1 0 17.5,15 H6.5 A2.5,2.5 0 1 0 9,17.5 Z</Geometry>
     <Geometry x:Key="IconLock">M8,10.5 H16 A2.5,2.5 0 0 1 18.5,13 V17.5 A2.5,2.5 0 0 1 16,20 H8 A2.5,2.5 0 0 1 5.5,17.5 V13 A2.5,2.5 0 0 1 8,10.5 Z M8.5,10.5 V8 A3.5,3.5 0 0 1 15.5,8 V10.5</Geometry>
+    <Geometry x:Key="IconNodes">M6,6 A2,2 0 1 1 6,6.01 Z M18,6 A2,2 0 1 1 18,6.01 Z M12,18 A2,2 0 1 1 12,18.01 Z M7.5,7.5 L10.8,16.2 M16.5,7.5 L13.2,16.2 M8,6 H16</Geometry>
     <!-- Icon: a 16 px line icon in the surrounding text colour. IconFilled fills the shape instead. -->
     <Style x:Key="Icon" TargetType="Path">
       <Setter Property="Width" Value="24"/>
@@ -531,6 +532,57 @@
               <Trigger Property="Text" Value="">
                 <Setter TargetName="Placeholder" Property="Visibility" Value="Visible"/>
               </Trigger>
+              <Trigger Property="IsEnabled" Value="False">
+                <Setter TargetName="Chrome" Property="Background" Value="Transparent"/>
+                <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrokeBrush}"/>
+                <Setter Property="Foreground" Value="{DynamicResource FaintBrush}"/>
+              </Trigger>
+              <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Halo" Property="BorderBrush" Value="{DynamicResource FocusHaloBrush}"/>
+              </Trigger>
+              <Trigger Property="Validation.HasError" Value="True">
+                <Setter TargetName="Ring" Property="Visibility" Value="Visible"/>
+                <Setter TargetName="Ring" Property="BorderBrush" Value="{DynamicResource BadBrush}"/>
+                <Setter TargetName="Ring" Property="BorderThickness" Value="2"/>
+                <Setter TargetName="Halo" Property="BorderBrush" Value="{DynamicResource BadHaloBrush}"/>
+              </Trigger>
+            </ControlTemplate.Triggers>
+          </ControlTemplate>
+        </Setter.Value>
+      </Setter>
+    </Style>
+    <!-- Secret fields (the Tanium API token): the same chrome as text fields - Base fill, Line edge, focus ring with
+         halo, red ring while marked invalid. A PasswordBox has no Text to bind, so it has no placeholder; a hint line
+         under the field says what an empty box means. -->
+    <Style TargetType="PasswordBox">
+      <Setter Property="Background" Value="{DynamicResource BaseBrush}"/>
+      <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
+      <Setter Property="BorderBrush" Value="{DynamicResource LineBrush}"/>
+      <Setter Property="BorderThickness" Value="1"/>
+      <Setter Property="CaretBrush" Value="{DynamicResource CaretBrush}"/>
+      <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+      <Setter Property="SelectionOpacity" Value="0.35"/>
+      <Setter Property="MinHeight" Value="38"/>
+      <Setter Property="Padding" Value="10,0"/>
+      <Setter Property="VerticalContentAlignment" Value="Center"/>
+      <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+      <Setter Property="Validation.ErrorTemplate" Value="{x:Null}"/>
+      <Setter Property="SnapsToDevicePixels" Value="True"/>
+      <Setter Property="Template">
+        <Setter.Value>
+          <ControlTemplate TargetType="PasswordBox">
+            <Grid>
+              <Border x:Name="Halo" Margin="-4" BorderThickness="4" CornerRadius="14" BorderBrush="Transparent" IsHitTestVisible="False"/>
+              <Border x:Name="Chrome" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
+                      BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="10" SnapsToDevicePixels="True">
+                <ScrollViewer x:Name="PART_ContentHost" VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                              Focusable="False" HorizontalScrollBarVisibility="Hidden" VerticalScrollBarVisibility="Hidden"/>
+              </Border>
+              <Border x:Name="Ring" CornerRadius="10" BorderThickness="{DynamicResource FocusRingThickness}" BorderBrush="{DynamicResource FocusBrush}"
+                      IsHitTestVisible="False" Visibility="Collapsed"/>
+            </Grid>
+            <ControlTemplate.Triggers>
               <Trigger Property="IsEnabled" Value="False">
                 <Setter TargetName="Chrome" Property="Background" Value="Transparent"/>
                 <Setter TargetName="Chrome" Property="BorderBrush" Value="{DynamicResource StrokeBrush}"/>
@@ -2547,6 +2599,199 @@
                       <Path Style="{StaticResource Icon}" Data="{StaticResource IconAlert}" Stroke="{DynamicResource WarnBrush}" Margin="0,0,10,0" VerticalAlignment="Top"/>
                       <TextBlock Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Center"
                                  Text="The handoff remains a local JSON artifact with SubmissionState NotSubmitted. It does not execute a DRA or Active Directory change."/>
+                    </Grid>
+                  </Border>
+                </StackPanel>
+              </Grid>
+            </ScrollViewer>
+          </TabItem>
+
+          <!-- Tanium Gateway: parked (disabled, pause icon) until Tanium.enabled and Tanium.api.enabled are both the Boolean
+               true. KNAT then names it "Tanium", gives it IconNodes and enables the controls its gates allow. -->
+          <TabItem x:Name="TaniumWorkspaceTabItem" Header="Tanium (Parked)" Tag="{StaticResource IconPause}" IsEnabled="False"
+                   AutomationProperties.HelpText="Tanium Gateway: cached endpoint data, groups and live questions">
+            <ScrollViewer Style="{StaticResource WorkspaceScroll}">
+              <Grid MinWidth="700" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
+                <StackPanel Margin="6,0,6,12">
+                  <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10" Content="Connection"/>
+                  <TextBlock x:Name="TaniumConnectionStatusText" Style="{StaticResource BodyMuted}" Margin="0,0,0,12"
+                             Text="Tanium Gateway is parked. Set Tanium.enabled and Tanium.api.enabled to true in an authorized configuration, then restart KNAT."/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="300"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tanium Server" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="API token" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock x:Name="TaniumServerText" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0" VerticalAlignment="Center"
+                               FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
+                               Text="Not configured" AutomationProperties.Name="Tanium Server"/>
+                    <PasswordBox x:Name="TaniumApiTokenBox" Grid.Row="1" Grid.Column="1" Margin="0,0,12,0" MaxLength="512"
+                                 FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Tanium API token"
+                                 ToolTip="A Tanium API token (token-...). It is kept only in memory and is never logged or written to the configuration."/>
+                    <Button x:Name="TaniumTestConnectionButton" Grid.Row="1" Grid.Column="2" Margin="0" Style="{DynamicResource PrimaryButton}"
+                            IsEnabled="False" AutomationProperties.Name="Test Connection">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconFilled}" Data="{StaticResource IconPlay}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Test Connection" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <TextBlock x:Name="TaniumTokenHintText" Style="{StaticResource HintText}" Visibility="Collapsed"
+                             Text="Leave the token empty to use the token saved on this PC."/>
+                  <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
+                    <CheckBox x:Name="TaniumRememberTokenCheckBox" Content="Remember on this PC" Visibility="Collapsed" VerticalAlignment="Center"
+                              ToolTip="After a successful Test Connection, KNAT saves the token encrypted for your Windows account on this PC (DPAPI)."/>
+                    <Button x:Name="TaniumForgetTokenButton" Content="Forget Saved Token" Visibility="Collapsed" IsEnabled="False" Margin="0"/>
+                  </StackPanel>
+                  <Grid x:Name="TaniumCertificatePanel" Margin="0,12,0,0" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="232"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Client certificate (CAC/PIV)" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="TaniumCertificateComboBox" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0"
+                              AutomationProperties.Name="Tanium client certificate"
+                              ToolTip="The certificate KNAT presents to the Tanium Server. Windows asks for the smart-card PIN."/>
+                    <Button x:Name="TaniumFindCertificatesButton" Grid.Row="1" Grid.Column="1" Content="Find Certificates" IsEnabled="False" Margin="0"/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <TextBlock Style="{StaticResource HintText}"
+                             Text="KNAT sends the token only to the configured Tanium Server over HTTPS. It is never logged, shown, or written to the configuration. Tanium permissions come from the token's persona."/>
+
+                  <ContentControl Style="{StaticResource SectionRule}" Content="Endpoints (cached Tanium data)"/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="232"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Computer names" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumComputerNameTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0" FontFamily="{StaticResource MonoFont}"
+                             Tag="Separate names with commas, spaces, or new lines" AutomationProperties.Name="Tanium computer names"
+                             ToolTip="Host names or fully qualified names. Press Enter to look them up."/>
+                    <Button x:Name="TaniumEndpointButton" Grid.Row="1" Grid.Column="1" Margin="0" Style="{DynamicResource PrimaryButton}"
+                            IsEnabled="False" AutomationProperties.Name="Look Up Endpoints">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconFilled}" Data="{StaticResource IconPlay}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Look Up Endpoints" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <WrapPanel Margin="0,10,0,-8">
+                    <CheckBox x:Name="TaniumIncludePrimaryUserCheckBox" Content="Include primary user and last logged-in user"/>
+                  </WrapPanel>
+                  <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="232"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Application name contains (optional)" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumApplicationFilterTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0" MaxLength="128"
+                             AutomationProperties.Name="Tanium application name filter"
+                             ToolTip="Only applications whose name contains this text. Press Enter to list the installed applications of the one computer named above."/>
+                    <Button x:Name="TaniumInstalledApplicationsButton" Grid.Row="1" Grid.Column="1" Content="Installed Applications" IsEnabled="False" Margin="0"/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <TextBlock Style="{StaticResource HintText}"
+                             Text="Reads the data the Tanium Server already holds; endpoints are not contacted. Installed applications and groups for a computer read one computer at a time. Primary and last logged-in users are personal data and stay opt-in."/>
+
+                  <ContentControl Style="{StaticResource SectionRule}" Content="Computer groups"/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="132"/>
+                      <ColumnDefinition Width="Auto"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Group name (optional)" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Match" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumGroupNameTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0" MaxLength="256"
+                             AutomationProperties.Name="Tanium computer group name"
+                             ToolTip="Leave empty to list every computer group your persona can see. Press Enter to list groups."/>
+                    <ComboBox x:Name="TaniumGroupNameMatchComboBox" Grid.Row="1" Grid.Column="1" SelectedIndex="0" Margin="0,0,12,0"
+                              AutomationProperties.Name="Tanium group name match">
+                      <ComboBoxItem Content="Exact" Tag="Exact"/>
+                      <ComboBoxItem Content="Contains" Tag="Contains"/>
+                    </ComboBox>
+                    <Button x:Name="TaniumGroupsButton" Grid.Row="1" Grid.Column="2" Style="{DynamicResource PrimaryButton}"
+                            IsEnabled="False" AutomationProperties.Name="List Groups">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource IconFilled}" Data="{StaticResource IconPlay}" Margin="0,0,8,0"/>
+                        <TextBlock Text="List Groups" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <Button x:Name="TaniumGroupMembershipButton" Grid.Row="1" Grid.Column="3" Content="Groups for Computer" IsEnabled="False" Margin="0"
+                            ToolTip="The computer groups of the one computer named under Endpoints."/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+
+                  <ContentControl Style="{StaticResource SectionRule}">
+                    <StackPanel Orientation="Horizontal">
+                      <Path Style="{StaticResource Icon}" Data="{StaticResource IconPulse}" Margin="0,0,8,0"/>
+                      <TextBlock Text="Live question" VerticalAlignment="Center"/>
+                    </StackPanel>
+                  </ContentControl>
+                  <TextBlock x:Name="TaniumQuestionHintText" Style="{StaticResource BodyMuted}" Margin="0,0,0,12"
+                             Text="Disabled by configuration (Tanium.api.allowLiveQuestions)."/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="232"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Computers" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Sensor" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumQuestionTargetsTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,12,0" FontFamily="{StaticResource MonoFont}"
+                             IsEnabled="False" Tag="Separate names with commas, spaces, or new lines"
+                             AutomationProperties.Name="Tanium live question computers"/>
+                    <ComboBox x:Name="TaniumQuestionSensorComboBox" Grid.Row="1" Grid.Column="1" Margin="0,0,12,0" IsEnabled="False"
+                              AutomationProperties.Name="Tanium live question sensor"
+                              ToolTip="Only sensors on the configured allow-list (Tanium.api.liveQuestion.sensorAllowList)."/>
+                    <Button x:Name="TaniumQuestionButton" Grid.Row="1" Grid.Column="2" Content="Ask Live Question..." IsEnabled="False" Margin="0"/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <Border Margin="0,12,0,0" Style="{StaticResource Notice}">
+                    <Grid>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="*"/>
+                      </Grid.ColumnDefinitions>
+                      <Path Style="{StaticResource Icon}" Data="{StaticResource IconAlert}" Stroke="{DynamicResource WarnBrush}" Margin="0,0,10,0" VerticalAlignment="Top"/>
+                      <TextBlock Grid.Column="1" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource WarnBrush}" VerticalAlignment="Center"
+                                 Text="A live question makes the named endpoints run the sensor. KNAT asks for confirmation first. Once issued, the question cannot be cancelled: Cancel only stops KNAT waiting, and the question continues on the Tanium Server until it expires."/>
                     </Grid>
                   </Border>
                 </StackPanel>

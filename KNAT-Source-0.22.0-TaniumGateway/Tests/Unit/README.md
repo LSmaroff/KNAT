@@ -62,6 +62,42 @@ leaks into the later `It` blocks of that `Context`, so give each mocked test its
   `$requestCancel`, `$fillRecentMenu`, and XAML accessibility checks (one loads the window
   without showing it).
 
+- `TaniumConfiguration.Tests.ps1` validates the 0.22.0 `Tanium.api` settings: shipped
+  defaults (every gate closed), accepted and rejected values, configuration warnings, and that
+  the Tanium API gates return to their shipped values when the user file is invalid.
+- `TaniumGateway.Tests.ps1` validates the Tanium transport and GraphQL layer with a mocked HTTP
+  seam: the TLS protocol decision (including `SystemDefault`), redirect refusal, HTTP and
+  GraphQL error mapping for both PowerShell hosts' exception shapes, busy (503) retry, the
+  constant-query guard (no mutation, every introspection field aliased), paging, strict-mode
+  accessors, the token redaction canary, the token format check, and static source checks
+  (only the seam calls `Invoke-WebRequest`; no `[string]` token or session parameter).
+- `TaniumCommands.Tests.ps1` validates the exported Tanium commands, `Get-KNATTaniumProvider`
+  and diagnostics without network, the DPAPI saved token under TestDrive, token resolution,
+  client-certificate selection, `Test-KNATTaniumConnection`, and the support-bundle canary.
+- `TaniumReadCommands.Tests.ps1` validates `Get-KNATTaniumEndpoint`,
+  `Get-KNATTaniumInstalledApplication` and `Get-KNATTaniumComputerGroup` against queued
+  synthetic responses: closed gates, name rules, paging and result caps, not-found and
+  ambiguous names, partial errors, and operation records.
+- `TaniumLiveQuestion.Tests.ps1` validates `Invoke-KNATTaniumQuestion`: its own gate, the
+  sensor allow-list, the target cap, `-WhatIf` sending nothing, the bounded wait, and stopping a
+  question the way Ctrl+C and the GUI Cancel do.
+- `TaniumSmokeScript.Tests.ps1` runs the operator smoke test
+  (`Tests\Manual\Invoke-KNATTaniumSmokeTest.ps1`) end to end against a simulated Gateway and
+  checks that it refuses an operation root inside `Documents\KNAT`.
+
+- `GuiTanium.Tests.ps1` validates the 0.22.0 Tanium tab: it ships parked, disabled and ninth
+  with the pause icon; the API token is taken in a PasswordBox (styled like the text fields)
+  and read only as SecureString copies, never as plain text; no token or session travels as a
+  string parameter; Ask, Save and Forget run not cancellable while the reads and the answer
+  wait stay cancellable; every work body disposes its token copy; Enter and the Ctrl+K palette
+  never reach the question, save or forget buttons; the question and forget prompts default to
+  No; sensors come only from the allow-list; Ctrl+9; and the gates open only for the Boolean
+  true (taken out of the controller and evaluated under strict mode, including a missing
+  `Tanium.api` section). Behaviour checks run the real `$completeAction` (a queued follow-up
+  starts after the busy state is left), the token-rejected handling and the token check with
+  real, never shown PasswordBoxes, and cover `ConvertFrom-KNATGuiTaniumInput` and
+  `Get-KNATGuiTaniumQuestionConfirmationText`. Nothing contacts a Tanium Server.
+
 
 Version 0.16.0 adds local diagnostic/support-bundle coverage and verifies that DRA is parked
 in shipped configuration without startup provider discovery or installer prompting.

@@ -7,6 +7,9 @@ function Get-KNATDiagnosticSnapshot {
         Collects runtime, configuration-validation, GUI-availability, path, and
         module-integrity information from the current computer. It performs no
         network queries, remote inventory, DRA discovery, or administrative action.
+        The Tanium block reports the Tanium Gateway API gates from configuration and
+        whether a saved API token file exists; the token is never read and Tanium is
+        not contacted.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -40,6 +43,17 @@ function Get-KNATDiagnosticSnapshot {
     $draEnabled = ($draEnabledSetting -is [bool] -and $draEnabledSetting)
     $groupMoveEnabled = ($groupMoveSetting -is [bool] -and $groupMoveSetting)
 
+    # Tanium Gateway API state from configuration only. The saved-token file is checked for
+    # existence; it is never opened, read or decrypted, and Tanium is not contacted.
+    $taniumSettings = Get-KNATTaniumApiSettings -Configuration $effectiveConfiguration
+    $savedTokenPresent = $false
+    try {
+        $savedTokenPresent = [IO.File]::Exists((Get-KNATTaniumSecretPath).Path)
+    }
+    catch {
+        $savedTokenPresent = $false
+    }
+
     $result = [pscustomobject]@{
         SchemaVersion = '1.0'
         GeneratedAt   = [datetimeoffset]::Now
@@ -63,6 +77,15 @@ function Get-KNATDiagnosticSnapshot {
             GroupMoveEnabled = $groupMoveEnabled
             State   = if ($draEnabled) { 'Configured' } else { 'Parked' }
             ModuleDiscoveryPerformed = $false
+        }
+        Tanium        = [pscustomobject]@{
+            ApiGateOpen              = $taniumSettings.GateOpen
+            LiveQuestionsAllowed     = $taniumSettings.LiveQuestionsAllowed
+            TokenPersistenceAllowed  = $taniumSettings.TokenPersistenceAllowed
+            ServerConfigured         = (-not [string]::IsNullOrEmpty($taniumSettings.ServerUrl))
+            ClientCertificateMode    = $taniumSettings.ClientCertificateMode
+            SavedTokenPresent        = [bool]$savedTokenPresent
+            NetworkActivityPerformed = $false
         }
         ModuleIntegrity = (Get-KNATModuleIntegrity -IncludeHashes)
         NetworkActivityPerformed = $false

@@ -69,15 +69,31 @@ function Import-KNATConfiguration {
                         throw ($validation.Errors -join ' ')
                     }
 
-                    # Fail closed: while the user configuration is invalid, the DRA gates keep their
-                    # shipped values. A gate opened in the last-valid copy is not reopened by a file
-                    # that no longer loads; the operator has to correct the user configuration.
+                    # Fail closed: while the user configuration is invalid, the DRA and Tanium API
+                    # gates keep their shipped values. A gate opened in the last-valid copy is not
+                    # reopened by a file that no longer loads; the operator has to correct the user
+                    # configuration. Tanium.enabled is not listed: it ships true, so resetting it
+                    # could only open half of the Tanium API gate.
                     $resetGates = New-Object System.Collections.Generic.List[string]
-                    foreach ($gate in @('enabled', 'allowInstallPrompt', 'allowGroupMove')) {
-                        $shippedValue = [bool]$defaults['DRA'][$gate]
-                        if ([bool]$effective['DRA'][$gate] -ne $shippedValue) {
-                            $effective['DRA'][$gate] = $shippedValue
-                            $resetGates.Add("DRA.$gate")
+                    $gatePaths = @(
+                        'DRA.enabled', 'DRA.allowInstallPrompt', 'DRA.allowGroupMove',
+                        'Tanium.api.enabled', 'Tanium.api.allowTokenPersistence', 'Tanium.api.allowLiveQuestions'
+                    )
+                    foreach ($gatePath in $gatePaths) {
+                        # The merged and validated configuration has every section of the shipped
+                        # defaults, so each parent below is a dictionary.
+                        $segments = $gatePath.Split('.')
+                        $shippedParent = $defaults
+                        $effectiveParent = $effective
+                        for ($index = 0; $index -lt ($segments.Length - 1); $index++) {
+                            $shippedParent = $shippedParent[$segments[$index]]
+                            $effectiveParent = $effectiveParent[$segments[$index]]
+                        }
+                        $gate = $segments[$segments.Length - 1]
+                        $shippedValue = [bool]$shippedParent[$gate]
+                        if ([bool]$effectiveParent[$gate] -ne $shippedValue) {
+                            $effectiveParent[$gate] = $shippedValue
+                            $resetGates.Add($gatePath)
                         }
                     }
                     if ($resetGates.Count -gt 0) {

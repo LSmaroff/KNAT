@@ -10,6 +10,8 @@ function Export-KNATSupportBundle {
         from the newest daily application logs (at most seven days), including the
         temporary fallback log; README.txt lists the event count and the dates.
         Network, URI, provider-qualified, wildcard, and mapped-network paths are rejected.
+        No Tanium API token is ever included: the saved-token folder is not read, and any
+        text that looks like a token is replaced with token-[REDACTED].
     #>
     [CmdletBinding(SupportsShouldProcess, ConfirmImpact = 'Low')]
     [OutputType([pscustomobject])]
@@ -167,6 +169,7 @@ function Export-KNATSupportBundle {
                 }
             }
             'No remote inventory or DRA provider discovery was performed while creating this bundle.'
+            'No Tanium API token is included. Tanium Gateway was not contacted.'
         ) -join [Environment]::NewLine
         [IO.File]::WriteAllText((Join-Path $stagingRoot 'README.txt'), ($description + [Environment]::NewLine), $encoding)
 
@@ -187,6 +190,17 @@ function Export-KNATSupportBundle {
                 ((ConvertTo-Json -InputObject @($protectedEvents) -Depth 16) + [Environment]::NewLine),
                 $encoding
             )
+        }
+
+        # Guard: nothing that looks like a Tanium API token leaves the computer in a bundle, even
+        # if one reached a log event. The saved-token folder (%LOCALAPPDATA%\KNAT\Secrets) is
+        # never read; only the files written above are in the staging folder.
+        foreach ($stagedFile in @(Get-ChildItem -LiteralPath $stagingRoot -File -Recurse -ErrorAction Stop)) {
+            $stagedText = [IO.File]::ReadAllText($stagedFile.FullName, $encoding)
+            $scrubbedText = Protect-KNATTaniumText -Text $stagedText
+            if (-not [string]::Equals($stagedText, $scrubbedText, [StringComparison]::Ordinal)) {
+                [IO.File]::WriteAllText($stagedFile.FullName, $scrubbedText, $encoding)
+            }
         }
 
         $fileCount = @(Get-ChildItem -LiteralPath $stagingRoot -File -Recurse -ErrorAction Stop).Count

@@ -8,8 +8,12 @@ profile key is ignored and reported as a warning, not rejected (see Active Direc
 profiles below). Site-specific values remain empty until supplied through user configuration.
 
 `DRA` settings control optional provider enablement, installer prompting, the separate
-state-changing group-move gate, default domain, server hints, ports, and timeout. Empty server values preserve vendor defaults. KNAT never
-uses configuration to bypass certificate validation or store credentials.
+state-changing group-move gate, default domain, server hints, ports, and timeout. Empty server values preserve vendor defaults.
+
+KNAT never stores credentials in configuration and never bypasses certificate validation. A
+Tanium API token is entered per session; when `Tanium.api.allowTokenPersistence` is enabled,
+the operator may save it encrypted with Windows DPAPI for the current user under
+`%LOCALAPPDATA%\KNAT\Secrets`.
 
 ## The user configuration file
 
@@ -57,7 +61,61 @@ When the user configuration is invalid and KNAT uses the last-valid copy, `DRA.e
 the last-valid copy turned them on, and a warning names the gates that were kept. Correct the
 user configuration to turn them on again.
 
-## Settings that are checked but not applied (0.21.1)
+## Tanium Gateway API (0.22.0)
+
+`Tanium.api` configures KNAT's read-only client for Tanium Gateway, the GraphQL API at
+`https://<server>/plugin/products/gateway/graphql`. KNAT sends only its own constant queries
+(no mutations) and never falls back to the Tanium REST API.
+
+The API gate is open only when both `Tanium.enabled` and `Tanium.api.enabled` are the Boolean
+value `true`. Text such as `"true"` or the number `1` keeps the gate closed. `Tanium.api.enabled`,
+`Tanium.api.allowTokenPersistence`, and `Tanium.api.allowLiveQuestions` ship `false`, and
+`Tanium.api.serverUrl` ships empty, so the shipped configuration never contacts Tanium.
+`Get-KNATTaniumProvider` and `Get-KNATDiagnosticSnapshot` report the gates without network
+activity.
+
+A Tanium API token is never a configuration value; there is no key for it, and an unknown key
+such as `Tanium.api.token` is rejected. Pass the token to a command as a SecureString
+(`-ApiToken (Read-Host -AsSecureString)`), or save it with `Save-KNATTaniumApiToken` when
+`Tanium.api.allowTokenPersistence` is `true`, and forget it with `Remove-KNATTaniumApiToken`.
+A saved token is bound to the `serverUrl` it was saved for and is never included in a support
+bundle.
+
+| Key | Default | Allowed values |
+| --- | --- | --- |
+| `enabled` | `false` | Boolean. Second half of the API gate. |
+| `serverUrl` | `""` | `https://` plus a host name and an optional port (1-65535), at most 255 characters; one trailing slash is allowed; no user name, path, query, fragment, or whitespace. Empty means not configured. |
+| `requestTimeoutSeconds` | `60` | Integer 5-300. |
+| `pageSize` | `100` | Integer 1-500, not above `maximumResults`. |
+| `maximumResults` | `500` | Integer 1-5000. Upper bound of records read for one request. |
+| `maximumLookupNames` | `25` | Integer 1-100. Computer names in one lookup. |
+| `maximumMembershipGroups` | `100` | Integer 1-500. Computer groups checked in one membership request. |
+| `busyRetryCount` | `1` | Integer 0-2. Retries after HTTP 503 (Gateway busy). No other error is retried. |
+| `busyRetryDelaySeconds` | `60` | Integer 10-120. Wait before each 503 retry. |
+| `clientCertificateMode` | `"None"` | `None` or `SmartCard` (present a CAC/PIV certificate from `Cert:\CurrentUser\My`). |
+| `clientCertificateThumbprint` | `""` | Empty, or 40 hexadecimal characters without spaces. Pins the SmartCard certificate. A value with mode `None` is ignored and reported as a warning. |
+| `allowTokenPersistence` | `false` | Boolean. Allows `Save-KNATTaniumApiToken` and the use of a saved token. |
+| `allowLiveQuestions` | `false` | Boolean. Allows live Tanium questions (Interact). |
+| `liveQuestion.maximumTargets` | `25` | Integer 1-25. |
+| `liveQuestion.sensorAllowList` | `[]` | Array of at most 50 sensor names, each 1-128 characters without control characters, no duplicates (case-insensitive). With `allowLiveQuestions` true and an empty list, a warning says no live question can be asked. |
+| `liveQuestion.stableWaitSeconds` | `10` | Integer 1-120, lower than `maximumWaitSeconds`. |
+| `liveQuestion.maximumWaitSeconds` | `120` | Integer 10-600. |
+| `liveQuestion.pollIntervalSeconds` | `5` | Integer 2-60, lower than `maximumWaitSeconds`. |
+
+When the user configuration is invalid and KNAT uses the last-valid copy, `Tanium.api.enabled`,
+`Tanium.api.allowTokenPersistence`, and `Tanium.api.allowLiveQuestions` keep their shipped values
+(off), like the DRA gates, and the warning names them. `Tanium.enabled` is not reset.
+
+TLS: KNAT never disables certificate validation. The Tanium server certificate must chain to a
+certification authority that Windows trusts. In Windows PowerShell 5.1, KNAT adds TLS 1.2 to
+the process only when the current setting is not the operating-system default and lacks TLS 1.2.
+KNAT does not follow redirects; a redirect is reported with the host it pointed to.
+
+Smart cards: with `clientCertificateMode` `SmartCard`, Windows asks for the PIN during the TLS
+handshake. The PIN prompt and server-side certificate mapping were not tested against a real
+Tanium Server in this release.
+
+## Settings that are checked but not applied (0.22.0)
 
 `Test-KNATConfiguration` checks the shape and range of every setting below, and
 `Get-KNATConfiguration` reports them, but this release does not act on them, so changing
@@ -77,9 +135,12 @@ them has no effect yet. They stay in the schema so existing configuration files 
 - `Health.diskWarningFreePercent`, `Health.diskCriticalFreePercent`, and
   `Health.defaultCollectionLevel`: the health commands use their own disk thresholds
   (warning below 15 percent free, critical below 5 percent).
-- `ConfigMgr.enabled`, `Tanium.enabled`, and `Tanium.displayServerNames`: ConfigMgr and Tanium
-  evidence is collected whenever a health check asks for it, and management-server names are
-  shown only when the operator selects that option.
+- `ConfigMgr.enabled` and `Tanium.displayServerNames`: ConfigMgr and Tanium evidence is
+  collected whenever a health check asks for it, and management-server names are shown only
+  when the operator selects that option.
+- `Tanium.enabled` is applied only as the first half of the Tanium API gate (see Tanium Gateway
+  API above). Tanium client health evidence is still collected whenever a health check asks
+  for it. Every `Tanium.api` key is applied.
 - Every value under `Application`, `Runtime`, `Inventory`, `Profiles`, `WindowsUpdate`,
   `Packages`, `Tools`, `RSAT`, and `Reports`, and the other `Maintenance` values.
 

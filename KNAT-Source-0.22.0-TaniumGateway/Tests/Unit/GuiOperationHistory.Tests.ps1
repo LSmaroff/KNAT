@@ -235,7 +235,7 @@ Describe 'KNAT GUI operation history workspace' {
         )) {
             ($null -eq (Get-Command -Name $name -ErrorAction SilentlyContinue)) | Should Be $true
         }
-        @($script:OpsModule.ExportedFunctions.Keys).Count | Should Be 60
+        @($script:OpsModule.ExportedFunctions.Keys).Count | Should Be 69
     }
 
     It 'bounds the row limit and validates function status and operation ID input' {

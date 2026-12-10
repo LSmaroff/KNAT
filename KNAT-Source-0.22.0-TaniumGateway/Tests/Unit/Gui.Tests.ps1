@@ -56,6 +56,14 @@ Describe 'KNAT WPF GUI workspace' {
             'DRAGroupMoveReasonTextBox', 'DRAGroupMoveConfirmationTextBox',
             'DRAGroupMoveWhatIfButton', 'DRAGroupMoveExecuteButton',
             'DRAGroupMoveOperationIdTextBox', 'DRAGroupMoveRefreshOperationButton',
+            'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerText', 'TaniumApiTokenBox',
+            'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
+            'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+            'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
+            'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
+            'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',
+            'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
+            'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
             'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
             'ExportButton', 'ClearButton', 'CloseButton', 'StatusText'
         )) {
@@ -93,7 +101,8 @@ Describe 'KNAT WPF GUI workspace' {
             'Resolve-KNATLocalGuiExportPath', 'Export-KNATGuiResult',
             'ConvertTo-KNATGuiResultCollection', 'ConvertFrom-KNATGuiDRAParameters', 'Get-KNATGuiResultNotice',
             'ConvertTo-KNATGuiDRAGroupMovePlanRow', 'Get-KNATGuiDRAGroupMoveConfirmationText',
-            'Test-KNATGuiDRAGroupMoveConfirmation'
+            'Test-KNATGuiDRAGroupMoveConfirmation', 'ConvertFrom-KNATGuiTaniumInput',
+            'Get-KNATGuiTaniumQuestionConfirmationText'
         )) {
             ($null -eq (Get-Command -Name $name -ErrorAction SilentlyContinue)) | Should Be $true
         }
@@ -115,6 +124,7 @@ Describe 'KNAT WPF GUI workspace' {
         $text.Contains('Header="Directory Reports"') | Should Be $true
         $text.Contains('Header="Diagnostics"') | Should Be $true
         $text.Contains('Header="DRA (Parked)"') | Should Be $true
+        $text.Contains('Header="Tanium (Parked)"') | Should Be $true
         $text.Contains('Header="Table"') | Should Be $true
         $text.Contains('Header="JSON"') | Should Be $true
         $text.Contains('Header="Session History"') | Should Be $true

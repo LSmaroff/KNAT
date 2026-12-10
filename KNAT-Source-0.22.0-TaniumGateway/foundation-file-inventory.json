@@ -2,18 +2,18 @@
     "files":  [
                   {
                       "path":  "Build/README.md",
-                      "sha256":  "5e97b03dd14df9e5a64519bd0dad91053089ce16b999d76e6461a54d0583bf97",
-                      "size":  8228
+                      "sha256":  "00f2eddf4c70ce8006e9bdef5ef342665e897da135a6608971e8c387eef0f7a7",
+                      "size":  8904
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "14e913a0c33b68be75b441cb0beea45bb962d6d452f128e3073a90c2841c8a4c",
-                      "size":  50473
+                      "sha256":  "7b3c33199e4ebebb68ab489c7c217b9b944a5a08786bb1ae4ff47328364ea28c",
+                      "size":  54049
                   },
                   {
                       "path":  "Documentation/DEVELOPMENT.md",
-                      "sha256":  "e17376fd5f8478f514327706a19acd172baf61642038b4783d146aa8a43474a0",
-                      "size":  39826
+                      "sha256":  "14b719649b8f8f1a64bb76f7c8b76e9dbbe9fc4edf89a58df499d45f7b78a0d6",
+                      "size":  41365
                   },
                   {
                       "path":  "Documentation/DRA-GROUP-MOVE.md",
@@ -21,9 +21,14 @@
                       "size":  8618
                   },
                   {
+                      "path":  "Documentation/TANIUM-GATEWAY.md",
+                      "sha256":  "0c007ff65d4eb0fe0efd1bd256881d83d936d25620c53746060173db32973541",
+                      "size":  120416
+                  },
+                  {
                       "path":  "Documentation/UI-DESIGN-GUIDE.md",
-                      "sha256":  "e7ab98f8310f410ed58bc6bd55991a9d5783b59548a46dafed8535f055bf5653",
-                      "size":  44940
+                      "sha256":  "b8a0d2b604b1ea51d5da0f3d429084c0606501386c8ea42a0a83f47c8960f708",
+                      "size":  47262
                   },
                   {
                       "path":  "Examples/DRA/MoveToOU_Grps.csv",
@@ -42,28 +47,28 @@
                   },
                   {
                       "path":  "README.md",
-                      "sha256":  "54373dfc835c75c97785804a3189c5da9a0350ea245ed0fd648e9771008a60e5",
-                      "size":  44217
+                      "sha256":  "86ad01341663609070e0e299ced0f61432bf320696cb5877dc2c76619644fc3b",
+                      "size":  48939
                   },
                   {
                       "path":  "Source/KNAT/Config/default.settings.json",
-                      "sha256":  "a84070c6024ccd37ffcb8103f83124b7581dc1c7ab3e8e45daa8434bbe885e22",
-                      "size":  3521
+                      "sha256":  "215a15cfb51bf9fe1d267beafd4fe56fc75063dbd9a22f98473b92da8e124198",
+                      "size":  4176
                   },
                   {
                       "path":  "Source/KNAT/Config/README.md",
-                      "sha256":  "95007687cb5ce7a5bc5905d26d72f7522d9c2ee26a2bf76a4c88e1fc42a92775",
-                      "size":  6485
+                      "sha256":  "8b48733dc660d30e1b7d2d8ba4dd30777bbc42b96ae338463625d5f481d2657c",
+                      "size":  11063
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psd1",
-                      "sha256":  "f9b3aa1ee52fab39f2ae2a681e1f2850a32aa1cda10103f1c2ce21cc8af98572",
-                      "size":  18239
+                      "sha256":  "f9b170c594ba59687ac29718a7a28f09d6ed890fcf00ec05f3e17a94cbe3f24a",
+                      "size":  21346
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psm1",
-                      "sha256":  "4d605d1bbac1948d7a10b2b6a1176540ccf0933a1947c710e5d1771b5d663d63",
-                      "size":  3063
+                      "sha256":  "eb0cd996e28d6102ace306c73b21da9ff77957709b5ab61c94f01566952b8416",
+                      "size":  3369
                   },
                   {
                       "path":  "Source/KNAT/Private/Application/New-KNATApplicationSession.ps1",
@@ -117,8 +122,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Configuration/Import-KNATConfiguration.ps1",
-                      "sha256":  "47500058b42f4627c5c78cec9feab2d918446ce7ae3a787469405c9571c094d2",
-                      "size":  5838
+                      "sha256":  "1b4ef0d729e53af37494692f507fee031b6f34854f32a8c5f40d1a4fc4b39af8",
+                      "size":  6908
                   },
                   {
                       "path":  "Source/KNAT/Private/Configuration/Merge-KNATConfigurationData.ps1",
@@ -137,8 +142,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Configuration/Test-KNATConfigurationData.ps1",
-                      "sha256":  "63eba2f697cbbe2da5b9c7e2323aa1cc807da048823bafce5818a888e9e8ab34",
-                      "size":  17711
+                      "sha256":  "2550248c1082db0c5020b923dd088b73d54cc656aaa8ff49b79cc39ad3c2e68a",
+                      "size":  24009
                   },
                   {
                       "path":  "Source/KNAT/Private/Configuration/Write-KNATJsonFile.ps1",
@@ -757,8 +762,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Logging/Protect-KNATLogData.ps1",
-                      "sha256":  "f0c14d8d8437879f98576b09acd2b0561dbc5da6461770c71ee904b3719bae8a",
-                      "size":  2914
+                      "sha256":  "fdab6fcca91064b8bf41b7e4d04b2d5d3d00fbf733f90bc5270a9fd795cafc1b",
+                      "size":  3114
                   },
                   {
                       "path":  "Source/KNAT/Private/Logging/Test-KNATSensitiveLogName.ps1",
@@ -866,6 +871,206 @@
                       "size":  3443
                   },
                   {
+                      "path":  "Source/KNAT/Private/Tanium/Add-KNATTaniumTargetResult.ps1",
+                      "sha256":  "425ae904057b02c46c7e12b6a50a2a7c8a6484622bc48e0cf2cc38006b8456d7",
+                      "size":  3536
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Assert-KNATTaniumApiGate.ps1",
+                      "sha256":  "01e35e99d195ddd655a1d4617772a510f2a024b80a09454e21756e45bb3de307",
+                      "size":  2316
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Assert-KNATTaniumQueryText.ps1",
+                      "sha256":  "60e057d0777a55423942e0079bf0ad2fe86a4596aa6e2a20387a1cd384936edd",
+                      "size":  1026
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Complete-KNATTaniumOperation.ps1",
+                      "sha256":  "0a0695a0584244c6507ebce1319701b494721a05e080c8a5b77fd3fb99d3ea26",
+                      "size":  3235
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertFrom-KNATTaniumGraphQLError.ps1",
+                      "sha256":  "51b00c94270705ac2f613fb7dc7ada9490ad57413dcf8a1370d1738ac23b14d8",
+                      "size":  3402
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertFrom-KNATTaniumWebError.ps1",
+                      "sha256":  "3c78fc402470c29ed1d257fc93639583b87fb5675205eded1ee5997830d831d4",
+                      "size":  10184
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumComputerGroupRecord.ps1",
+                      "sha256":  "6a755c936a74880b76dd75bb553b3a388c1c4bdeaf471374c502208e3e07f411",
+                      "size":  1932
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumDateTime.ps1",
+                      "sha256":  "b9dbe91295eac3bf75234dbb6557759d5f5af27f0d9cab4a33b6c4d2db9a054e",
+                      "size":  1744
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumEndpointRecord.ps1",
+                      "sha256":  "f0588e574b3733c42e69bcb4ba701577e3faaf78c05828a8ee52d016edf61702",
+                      "size":  4547
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumError.ps1",
+                      "sha256":  "7161848649047c1904241596942d6943f5173e0458c34cbade523168a730db02",
+                      "size":  13421
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumInstalledApplicationRecord.ps1",
+                      "sha256":  "934bfa5a2bce568e5546cf9d96e9dccc60b04c35ad612a1c598a8e60fb896a61",
+                      "size":  2213
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumNameList.ps1",
+                      "sha256":  "ade5be29ff90c83de2793d58a37063d092866acc26313d5a3df54f25955e719f",
+                      "size":  3369
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/ConvertTo-KNATTaniumQuestionResult.ps1",
+                      "sha256":  "5955f1e09acbf1e7bb56886efbb215625d58836609ae8acc82b6f5e26a6f6f15",
+                      "size":  4271
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Find-KNATTaniumEndpointByName.ps1",
+                      "sha256":  "18320bb318d9c33ac9ca0a850caed0467eb9ce2edc5cb7233bbeed41412140ff",
+                      "size":  3715
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumApiSettings.ps1",
+                      "sha256":  "8b7ec652302ec5e6054c18c799a4fb953de3300e2f10d476e7150510b8e7cfe5",
+                      "size":  7217
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumClientCertificateCandidate.ps1",
+                      "sha256":  "7bd18db7f20ef2a7b4dd61be973bf26b00e2746e9c63449d7a547d8c72153138",
+                      "size":  1133
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumJsonValue.ps1",
+                      "sha256":  "5e9f2dde3db210a43b7f4d79f0c815fd03e34a7f074c2cc4104ab6988c95fd02",
+                      "size":  1476
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumQueryText.ps1",
+                      "sha256":  "57734b7d1a10ecb6f57a00907aec2aa020cbea9c9e2f8117b8ee263c3a4faf8a",
+                      "size":  9190
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumSavedTokenState.ps1",
+                      "sha256":  "ba150d6ae9653d392a14c381e2792522f954effb2b821dd75e65d3b09604d657",
+                      "size":  2783
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumSecretPath.ps1",
+                      "sha256":  "d8064f58ed8c17b9629fbd0743b2abff89b10e098b426cb9e86c603ac920041d",
+                      "size":  3809
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Get-KNATTaniumSecurityProtocolUpdate.ps1",
+                      "sha256":  "3d67203cb5b58707a63373e1af328cb8a30aba9d904b626c258632d3eceac8f1",
+                      "size":  1071
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Invoke-KNATTaniumGraphQL.ps1",
+                      "sha256":  "1ae08e08472ee664a5b0c0e560e8b6f99c1d5d27c844a079b821657087b0ee6d",
+                      "size":  6938
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Invoke-KNATTaniumHttpRequest.ps1",
+                      "sha256":  "374c2bb3093cbcd559a859c4b6b99b2d235ab0ab4e8ecc822f90fe4c08f9d751",
+                      "size":  8244
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Invoke-KNATTaniumPagedQuery.ps1",
+                      "sha256":  "cfa0cb42974b5c7c6ee44f17765037c77336be589175f36f204abf9e90002dee",
+                      "size":  6504
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/New-KNATTaniumFailure.ps1",
+                      "sha256":  "c0eeea591ff772d2005a9a7ef6b40c0a7fb247d3a8e7855033176fb4b6021b76",
+                      "size":  4336
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/New-KNATTaniumOperationContext.ps1",
+                      "sha256":  "beb9d004b4cca5139a6258e45472e1d21afff453a0f783b110a5e211c65b2544",
+                      "size":  2837
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/New-KNATTaniumQuestionVariableSet.ps1",
+                      "sha256":  "d145fe6dbde1aa6c84a7d188b7eae729f12948d8cefc26ef789da2e7f507e293",
+                      "size":  2938
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/New-KNATTaniumRequestContext.ps1",
+                      "sha256":  "a9c49c09125db2ec99abd620e7b1f16c170292f7c5370635cce09444fbd5e00b",
+                      "size":  2224
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Protect-KNATTaniumText.ps1",
+                      "sha256":  "fd181eefbf1905e06e6e7c6837dbb0260b6c5b606a118dd2c6934c8fc13645db",
+                      "size":  1228
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Read-KNATTaniumSavedApiToken.ps1",
+                      "sha256":  "bd3527e6c89dd4a98a536fdd38e49202c7d4880a3f3f83428e3d1de287f5a5a8",
+                      "size":  2961
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Resolve-KNATTaniumApiToken.ps1",
+                      "sha256":  "67a0f3a3741dd682a53f77b741a04cefc2ad12f805d6c78789fb6efd6781c0d1",
+                      "size":  1986
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Resolve-KNATTaniumClientCertificate.ps1",
+                      "sha256":  "518b3feabd6de367a0271b3057e9420e9e88081295b09cefe7b479f49a31a7d2",
+                      "size":  4969
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Resolve-KNATTaniumQuestionRequest.ps1",
+                      "sha256":  "29e001d673b27ad7f6cf107b4bfb79e55c1dab3f86f1bf3577b858ec4bcf064a",
+                      "size":  4918
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Start-KNATTaniumQuestion.ps1",
+                      "sha256":  "088f560eb96e868a55f77582d8e57a91eb928550a9c0667bc684eb167d32a57c",
+                      "size":  8817
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Test-KNATTaniumApiTokenFormat.ps1",
+                      "sha256":  "b61322cd56a2bdafe75cc2c07516d34926db774b9c436e521fd8466afc4f8f0b",
+                      "size":  2771
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Test-KNATTaniumClientCertificate.ps1",
+                      "sha256":  "154c172891bd11da94176416f530a5e372df4133adefbb982c87af31ac24383f",
+                      "size":  2463
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Test-KNATTaniumServerUrl.ps1",
+                      "sha256":  "1255215fa189aa0bd4da0da8c80f0bc7c17dd8c7d3f0d8558704291d7827dc5a",
+                      "size":  2208
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Update-KNATTaniumQuestionState.ps1",
+                      "sha256":  "6fbf03c63e94d2db49d4a69c19ce3c92a5d1d28c9e449fe3d0b7f8f2c6db396c",
+                      "size":  1743
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Wait-KNATTaniumQuestion.ps1",
+                      "sha256":  "f62c267a719f1fe5d4354cab6f88ab634d7aef94e7216fb7684e2f754b3cb7c0",
+                      "size":  12617
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Tanium/Write-KNATTaniumSavedApiToken.ps1",
+                      "sha256":  "8356a6317c10517a949f969a0435e3a10a0baca81f65c8f5ffeee6268a66af94",
+                      "size":  4942
+                  },
+                  {
                       "path":  "Source/KNAT/Private/Targets/ConvertTo-KNATTarget.ps1",
                       "sha256":  "8ae2e6cc7f19643389bf4bea3be93b19e57192668510acf4528dd9211f91a50c",
                       "size":  4775
@@ -899,6 +1104,11 @@
                       "path":  "Source/KNAT/Private/UI/ConvertFrom-KNATGuiOperationRequest.ps1",
                       "sha256":  "7d7092946e56ba52e4af7578615a83f175af13032e76d4a0f1822657e3c613ba",
                       "size":  3312
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/ConvertFrom-KNATGuiTaniumInput.ps1",
+                      "sha256":  "082024cd75cb2550c1e696fad51bddd23a70f5825cc8aa96e90d07631c7bc559",
+                      "size":  5303
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/ConvertTo-KNATGuiDisplayRow.ps1",
@@ -981,6 +1191,11 @@
                       "size":  2911
                   },
                   {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiTaniumQuestionConfirmationText.ps1",
+                      "sha256":  "03ed2dfea0dd2eb82d739adb94618af0a920923703a45dbb175c1aeebd4b76ef",
+                      "size":  2120
+                  },
+                  {
                       "path":  "Source/KNAT/Private/UI/Invoke-KNATGuiActionWork.ps1",
                       "sha256":  "03b2dd09d1f43fb4c5d296d492f88af597af4a6aee03d462fbe67a4ae5f04c84",
                       "size":  5412
@@ -1012,8 +1227,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Show-KNATMainWindowCore.ps1",
-                      "sha256":  "1e47bfe4b7d102b7f173bb0bf058571e5796663fea24dddcc3d4e3b8235ad111",
-                      "size":  154641
+                      "sha256":  "756bce1000e4d9ec3dceeda57b0cda69b484397495324dd3d657dd97a29055ad",
+                      "size":  192473
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Start-KNATGuiAction.ps1",
@@ -1312,13 +1527,58 @@
                   },
                   {
                       "path":  "Source/KNAT/Public/Support/Export-KNATSupportBundle.ps1",
-                      "sha256":  "af339c25305a29cda3b4d855193146ec2335b8115358de3c1ce69b932c4c5478",
-                      "size":  11805
+                      "sha256":  "a8bcc311ff020f33857351f0ecc079b398d9aec9b184ae85385b3028fbb175f6",
+                      "size":  12805
                   },
                   {
                       "path":  "Source/KNAT/Public/Support/Get-KNATDiagnosticSnapshot.ps1",
-                      "sha256":  "49a92bc28ca15020aec6e4b78463ae643ca78dcae3d02d4bf1bbd2f727f620c8",
-                      "size":  3482
+                      "sha256":  "db0283738ece6d207548c9ee5739e1df01a76fb15feb1eef1d00459357d15678",
+                      "size":  4701
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Get-KNATTaniumClientCertificate.ps1",
+                      "sha256":  "247d5f96cd8c24869bdcb26ba6e073af99d1c40f5e038eae1801efbda147a68b",
+                      "size":  3260
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Get-KNATTaniumComputerGroup.ps1",
+                      "sha256":  "8df0c949ef738ce83dca0038fc9e515882cd9f47d7dc94160aca10b7f8258784",
+                      "size":  22392
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Get-KNATTaniumEndpoint.ps1",
+                      "sha256":  "a4b572890a93d215b941def5a015836bcde73b6c83902622936f3f17a70de8d3",
+                      "size":  14316
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Get-KNATTaniumInstalledApplication.ps1",
+                      "sha256":  "be8a95d4f867eb6ddb09529954aa7e5b18ad41346a574bdc09362c64bcc339f8",
+                      "size":  14165
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Get-KNATTaniumProvider.ps1",
+                      "sha256":  "5a3c15d0f9f621f24efcbc1e68b5b5a9c6ea3e36396f7058da4b92004892d4a4",
+                      "size":  3605
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Invoke-KNATTaniumQuestion.ps1",
+                      "sha256":  "0aa68ae20ac70e286151ff03862c7f1f8ec0158f8c230eccf53d429a7619bd05",
+                      "size":  6809
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Remove-KNATTaniumApiToken.ps1",
+                      "sha256":  "9f5cc62d12989f58d82b09e6b5488c3843b92663cc966d123e747e605db15a6c",
+                      "size":  1862
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Save-KNATTaniumApiToken.ps1",
+                      "sha256":  "9fca62daff8a3a622fe1859e4ab4f5b0cf73a52f078ff0b757010c198c091288",
+                      "size":  2507
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Tanium/Test-KNATTaniumConnection.ps1",
+                      "sha256":  "23e74ef235daaf39f8133fce4eb110212edc50b388f2a5a92d326a424146e11f",
+                      "size":  8232
                   },
                   {
                       "path":  "Source/KNAT/Public/Targets/Import-KNATTarget.ps1",
@@ -1337,13 +1597,13 @@
                   },
                   {
                       "path":  "Source/KNAT/UI/MainWindow.xaml",
-                      "sha256":  "ae9ce5ff9224c58d7fcbdea5d0f7af1b05dc99f71f4042da2aab9a4f5df16170",
-                      "size":  202666
+                      "sha256":  "71369bb71654b00d3a1faff2a2e8a05695f6ab99789305c5a7e3ad3545c0ec16",
+                      "size":  222062
                   },
                   {
                       "path":  "Source/KNAT/UI/README.md",
-                      "sha256":  "b9897dcf2701aa676a0e38799d8578ac80a6582d73917f5cb512d3843945e229",
-                      "size":  7570
+                      "sha256":  "eef72e61a3dc7808f40c27ea849d237b51e1fc31990b97f5d75c8af6d056ae34",
+                      "size":  10129
                   },
                   {
                       "path":  "Tests/Contract/README.md",
@@ -1372,8 +1632,18 @@
                   },
                   {
                       "path":  "Tests/Invoke-KNATFoundationSelfTest.ps1",
-                      "sha256":  "d13a568ef2e614b541ffa5aaf32ab7f12eb65c9673080683d6d9017aaad07c86",
-                      "size":  135727
+                      "sha256":  "49dbcf90169d739f8cf04be184279bc609c80335f8e22346d2a1e039f9194886",
+                      "size":  141956
+                  },
+                  {
+                      "path":  "Tests/Manual/Invoke-KNATTaniumSmokeTest.ps1",
+                      "sha256":  "ac221e3bc45b1360004b8a96f39a31d551185f76c09de9887069962270478afa",
+                      "size":  22227
+                  },
+                  {
+                      "path":  "Tests/Manual/README.md",
+                      "sha256":  "8dcbde7891182fbf43f3142076ecf8251a65b71fdc5525fc1dbd3b05d79e5c25",
+                      "size":  2062
                   },
                   {
                       "path":  "Tests/Unit/Application.Tests.ps1",
@@ -1412,8 +1682,8 @@
                   },
                   {
                       "path":  "Tests/Unit/Gui.Tests.ps1",
-                      "sha256":  "f744475ea5df5dbd9ec9531da3e9d70f10948d08b1f39094282469446b1544c6",
-                      "size":  43760
+                      "sha256":  "305ef6dcdd7de13f7972ecaa89c762594844de2a6b9dae6fb5768eecd76f0afb",
+                      "size":  44706
                   },
                   {
                       "path":  "Tests/Unit/GuiDRAGroupMove.Tests.ps1",
@@ -1422,13 +1692,18 @@
                   },
                   {
                       "path":  "Tests/Unit/GuiOperationHistory.Tests.ps1",
-                      "sha256":  "8350accad8744560d5dcd575c46c38c2ee41d1ed09da9b07bcfa2058cbbacc2a",
+                      "sha256":  "5c068aa4433806ede219dcc05a7889e1dec4459d61b5bb25dc63345ab236c445",
                       "size":  52152
                   },
                   {
                       "path":  "Tests/Unit/GuiResponsiveWorkspace.Tests.ps1",
-                      "sha256":  "78579a9c88e2a94983ce152065e121fe31afaebeb3aecef5fac07678048bfe90",
-                      "size":  55480
+                      "sha256":  "fc085b5eb37e51820c4258d28765731fabd937d9fc32b5ff2ce151caf6e1b96a",
+                      "size":  55812
+                  },
+                  {
+                      "path":  "Tests/Unit/GuiTanium.Tests.ps1",
+                      "sha256":  "94e9deaa9e0c2db54b311097a7758be1ababbbcb529f1b776d85223d16f31897",
+                      "size":  33694
                   },
                   {
                       "path":  "Tests/Unit/Health.Tests.ps1",
@@ -1467,8 +1742,8 @@
                   },
                   {
                       "path":  "Tests/Unit/README.md",
-                      "sha256":  "328a56942c229da0b02ebaf82512ed3a71d7a1e4606e4646e1dabeb9fae74859",
-                      "size":  4155
+                      "sha256":  "9be831ae727f89a2159a9bfa2740191ba937ddd65527611b933d458d080b2947",
+                      "size":  7137
                   },
                   {
                       "path":  "Tests/Unit/Results.Tests.ps1",
@@ -1484,6 +1759,36 @@
                       "path":  "Tests/Unit/Support.Tests.ps1",
                       "sha256":  "f175f9a0798bd4f1145553f3227a3b5e6b08735d9496f9586128c4bdde1c5e2c",
                       "size":  17077
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumCommands.Tests.ps1",
+                      "sha256":  "3a7213e44b67c974542647cface2635178a865023d2f21b36f28e8dcffdfa834",
+                      "size":  41640
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumConfiguration.Tests.ps1",
+                      "sha256":  "65dfd5f1004bd00921c560ba56771006e1b78be1d1d7389018eecde267419aa5",
+                      "size":  15924
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumGateway.Tests.ps1",
+                      "sha256":  "b948fa9ef7274aa1b33abdfe7f8f3211ff0531f290ab3015e1779626fb1b327a",
+                      "size":  65325
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumLiveQuestion.Tests.ps1",
+                      "sha256":  "e4f5f66631534674f892d339291cd0d0f2ae6f7d59eaf7b48a564ff5fdc18459",
+                      "size":  40299
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumReadCommands.Tests.ps1",
+                      "sha256":  "89cb2b4c7ffbd49dd436d6a2109027366e56526730b39d929a5acbbcf01b7518",
+                      "size":  53351
+                  },
+                  {
+                      "path":  "Tests/Unit/TaniumSmokeScript.Tests.ps1",
+                      "sha256":  "82b7a32c91f6894674319f7bc432dd8d746dee448c5d0a2fbe550da312dcfc64",
+                      "size":  9997
                   },
                   {
                       "path":  "Tests/Unit/Targets.Tests.ps1",

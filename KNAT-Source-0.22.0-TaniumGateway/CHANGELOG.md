@@ -1,3 +1,54 @@
+## 0.22.0 - 2026-12-09
+
+Tanium Gateway client. Adds read-only access to Tanium Gateway (Tanium's GraphQL API) from the
+command line and a new Tanium tab. Everything ships turned off. `Documentation\TANIUM-GATEWAY.md`
+is the design.
+
+### Added
+
+- Commands (the module exports 69, up from 60): `Get-KNATTaniumProvider`,
+  `Get-KNATTaniumClientCertificate`, `Test-KNATTaniumConnection`, `Get-KNATTaniumEndpoint`,
+  `Get-KNATTaniumInstalledApplication`, `Get-KNATTaniumComputerGroup`,
+  `Invoke-KNATTaniumQuestion`, `Save-KNATTaniumApiToken`, `Remove-KNATTaniumApiToken`.
+- Configuration: `Tanium.api` (server URL, timeouts, result caps, busy retry, client
+  certificate, token persistence, live questions). The API gate opens only when
+  `Tanium.enabled` and `Tanium.api.enabled` are both the Boolean `true`; live questions and
+  token persistence each need their own gate too. All gates ship closed, `serverUrl` ships
+  empty, and the sensor allow-list ships empty. When the user configuration is invalid and
+  the last-valid copy is used, the three `Tanium.api` gates return to their shipped values.
+- Transport: one HTTP seam for every Tanium request. TLS 1.2 is added on Windows PowerShell 5.1
+  only when the process does not already use the system default; certificate validation is
+  never skipped; redirects are refused; HTTP 503 is retried a bounded number of times; and
+  transport, HTTP and GraphQL errors become `KNAT_TANIUM_*` errors in both hosts.
+- CAC/PIV: `clientCertificateMode` `SmartCard` presents a client certificate from the current
+  user's store; `clientCertificateThumbprint` pins one.
+- API token: passed as a SecureString, or saved encrypted with DPAPI for the current Windows
+  user under `%LOCALAPPDATA%\KNAT\Secrets` when `allowTokenPersistence` is `true`. It is never
+  a configuration value, and logs, operation records, errors and support bundles are scrubbed
+  of anything shaped like a Tanium token.
+- Operation records: cached reads are recorded in category `Tanium` (read-only); live questions
+  in category `TaniumLiveQuestion` (state-changing, because endpoints run the sensor).
+- Diagnostics: `Get-KNATDiagnosticSnapshot` reports the Tanium gates and whether a saved token
+  exists, without reading it or contacting Tanium. Support bundles never include the token.
+- GUI: a ninth workspace tab, Tanium (Ctrl+9), shown as "Tanium (Parked)" and disabled while the
+  gate is closed. It has a token box (a PasswordBox read only as SecureString), "Remember on
+  this PC" and "Forget saved token" when persistence is allowed, a certificate picker in
+  SmartCard mode, Test Connection, endpoint lookup, installed applications, computer groups and
+  membership, and a live-question panel that lists only allow-listed sensors and asks for
+  confirmation (default No) before asking.
+- Tests: `Tests\Manual\Invoke-KNATTaniumSmokeTest.ps1`, an operator-run read-only check against
+  a real Tanium Server (with an optional, confirmed live question), and Pester tests for every
+  Tanium layer, including one that runs the smoke test against a simulated Gateway.
+
+### Notes
+
+- The two schema-check queries the smoke test uses alias the GraphQL introspection field
+  (`schemaType: __type`), because Windows PowerShell 5.1's `ConvertFrom-Json` reads a `__type`
+  key as a .NET type hint and fails.
+- With nine tabs, the tab bar wraps onto two rows at the default window width.
+- Not verified against a real Tanium Server; `Documentation\TANIUM-GATEWAY.md` section 15 lists
+  what the smoke test checks.
+
 ## 0.21.1 - 2026-12-09
 
 Code-review hotfix for 0.21.0. A full review of the package found defects in the GUI, the execution runtime, inventory, Active Directory, health, DRA group moves, configuration, logging, and the launcher. This release fixes them and adds regression tests for each fix. No public command was renamed or removed, the module still exports 60 commands, and DRA stays parked and disabled by default. Data-contract additions are listed in the README section for 0.21.1.

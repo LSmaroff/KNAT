@@ -1,3 +1,25 @@
+## 0.22.0 Tanium Gateway
+
+`Documentation\TANIUM-GATEWAY.md` is the design of record. Rules for changing the Tanium code:
+
+- Every Tanium request goes through `Invoke-KNATTaniumHttpRequest` (Private\Tanium), the only
+  function that calls `Invoke-WebRequest`. Unit tests mock it; a static test fails if another
+  function calls `Invoke-WebRequest` or `Invoke-RestMethod`.
+- Queries are named constants in `Get-KNATTaniumQueryText`, checked by
+  `Assert-KNATTaniumQueryText`: `query Knat...` only, never `mutation` or `subscription`.
+  Values travel only as GraphQL variables. Alias any introspection field (`schemaType: __type`):
+  Windows PowerShell 5.1's `ConvertFrom-Json` reads a `__type` key as a .NET type hint and fails.
+- The token crosses function boundaries only as a SecureString. No function, public or private,
+  may have a `[string]` parameter whose name contains `token` or `session` (a static test
+  enforces this), because PowerShell module logging records string parameter values. The plain
+  text exists only inside the headers dictionary built in the seam.
+- Read settings through `Get-KNATTaniumApiSettings`, which uses dictionary indexers: under strict
+  mode, dot access to a missing key of the effective configuration throws. Gates open only for
+  the Boolean `true`.
+- Parse responses with `Get-KNATTaniumJsonValue` (no direct property access on parsed JSON), and
+  read `errors` before `data`.
+- Requests are sequential. Never add parallel requests: Tanium answers concurrent load with 503.
+
 ## 0.21.1 review hotfix
 
 GUI worker and completion:

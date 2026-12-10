@@ -1,6 +1,6 @@
 # Kirtland NIPR Admin Tool (KNAT)
 
-This cumulative 0.21.1 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0.
+This cumulative 0.22.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0 and a disabled-by-default, read-only Tanium Gateway client added in 0.22.0.
 
 Current capabilities include:
 
@@ -12,11 +12,81 @@ Current capabilities include:
 - Parked optional DRA source plus disabled-by-default CSV group-move planning and execution controls
 - Endpoint disk/restart health assessment
 - ConfigMgr and Tanium client health evidence
+- Disabled-by-default Tanium Gateway lookups (endpoints, installed applications, computer groups) and separately gated live questions
 - Bounded Windows Update operational status without initiating a scan
 - A Windows WPF workspace for selectable health evidence, endpoint inventory, bounded directory workflows, local diagnostics, protected support-bundle creation, read-only local operation history, structured result views, session history, and local export
 
 The local self-test does not contact another endpoint. Remote inventory is available
 through CIM over WSMan but requires operational validation on authorized systems.
+
+## 0.22.0 Tanium Gateway
+
+This release adds a client for Tanium Gateway, Tanium's GraphQL API
+(`https://<server>/plugin/products/gateway/graphql`). It ships turned off: with the shipped
+configuration KNAT never contacts Tanium, and the new Tanium tab shows as "Tanium (Parked)".
+`Documentation\TANIUM-GATEWAY.md` is the full design, including what the Tanium administrators
+must set up and what can only be confirmed on a real server.
+
+What it adds (9 commands; the module now exports 69):
+
+- `Test-KNATTaniumConnection` checks the server, the token, the Tanium user and persona.
+- `Get-KNATTaniumEndpoint` looks up computers by name in Tanium's cached data (TDS): OS,
+  serial number, model, IP and MAC addresses, first and last seen. The primary user and last
+  logged-on user are shown only with `-IncludePrimaryUser`.
+- `Get-KNATTaniumInstalledApplication` lists one computer's installed applications, optionally
+  filtered by name.
+- `Get-KNATTaniumComputerGroup` lists computer groups, finds one by name, or checks which
+  groups a computer belongs to (one request per group, at most
+  `Tanium.api.maximumMembershipGroups`).
+- `Invoke-KNATTaniumQuestion` asks a live question: the named endpoints run one sensor and
+  KNAT waits a bounded time for the answers. It has its own gate
+  (`Tanium.api.allowLiveQuestions`, shipped `false`), accepts only sensors in
+  `Tanium.api.liveQuestion.sensorAllowList` (shipped empty), at most 25 computers, and asks
+  for confirmation (`ConfirmImpact` High). A question cannot be cancelled once it is issued.
+- `Get-KNATTaniumProvider` reports the gates and settings without network activity.
+  `Get-KNATTaniumClientCertificate` lists the smart-card certificates KNAT could present.
+  `Save-KNATTaniumApiToken` and `Remove-KNATTaniumApiToken` remember and forget a token.
+
+KNAT only reads. It sends its own constant GraphQL queries, never a mutation, and never falls
+back to the older Tanium REST API. Use a token bound to a read-only persona.
+
+To turn it on, set in the user configuration (`Source\KNAT\Config\README.md` lists every key):
+
+```json
+{ "Tanium": { "enabled": true, "api": { "enabled": true, "serverUrl": "https://tanium.example.mil", "clientCertificateMode": "SmartCard" } } }
+```
+
+- **API token.** KNAT asks for it each session (the GUI token box, or `-ApiToken` as a
+  SecureString). It is never a configuration value and never written to logs, operation
+  records, errors, or support bundles. With `Tanium.api.allowTokenPersistence` set to `true`,
+  "Remember on this PC" saves it encrypted with Windows DPAPI for the current Windows user in
+  `%LOCALAPPDATA%\KNAT\Secrets`; "Forget saved token" deletes it.
+- **CAC/PIV.** With `clientCertificateMode` `SmartCard`, KNAT presents a certificate from the
+  current user's store that has a private key and the Client Authentication purpose. When
+  several qualify, choose one on the Tanium tab, pass `-ClientCertificate`, or pin it with
+  `Tanium.api.clientCertificateThumbprint`. Windows shows its own PIN prompt.
+- **Server certificate.** It must chain to a certificate authority Windows trusts. KNAT has no
+  way to skip certificate validation.
+
+Not yet verified against a real Tanium Server: everything that needs one, including the PIN
+prompt, how Tanium stores computer names, and which Gateway options the server supports. Run
+`Tests\Manual\Invoke-KNATTaniumSmokeTest.ps1` (see `Tests\Manual\README.md`) on an
+authorized workstation before relying on it.
+
+GUI: the ninth workspace tab, Tanium (Ctrl+9). With nine tabs the tab bar wraps onto two rows
+at the default 1240-pixel window width.
+
+Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
+
+- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 746 tests. All pass in both hosts except the live
+  BitLocker inventory test, which times out on the development PC because Windows' own
+  BitLocker query hangs there (the BitLocker service is stopped). It also fails on an unchanged
+  0.21.1 copy on that PC.
+- Self-tests: `Tests\Invoke-KNATAllSelfTests.ps1` prints 171 PASS messages (159 foundation and
+  12 runtime) in both hosts, with the BitLocker check skipped on the development PC for the
+  same reason. Confirm both on a workstation where the BitLocker query works.
+- No test contacts a Tanium Server: the HTTP seam is mocked, and the smoke test script was run
+  against a simulated Gateway and against an unreachable local port.
 
 ## 0.21.1 code-review hotfix
 

@@ -35,6 +35,15 @@ $expectedFunctions = @(
     'Get-KNATLogonEvent'
     'Get-KNATNetworkConnection'
     'Get-KNATTaniumClientHealth'
+    'Get-KNATTaniumClientCertificate'
+    'Get-KNATTaniumComputerGroup'
+    'Get-KNATTaniumEndpoint'
+    'Get-KNATTaniumInstalledApplication'
+    'Get-KNATTaniumProvider'
+    'Invoke-KNATTaniumQuestion'
+    'Remove-KNATTaniumApiToken'
+    'Save-KNATTaniumApiToken'
+    'Test-KNATTaniumConnection'
     'Get-KNATWindowsUpdateEvent'
     'Get-KNATWindowsUpdateStatus'
     'Get-KNATWindowsBaseline'
@@ -1229,6 +1238,14 @@ try {
         'DRAQueryTimeoutTextBox', 'DRAVisiblePropertiesOnlyCheckBox', 'DRAQueryButton',
         'DRARequestTypeComboBox', 'DRATargetObjectTypeComboBox', 'DRATargetIdentityTextBox',
         'DRASummaryTextBox', 'DRAParametersTextBox', 'DRARequestRootTextBox', 'DRACreateButton',
+        'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerText', 'TaniumApiTokenBox',
+        'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
+        'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+        'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
+        'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
+        'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',
+        'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
+        'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
         'ExportButton', 'ClearButton', 'CloseButton', 'StatusText'
     )) {
@@ -1260,7 +1277,8 @@ try {
         'ConvertTo-KNATGuiResultCollection', 'ConvertFrom-KNATGuiDRAParameters',
         'Resolve-KNATGuiOperationRoot', 'ConvertFrom-KNATGuiOperationRequest', 'ConvertTo-KNATGuiOperationRow',
         'Get-KNATGuiOperationList', 'Get-KNATGuiOperationDetail', 'Get-KNATGuiOperationProgress',
-        'Get-KNATGuiOperationResult', 'ConvertTo-KNATGuiTargetError', 'Get-KNATGuiDriveType'
+        'Get-KNATGuiOperationResult', 'ConvertTo-KNATGuiTargetError', 'Get-KNATGuiDriveType',
+        'ConvertFrom-KNATGuiTaniumInput', 'Get-KNATGuiTaniumQuestionConfirmationText'
     )) {
         if ($null -ne (Get-Command -Name $privateGuiFunction -ErrorAction SilentlyContinue)) {
             throw "Private GUI function was unexpectedly exported: $privateGuiFunction"
@@ -1451,6 +1469,18 @@ if (-not $guiCoreSource.Contains('$draEnabled = ($effectiveConfiguration.DRA.ena
     -not $guiXaml.OuterXml.Contains('Header="DRA (Parked)"') -or
     -not $guiCoreSource.Contains('Add_ContentRendered')) {
     throw 'The GUI DRA parking boundary is incomplete.'
+}
+# Tanium parking boundary (0.22.0): the tab ships parked and disabled, opens only for the Boolean
+# true gates read through Get-KNATTaniumApiSettings, and the token box is a PasswordBox whose
+# plain-text Password property the controller never reads.
+$taniumTokenBoxNode = $guiXaml.SelectSingleNode("//*[@x:Name='TaniumApiTokenBox']", $guiNamespace)
+if (-not $guiCoreSource.Contains('$taniumSettings = Get-KNATTaniumApiSettings -Configuration $effectiveConfiguration') -or
+    -not $guiCoreSource.Contains('$taniumApiEnabled = ($taniumSettings.GateOpen -is [bool] -and $taniumSettings.GateOpen)') -or
+    -not $guiCoreSource.Contains('if ($taniumApiEnabled) {') -or
+    -not $guiXaml.OuterXml.Contains('Header="Tanium (Parked)"') -or
+    $null -eq $taniumTokenBoxNode -or $taniumTokenBoxNode.LocalName -ne 'PasswordBox' -or
+    $guiCoreSource -match 'TaniumApiTokenBox\.Password\b') {
+    throw 'The GUI Tanium parking boundary is incomplete.'
 }
 if (-not $guiCoreSource.Contains('Get-KNATDiagnosticSnapshot') -or
     -not $guiCoreSource.Contains('Export-KNATSupportBundle') -or
@@ -1787,6 +1817,54 @@ distinguishedName,MoveToOU,Ticket,Reason
         -not $diagnosticSnapshot.ModuleIntegrity.IsComplete) {
         throw 'Local diagnostic snapshot validation failed.'
     }
+
+    # Tanium Gateway API (0.22.0): every gate ships closed, the provider report needs no network,
+    # and only the single HTTP seam calls Invoke-WebRequest.
+    $shippedTaniumApi = $defaultConfiguration.EffectiveConfiguration.Tanium.api
+    $taniumProvider = Get-KNATTaniumProvider -Configuration $defaultConfiguration -SecretRoot (Join-Path $configurationTestRoot 'tanium-secrets')
+    if ($shippedTaniumApi.enabled -isnot [bool] -or $shippedTaniumApi.enabled -or
+        $shippedTaniumApi.allowTokenPersistence -isnot [bool] -or $shippedTaniumApi.allowTokenPersistence -or
+        $shippedTaniumApi.allowLiveQuestions -isnot [bool] -or $shippedTaniumApi.allowLiveQuestions -or
+        -not [string]::IsNullOrEmpty([string]$shippedTaniumApi.serverUrl) -or
+        $taniumProvider.State -ne 'Disabled' -or $taniumProvider.NetworkActivityPerformed -or
+        $diagnosticSnapshot.Tanium.ApiGateOpen -or $diagnosticSnapshot.Tanium.NetworkActivityPerformed) {
+        throw 'The shipped Tanium Gateway API gates are not closed.'
+    }
+    $taniumDisabledRefused = $false
+    try { $null = Test-KNATTaniumConnection -Configuration $defaultConfiguration } catch { $taniumDisabledRefused = ($_.FullyQualifiedErrorId -eq 'KNAT_TANIUM_DISABLED') }
+    if (-not $taniumDisabledRefused) { throw 'Test-KNATTaniumConnection did not refuse to run with the shipped gates.' }
+    # The data commands check the same gate before any name, token or network work, so these
+    # calls need no mock and write no operation record.
+    $taniumShippedOperationRoot = Join-Path $configurationTestRoot 'tanium-operations'
+    foreach ($taniumDataCall in @(
+            { Get-KNATTaniumEndpoint -ComputerName 'PC01' -Configuration $defaultConfiguration -OperationRoot $taniumShippedOperationRoot },
+            { Get-KNATTaniumInstalledApplication -ComputerName 'PC01' -Configuration $defaultConfiguration -OperationRoot $taniumShippedOperationRoot },
+            { Get-KNATTaniumComputerGroup -Configuration $defaultConfiguration -OperationRoot $taniumShippedOperationRoot },
+            { Invoke-KNATTaniumQuestion -ComputerName 'PC01' -Sensor 'Computer Name' -Configuration $defaultConfiguration -OperationRoot $taniumShippedOperationRoot -Confirm:$false }
+        )) {
+        $taniumDataRefused = $false
+        try { $null = & $taniumDataCall } catch { $taniumDataRefused = ($_.FullyQualifiedErrorId -eq 'KNAT_TANIUM_DISABLED') }
+        if (-not $taniumDataRefused) { throw "A Tanium data command did not refuse to run with the shipped gates: $taniumDataCall" }
+    }
+    if (Test-Path -LiteralPath $taniumShippedOperationRoot) { throw 'A refused Tanium data command wrote an operation record.' }
+    $webCallers = @(
+        foreach ($sourceFile in @(Get-ChildItem -LiteralPath (Join-Path $sourceRoot 'Source\KNAT') -Filter '*.ps1' -File -Recurse)) {
+            $sourceTokens = $null
+            $sourceErrors = $null
+            $sourceAst = [System.Management.Automation.Language.Parser]::ParseFile($sourceFile.FullName, [ref]$sourceTokens, [ref]$sourceErrors)
+            foreach ($commandAst in $sourceAst.FindAll({ param ($node) $node -is [System.Management.Automation.Language.CommandAst] }, $true)) {
+                if ($commandAst.GetCommandName() -in @('Invoke-WebRequest', 'Invoke-RestMethod')) { $sourceFile.Name }
+            }
+        }
+    )
+    if (($webCallers -join ',') -ne 'Invoke-KNATTaniumHttpRequest.ps1') {
+        throw "Web requests must go through the Tanium HTTP seam only: $($webCallers -join ', ')"
+    }
+    foreach ($privateTaniumName in @('Invoke-KNATTaniumHttpRequest', 'Invoke-KNATTaniumGraphQL', 'Read-KNATTaniumSavedApiToken', 'Resolve-KNATTaniumApiToken', 'Get-KNATTaniumQueryText')) {
+        if ($null -ne (Get-Command -Name $privateTaniumName -ErrorAction SilentlyContinue)) {
+            throw "Private Tanium function was unexpectedly exported: $privateTaniumName"
+        }
+    }
     $supportBundlePath = Join-Path $configurationTestRoot 'synthetic-support.zip'
     $supportBundle = Export-KNATSupportBundle -Path $supportBundlePath -Configuration $defaultConfiguration -Confirm:$false
     if ($supportBundle.PSObject.TypeNames[0] -ne 'KNAT.SupportBundle' -or
@@ -1800,6 +1878,7 @@ distinguishedName,MoveToOU,Ticket,Reason
 
     Write-Host '[PASS] DRA is parked in shipped configuration while its source remains available for future work.' -ForegroundColor Green
     Write-Host '[PASS] Local diagnostics report runtime, configuration, GUI, paths, and module integrity without remote activity.' -ForegroundColor Green
+    Write-Host '[PASS] Tanium Gateway API gates ship closed, report without network activity, and web requests use only the Tanium HTTP seam.' -ForegroundColor Green
     Write-Host '[PASS] Minimal support bundles contain diagnostics and a content description.' -ForegroundColor Green
     Write-Host '[PASS] Support-bundle path validation rejects network destinations.' -ForegroundColor Green
     Write-Host '[PASS] Native LDAP searches use an explicit bind and request timeout without DirectorySearcher.FindAll().' -ForegroundColor Green

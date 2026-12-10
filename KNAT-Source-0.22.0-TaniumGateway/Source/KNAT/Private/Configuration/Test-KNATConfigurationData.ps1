@@ -31,6 +31,25 @@ function Test-KNATConfigurationData {
     }
 
     if ($errors.Count -eq 0) {
+        # Tanium Gateway API (0.22.0). The two nested sections are checked first; when either is
+        # not an object, every other Tanium.api check is skipped, so no check reads a key of a
+        # missing or non-object value.
+        $taniumApi = $Configuration['Tanium']['api']
+        $taniumLiveQuestion = $null
+        $taniumApiChecked = $false
+        if ($taniumApi -isnot [System.Collections.IDictionary]) {
+            $errors.Add("Configuration section 'Tanium.api' must be an object.")
+        }
+        else {
+            $taniumLiveQuestion = $taniumApi['liveQuestion']
+            if ($taniumLiveQuestion -isnot [System.Collections.IDictionary]) {
+                $errors.Add("Configuration section 'Tanium.api.liveQuestion' must be an object.")
+            }
+            else {
+                $taniumApiChecked = $true
+            }
+        }
+
         $rangeChecks = @(
             @('Logging.maximumFileSizeMB', $Configuration.Logging.maximumFileSizeMB, 1, 1024),
             @('Logging.retentionDays', $Configuration.Logging.retentionDays, 1, 3650),
@@ -55,6 +74,22 @@ function Test-KNATConfigurationData {
             @('Packages.batchSize', $Configuration.Packages.batchSize, 1, 1000),
             @('Packages.defaultTimeoutMinutes', $Configuration.Packages.defaultTimeoutMinutes, 1, 1440)
         )
+        if ($taniumApiChecked) {
+            # liveQuestion.maximumTargets cannot be raised above 25 by configuration.
+            $rangeChecks += @(
+                @('Tanium.api.requestTimeoutSeconds', $taniumApi['requestTimeoutSeconds'], 5, 300),
+                @('Tanium.api.pageSize', $taniumApi['pageSize'], 1, 500),
+                @('Tanium.api.maximumResults', $taniumApi['maximumResults'], 1, 5000),
+                @('Tanium.api.maximumLookupNames', $taniumApi['maximumLookupNames'], 1, 100),
+                @('Tanium.api.maximumMembershipGroups', $taniumApi['maximumMembershipGroups'], 1, 500),
+                @('Tanium.api.busyRetryCount', $taniumApi['busyRetryCount'], 0, 2),
+                @('Tanium.api.busyRetryDelaySeconds', $taniumApi['busyRetryDelaySeconds'], 10, 120),
+                @('Tanium.api.liveQuestion.maximumTargets', $taniumLiveQuestion['maximumTargets'], 1, 25),
+                @('Tanium.api.liveQuestion.stableWaitSeconds', $taniumLiveQuestion['stableWaitSeconds'], 1, 120),
+                @('Tanium.api.liveQuestion.maximumWaitSeconds', $taniumLiveQuestion['maximumWaitSeconds'], 10, 600),
+                @('Tanium.api.liveQuestion.pollIntervalSeconds', $taniumLiveQuestion['pollIntervalSeconds'], 2, 60)
+            )
+        }
 
         # Each value is parsed once. Only values that passed are compared with each other below,
         # so a bad value gives its own message instead of a conversion exception. An array or an
@@ -78,7 +113,10 @@ function Test-KNATConfigurationData {
             @('Remoting.defaultThrottleLimit', 'Remoting.maximumThrottleLimit', $false, 'Remoting.defaultThrottleLimit cannot exceed Remoting.maximumThrottleLimit.'),
             @('Targeting.warningThreshold', 'Targeting.maximumTargets', $false, 'Targeting.warningThreshold cannot exceed Targeting.maximumTargets.'),
             @('ActiveDirectory.defaultResultLimit', 'ActiveDirectory.maximumResultLimit', $false, 'ActiveDirectory.defaultResultLimit cannot exceed ActiveDirectory.maximumResultLimit.'),
-            @('Health.diskCriticalFreePercent', 'Health.diskWarningFreePercent', $true, 'Health.diskCriticalFreePercent must be lower than Health.diskWarningFreePercent.')
+            @('Health.diskCriticalFreePercent', 'Health.diskWarningFreePercent', $true, 'Health.diskCriticalFreePercent must be lower than Health.diskWarningFreePercent.'),
+            @('Tanium.api.pageSize', 'Tanium.api.maximumResults', $false, 'Tanium.api.pageSize cannot exceed Tanium.api.maximumResults.'),
+            @('Tanium.api.liveQuestion.stableWaitSeconds', 'Tanium.api.liveQuestion.maximumWaitSeconds', $true, 'Tanium.api.liveQuestion.stableWaitSeconds must be lower than Tanium.api.liveQuestion.maximumWaitSeconds.'),
+            @('Tanium.api.liveQuestion.pollIntervalSeconds', 'Tanium.api.liveQuestion.maximumWaitSeconds', $true, 'Tanium.api.liveQuestion.pollIntervalSeconds must be lower than Tanium.api.liveQuestion.maximumWaitSeconds.')
         )
         foreach ($comparison in $comparisonChecks) {
             if (-not $integers.ContainsKey($comparison[0]) -or -not $integers.ContainsKey($comparison[1])) {
@@ -101,6 +139,9 @@ function Test-KNATConfigurationData {
             @('Packages.defaultCleanupPolicy', [string]$Configuration.Packages.defaultCleanupPolicy, @('RemoveAlways', 'RemoveOnSuccess', 'RetainOnFailure', 'RetainAlways', 'RetainForDays')),
             @('Reports.defaultFormat', [string]$Configuration.Reports.defaultFormat, @('Csv', 'Json', 'JsonLines', 'Text'))
         )
+        if ($taniumApiChecked) {
+            $enumChecks += ,@('Tanium.api.clientCertificateMode', [string]$taniumApi['clientCertificateMode'], @('None', 'SmartCard'))
+        }
         foreach ($check in $enumChecks) {
             if ($check[2] -notcontains $check[1]) {
                 $errors.Add("$($check[0]) has unsupported value '$($check[1])'.")
@@ -132,6 +173,13 @@ function Test-KNATConfigurationData {
             @('Reports.includeTechnicalErrors', $Configuration.Reports.includeTechnicalErrors),
             @('Maintenance.removeExpiredDataAtStartup', $Configuration.Maintenance.removeExpiredDataAtStartup)
         )
+        if ($taniumApiChecked) {
+            $booleanChecks += @(
+                @('Tanium.api.enabled', $taniumApi['enabled']),
+                @('Tanium.api.allowTokenPersistence', $taniumApi['allowTokenPersistence']),
+                @('Tanium.api.allowLiveQuestions', $taniumApi['allowLiveQuestions'])
+            )
+        }
         foreach ($check in $booleanChecks) {
             if ($check[1] -isnot [bool]) {
                 $errors.Add("$($check[0]) must be a Boolean value.")
@@ -226,6 +274,55 @@ function Test-KNATConfigurationData {
             $draServer = [string]$Configuration.DRA[$draServerProperty]
             if ($draServer.Length -gt 255 -or $draServer -match '[\/\s]') {
                 $errors.Add("DRA.$draServerProperty must be empty or a host name or address without whitespace or path separators.")
+            }
+        }
+
+        if ($taniumApiChecked) {
+            # An empty serverUrl is valid configuration; the Tanium commands then report
+            # KNAT_TANIUM_NOT_CONFIGURED, as the DRA commands allow an empty restServer.
+            $serverUrlProblem = Test-KNATTaniumServerUrl -Value $taniumApi['serverUrl']
+            if ($null -ne $serverUrlProblem) {
+                $errors.Add($serverUrlProblem)
+            }
+
+            $thumbprint = $taniumApi['clientCertificateThumbprint']
+            if ($null -ne $thumbprint -and $thumbprint -isnot [string]) {
+                $errors.Add('Tanium.api.clientCertificateThumbprint must be a text value.')
+            }
+            elseif (-not [string]::IsNullOrEmpty([string]$thumbprint) -and [string]$thumbprint -notmatch '^[0-9A-Fa-f]{40}$') {
+                $errors.Add('Tanium.api.clientCertificateThumbprint must be empty or a certificate thumbprint. Paste the 40 hexadecimal characters without spaces.')
+            }
+            elseif (-not [string]::IsNullOrEmpty([string]$thumbprint) -and [string]$taniumApi['clientCertificateMode'] -eq 'None') {
+                $warnings.Add('Tanium.api.clientCertificateThumbprint is ignored because Tanium.api.clientCertificateMode is None.')
+            }
+
+            $sensorAllowList = $taniumLiveQuestion['sensorAllowList']
+            if ($sensorAllowList -isnot [System.Collections.IList]) {
+                $errors.Add('Tanium.api.liveQuestion.sensorAllowList must be an array.')
+            }
+            else {
+                if ($sensorAllowList.Count -gt 50) {
+                    $errors.Add('Tanium.api.liveQuestion.sensorAllowList can contain at most 50 sensor names.')
+                }
+                $sensorNames = @{}
+                foreach ($sensorName in $sensorAllowList) {
+                    if ($sensorName -isnot [string] -or $sensorName.Length -lt 1 -or $sensorName.Length -gt 128 -or
+                        $sensorName -match '[\x00-\x1F\x7F]') {
+                        $errors.Add('Each Tanium.api.liveQuestion.sensorAllowList entry must be a sensor name of 1 through 128 characters without control characters.')
+                        continue
+                    }
+                    $sensorKey = $sensorName.ToLowerInvariant()
+                    if ($sensorNames.ContainsKey($sensorKey)) {
+                        $errors.Add("Tanium.api.liveQuestion.sensorAllowList contains '$sensorName' more than once.")
+                    }
+                    else {
+                        $sensorNames[$sensorKey] = $true
+                    }
+                }
+                $allowLiveQuestions = $taniumApi['allowLiveQuestions']
+                if ($allowLiveQuestions -is [bool] -and $allowLiveQuestions -and $sensorAllowList.Count -eq 0) {
+                    $warnings.Add('Tanium.api.allowLiveQuestions is true, but Tanium.api.liveQuestion.sensorAllowList is empty, so no live question can be asked.')
+                }
             }
         }
 

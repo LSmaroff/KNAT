@@ -633,7 +633,7 @@ Describe 'KNAT GUI responsive workspace' {
 
         It 'puts each workspace tab in a scroll viewer with a minimum content width' {
             $tabs = @($script:Xaml.SelectNodes("//p:TabControl[@x:Name='WorkspaceTabControl']/p:TabItem", $script:Ns))
-            $tabs.Count | Should Be 8
+            $tabs.Count | Should Be 9
             foreach ($tab in $tabs) {
                 $viewer = $tab.SelectSingleNode('p:ScrollViewer', $script:Ns)
                 ($null -ne $viewer) | Should Be $true
@@ -713,7 +713,8 @@ Describe 'KNAT GUI responsive workspace' {
                 $node.CommandElements.Count -gt 1 -and $node.CommandElements[0].Extent.Text -eq '$runAction'
             }, $true))
             $calls.Count | Should BeGreaterThan 20
-            foreach ($actionName in @('Write Health Report', 'Create Support Bundle', 'Preview DRA Group Moves (-WhatIf)', 'Execute DRA Group Moves', 'Create DRA Handoff Artifact')) {
+            foreach ($actionName in @('Write Health Report', 'Create Support Bundle', 'Preview DRA Group Moves (-WhatIf)', 'Execute DRA Group Moves', 'Create DRA Handoff Artifact',
+                    'Save Tanium API Token', 'Forget Saved Tanium API Token', 'Ask Tanium Live Question')) {
                 $matching = @($calls | Where-Object {
                     $_.CommandElements[1] -is [System.Management.Automation.Language.StringConstantExpressionAst] -and
                     $_.CommandElements[1].Value -eq $actionName
@@ -732,11 +733,13 @@ Describe 'KNAT GUI responsive workspace' {
             $block | Should Not BeNullOrEmpty
             $targets = @([regex]::Matches($block, "=\s*'(\w+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
             $allowed = @('SummaryButton', 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton', 'DirectoryDetailButton',
-                'DirectoryCompareButton', 'DirectoryReportButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'DRAQueryButton')
+                'DirectoryCompareButton', 'DirectoryReportButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'DRAQueryButton',
+                'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton')
             foreach ($target in $targets) {
                 ($allowed -contains $target) | Should Be $true
             }
-            $block | Should Not Match 'Export|Execute|WhatIf|Create|Install|Bundle'
+            # TaniumInstalledApplicationsButton reads cached Tanium data; every other Install is a write.
+            $block | Should Not Match 'Export|Execute|WhatIf|Create|Install(?!edApplications)|Bundle'
         }
 
         It 'ignores DRA group-move validation results from older inputs' {
@@ -932,7 +935,7 @@ Describe 'KNAT GUI responsive workspace' {
                 $found = & $script:RwModule { param($n) [bool](Get-Command -Name $n -ErrorAction SilentlyContinue) } $name
                 $found | Should Be $true
             }
-            $exported.Count | Should Be 60
+            $exported.Count | Should Be 69
         }
     }
 }
