@@ -1,0 +1,5 @@
+# Keep KNAT package trees byte-for-byte. foundation-file-inventory.json records
+# the SHA-256 of each file's exact bytes (CRLF), so Git must not convert line
+# endings in them.
+KNAT-Source-*/** -text
+*.zip binary

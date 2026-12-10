@@ -1,0 +1,8 @@
+# This PC's KNAT runtime data. KNAT writes its application log and operation
+# records under Documents\KNAT, which is this folder. They name this computer
+# and its users, so they stay out of the repository.
+/Logs/
+/Operations/
+
+# Local backup copies.
+*.original.md

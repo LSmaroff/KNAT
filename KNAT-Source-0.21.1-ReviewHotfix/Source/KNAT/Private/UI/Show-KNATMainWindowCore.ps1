@@ -1,0 +1,2707 @@
+function Show-KNATMainWindowCore {
+    [CmdletBinding()]
+    [OutputType([pscustomobject])]
+    param (
+        [Parameter(Mandatory)][string]$XamlPath,
+        [Parameter(Mandatory)][string]$VersionText,
+        [Parameter(Mandatory)][string]$IdentityText,
+        [Parameter(Mandatory)][object]$Configuration
+    )
+
+    Add-Type -AssemblyName PresentationFramework -ErrorAction Stop
+    Add-Type -AssemblyName PresentationCore -ErrorAction Stop
+    Add-Type -AssemblyName WindowsBase -ErrorAction Stop
+
+    [xml]$xaml = [IO.File]::ReadAllText($XamlPath)
+    $reader = New-Object System.Xml.XmlNodeReader $xaml
+    try {
+        $window = [Windows.Markup.XamlReader]::Load($reader)
+    }
+    finally {
+        $reader.Close()
+    }
+    if ($null -eq $window) {
+        throw 'The KNAT main window could not be created from XAML.'
+    }
+
+    $requiredControls = @(
+        'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton', 'HealthButton',
+        'TaniumServerCheckBox', 'SecurityServerCheckBox', 'EndpointInventoryKindComboBox',
+        'HealthTargetTextBox', 'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
+        'HealthDiskCriticalTextBox', 'HealthMaximumHotFixesTextBox', 'HealthAssessmentButton',
+        'HealthIncludeTaniumServerCheckBox', 'HealthIncludeSecurityServerCheckBox',
+        'HealthReportPathTextBox', 'HealthReportFormatComboBox', 'HealthCreateDirectoryCheckBox',
+        'HealthOverwriteCheckBox', 'HealthReportButton',
+        'EndpointFilterTextBox', 'EndpointProtocolComboBox', 'EndpointResultLimitComboBox',
+        'EndpointLookbackDaysTextBox', 'EndpointIncludeOwnerCheckBox',
+        'EndpointIncludeCommandLineCheckBox', 'EndpointIncludeUpdatesCheckBox',
+        'EndpointIncludeSystemComponentsCheckBox', 'EndpointAutomaticNotRunningCheckBox',
+        'EndpointInteractiveOnlyCheckBox', 'EndpointInventoryButton', 'DirectoryObjectTypeComboBox',
+        'DirectoryQueryTextBox', 'DirectoryMatchModeComboBox', 'DirectoryResultLimitComboBox',
+        'DirectorySearchButton', 'DirectoryToolObjectTypeComboBox', 'DirectoryIdentityTextBox',
+        'DirectoryDifferenceIdentityTextBox', 'DirectoryDetailLevelComboBox',
+        'DirectoryMembershipModeComboBox', 'DirectoryToolResultLimitComboBox',
+        'DirectoryDetailButton', 'DirectoryMembershipButton', 'DirectoryCompareButton',
+        'DirectoryReportKindComboBox', 'DirectoryReportObjectTypeComboBox',
+        'DirectoryReportQueryTextBox', 'DirectoryReportMatchModeComboBox',
+        'DirectoryReportResultLimitComboBox', 'DirectoryInactiveDaysTextBox',
+        'DirectoryIncludeNeverLoggedOnCheckBox', 'DirectoryIncludeDisabledCheckBox',
+        'DirectoryReportButton', 'DiagnosticStatusText', 'DiagnosticSnapshotButton',
+        'SupportBundlePathTextBox', 'SupportIncludeLogsCheckBox',
+        'SupportIncludeConfigurationCheckBox', 'SupportCreateDirectoryCheckBox',
+        'SupportOverwriteCheckBox', 'SupportBundleButton',
+        'OperationsWorkspaceTabItem', 'OperationsStatusText', 'OperationsRootTextBox',
+        'OperationsTailTextBox', 'OperationsFunctionTextBox', 'OperationsStatusComboBox',
+        'OperationsRefreshButton', 'OperationsDataGrid', 'OperationsOperationIdTextBox',
+        'OperationsDetailButton', 'OperationsProgressButton', 'OperationsProgressHistoryButton',
+        'OperationsResultsButton',
+        'DRAWorkspaceTabItem', 'DRAModuleStatusText', 'DRACheckModuleButton',
+        'DRAInstallModuleButton', 'DRAQueryObjectTypeComboBox', 'DRAQueryDomainTextBox',
+        'DRAQueryIdentityTextBox', 'DRARestServerTextBox', 'DRAQueryAttributesTextBox',
+        'DRAQueryTimeoutTextBox', 'DRAVisiblePropertiesOnlyCheckBox', 'DRAQueryButton',
+        'DRARequestTypeComboBox', 'DRATargetObjectTypeComboBox', 'DRATargetIdentityTextBox',
+        'DRASummaryTextBox', 'DRAParametersTextBox', 'DRARequestRootTextBox', 'DRACreateButton',
+        'DRAGroupMoveStatusText', 'DRAGroupMovePathTextBox', 'DRAGroupMoveBrowseButton',
+        'DRAGroupMoveImportButton', 'DRAGroupMoveOfflineValidateButton',
+        'DRAGroupMoveOnlineValidateButton', 'DRAGroupMoveTicketTextBox',
+        'DRAGroupMoveReasonTextBox', 'DRAGroupMoveConfirmationTextBox',
+        'DRAGroupMoveWhatIfButton', 'DRAGroupMoveExecuteButton',
+        'DRAGroupMoveOperationIdTextBox', 'DRAGroupMoveRefreshOperationButton',
+        'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
+        'ExportButton', 'ClearButton', 'CloseButton', 'StatusText',
+        'ResultSplitter', 'ResultSummaryText', 'ActionProgressBar', 'CancelActionButton'
+    )
+    $controls = @{}
+    foreach ($controlName in $requiredControls) {
+        $control = $window.FindName($controlName)
+        if ($null -eq $control) {
+            throw "The KNAT main-window control '$controlName' was not found."
+        }
+        $controls[$controlName] = $control
+    }
+    # UI-only elements of the 0.21.0 theme (title bar, overlays, copy menu, toast), kept apart
+    # from the required controls above.
+    $uiControlNames = @(
+        'TitleMinimizeButton', 'TitleMaximizeButton', 'TitleCloseButton', 'CommandPaletteButton', 'TargetRecentButton',
+        'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
+        'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
+        'CommandPaletteOverlay', 'CommandPaletteScrim', 'CommandPaletteTextBox', 'CommandPaletteListBox', 'CommandPaletteEmptyText',
+        'ShortcutSheetOverlay', 'ShortcutSheetScrim', 'ShortcutSheetCloseButton', 'ShortcutTabTitleText',
+        'ShortcutEverywhereItemsControl', 'ShortcutTabItemsControl', 'ShortcutResultsItemsControl'
+    )
+    $ui = @{}
+    foreach ($controlName in $uiControlNames) {
+        $control = $window.FindName($controlName)
+        if ($null -eq $control) {
+            throw "The KNAT main-window control '$controlName' was not found."
+        }
+        $ui[$controlName] = $control
+    }
+
+    # Fit the window to the monitor work area. A 1920x1080 display at 150 percent scaling
+    # offers about 1280x690 device-independent pixels, less than the 1240x860 default.
+    $workArea = [Windows.SystemParameters]::WorkArea
+    $window.MinWidth = [Math]::Min(800, [Math]::Floor($workArea.Width))
+    $window.MinHeight = [Math]::Min(560, [Math]::Floor($workArea.Height))
+    $window.Width = [Math]::Max($window.MinWidth, [Math]::Min(1240, [Math]::Floor($workArea.Width) - 24))
+    $window.Height = [Math]::Max($window.MinHeight, [Math]::Min(860, [Math]::Floor($workArea.Height) - 24))
+    if ([Windows.SystemParameters]::HighContrast) {
+        # Keep system colors in high-contrast themes: the accent button style is replaced
+        # with the plain button style.
+        $window.Resources['PrimaryButton'] = $window.Resources[[Windows.Controls.Button]]
+        # Every theme brush takes a system color, read once at launch. Glows, halos, shadows,
+        # the scrim and zebra rows turn off; the focus ring is 2 px and the window gets an edge.
+        $highContrastBrushes = [ordered]@{
+            WindowBrush        = @('Canvas', 'Base', 'Raised', 'Overlay', 'Hover', 'Pressed', 'OkBack', 'WarnBack', 'BadBack', 'ChipOn')
+            WindowTextBrush    = @('Text', 'Muted', 'Ok', 'Warn', 'Bad', 'Stroke', 'Line', 'PanelEdge', 'ButtonEdge', 'GhostEdge',
+                                   'Hairline', 'TrackEdge', 'TableEdge', 'PillLine', 'NoticeLine', 'ChipLine', 'WindowEdge',
+                                   'ChipBoxOn', 'Logo', 'Caret', 'TabBusy')
+            GrayTextBrush      = @('Faint')
+            HighlightBrush     = @('Accent', 'AccentLight', 'AccentRose', 'AccentGradient', 'Selection', 'ItemHover', 'TabOn',
+                                   'SegmentOn', 'CaptionCloseHover')
+            HighlightTextBrush = @('OnAccent', 'SelectionText', 'ItemHoverText', 'ItemHoverMuted', 'TabOnText', 'TabOnIcon',
+                                   'SegmentOnText', 'TabBusyOn', 'CaptionCloseHoverText')
+            HotTrackBrush      = @('Focus', 'ButtonHoverEdge')
+        }
+        foreach ($systemBrushName in $highContrastBrushes.Keys) {
+            $systemBrush = [Windows.SystemColors]::$systemBrushName
+            foreach ($themeKey in $highContrastBrushes[$systemBrushName]) {
+                $window.Resources["$($themeKey)Brush"] = $systemBrush
+            }
+        }
+        foreach ($themeKey in @('FocusHalo', 'BadHalo', 'Scrim', 'GlowWarm', 'GlowRose', 'TabOnEdge', 'SegmentOnEdge', 'RowLine',
+                                'AltRow', 'KeycapEdge', 'TabBusyHalo', 'PrimaryGlow', 'PrimaryHoverSheen', 'PrimaryPressedSheen',
+                                'SheetShadow')) {
+            $window.Resources["$($themeKey)Brush"] = [Windows.Media.Brushes]::Transparent
+        }
+        # ::new() stores a plain Thickness; a New-Object value reaches the dictionary wrapped,
+        # and every DynamicResource that reads it then fails.
+        $window.Resources['FocusRingThickness'] = [Windows.Thickness]::new(2)
+        $window.Resources['WindowEdgeThickness'] = [Windows.Thickness]::new(1)
+        $window.Resources['PanelShadowEffect'] = $null
+    }
+    # Overlays and toasts fade only while Windows animation effects are on (read at launch).
+    $animate = [bool][Windows.SystemParameters]::ClientAreaAnimation
+
+    $controls.SessionText.Text = "$VersionText | $IdentityText"
+    $effectiveConfiguration = if ($null -ne $Configuration.PSObject.Properties['EffectiveConfiguration']) {
+        $Configuration.EffectiveConfiguration
+    }
+    else {
+        $Configuration
+    }
+    foreach ($requestType in @($effectiveConfiguration.DRA.requestTypes)) {
+        $requestTypeText = [string]$requestType
+        if (-not [string]::IsNullOrWhiteSpace($requestTypeText)) {
+            $null = $controls.DRARequestTypeComboBox.Items.Add($requestTypeText)
+        }
+    }
+    if ($controls.DRARequestTypeComboBox.Items.Count -gt 0) {
+        $controls.DRARequestTypeComboBox.SelectedIndex = 0
+    }
+    # A DRA gate is open only when it is the Boolean true, as in the DRA commands; text such
+    # as 'false' or any other value keeps it closed.
+    $draEnabled = ($effectiveConfiguration.DRA.enabled -is [bool] -and $effectiveConfiguration.DRA.enabled)
+    $draGroupMoveEnabled = ($draEnabled -and $effectiveConfiguration.DRA.allowGroupMove -is [bool] -and $effectiveConfiguration.DRA.allowGroupMove)
+    $draInstallPromptAllowed = ($draEnabled -and $effectiveConfiguration.DRA.allowInstallPrompt -is [bool] -and $effectiveConfiguration.DRA.allowInstallPrompt)
+    $controls.DRAWorkspaceTabItem.IsEnabled = $draEnabled
+    $controls.DRAWorkspaceTabItem.Header = if ($draEnabled) { 'DRA' } else { 'DRA (Parked)' }
+    if ($draEnabled) {
+        # The pause icon marks the parked tab only.
+        $controls.DRAWorkspaceTabItem.Tag = $window.Resources['IconLock']
+    }
+    $controls.DRACreateButton.IsEnabled = ($draEnabled -and $controls.DRARequestTypeComboBox.Items.Count -gt 0)
+    $controls.DRAGroupMoveBrowseButton.IsEnabled = $draEnabled
+    $controls.DRAGroupMoveImportButton.IsEnabled = $draEnabled
+    $controls.SupportBundlePathTextBox.Text = Join-Path -Path (Join-Path -Path (Get-KNATDataRoot) -ChildPath 'Support') -ChildPath ('KNAT-Support-{0}.zip' -f [datetime]::Now.ToString('yyyyMMdd-HHmmss'))
+    $controls.DRAQueryDomainTextBox.Text = [string]$effectiveConfiguration.DRA.defaultDomain
+    $controls.DRARestServerTextBox.Text = [string]$effectiveConfiguration.DRA.restServer
+    $controls.DRAQueryTimeoutTextBox.Text = [string]$effectiveConfiguration.DRA.timeoutSeconds
+
+    # Actions run in a background worker runspace that imports this same module manifest.
+    $moduleManifestPath = Join-Path -Path $script:KNATModuleRoot -ChildPath 'KNAT.psd1'
+    $separator = ' {0} ' -f [char]0x00B7
+
+    $state = @{
+        ActionCount = 0
+        ExportCount = 0
+        LastAction  = $null
+        LastResults       = @()
+        LastHealthResults = @()
+        DRAProvider       = $null
+        DRAPromptShown    = $false
+        DRAGroupMovePlan  = $null
+        DRAGroupMovePlanPathText = $null
+        DRAGroupMoveImportedPlan = $null
+        DRAGroupMoveExecuted = $false
+        DRAGroupMoveInputsDirty = $false
+        DRAGroupMoveInputGeneration = 0
+        DRAGroupMoveOperationId = $null
+        OperationRows     = @()
+        History           = (New-Object 'System.Collections.Generic.List[object]')
+        Worker            = $null
+        ActionRunning     = $false
+        ActionName        = $null
+        ActionCancellable = $false
+        ActionStartedAt   = $null
+        ActionOnComplete  = $null
+        ActionContext     = $null
+        ActionLastSecond  = -1
+        CancelRequested   = $false
+        InvalidControl    = $null
+        InvalidMarks      = @{}
+        RecentTargets     = (New-Object 'System.Collections.Generic.List[object]')
+        RecentMenuTarget  = $null
+        BusyTab           = $null
+        OpenOverlay       = $null
+        OverlayReturnFocus = $null
+        FocusAfter        = $null
+        PaletteItems      = @()
+        ContextCell       = $null
+    }
+
+    # Starts a TextBlock with its lead (an action name) in semibold Text color, when the text
+    # begins with it. TextBlock.Text still returns the whole text.
+    $setLeadText = {
+        param([Parameter(Mandatory)][object]$TextBlock, [AllowEmptyString()][string]$Text, [AllowNull()][string]$Lead)
+        if ([string]::IsNullOrEmpty($Lead) -or -not $Text.StartsWith($Lead, [StringComparison]::Ordinal)) { return }
+        $leadRun = New-Object Windows.Documents.Run $Lead
+        $leadRun.FontWeight = [Windows.FontWeights]::SemiBold
+        $leadRun.SetResourceReference([Windows.Documents.TextElement]::ForegroundProperty, 'TextBrush')
+        $TextBlock.Inlines.Clear()
+        $TextBlock.Inlines.Add($leadRun)
+        $TextBlock.Inlines.Add((New-Object Windows.Documents.Run $Text.Substring($Lead.Length)))
+    }
+    # Asks screen readers to read a live region (LiveSetting in the XAML) again. Best effort.
+    $announce = {
+        param([Parameter(Mandatory)][object]$Element)
+        try {
+            if ([Windows.Automation.Peers.AutomationPeer]::ListenerExists([Windows.Automation.Peers.AutomationEvents]::LiveRegionChanged)) {
+                $peer = [Windows.Automation.Peers.UIElementAutomationPeer]::CreatePeerForElement($Element)
+                if ($null -ne $peer) { $peer.RaiseAutomationEvent([Windows.Automation.Peers.AutomationEvents]::LiveRegionChanged) }
+            }
+        }
+        catch {
+            # An announcement that cannot be raised is skipped; the text is still shown.
+            $null = $_
+        }
+    }
+    # -Tone colors the dot beside the status (Ok, Warn, Bad; empty is neutral) and announces
+    # the outcome; -Lead is the action name the message starts with, shown in semibold.
+    $writeStatus = {
+        param([Parameter(Mandatory)][string]$Message, [string]$Tone = '', [AllowNull()][string]$Lead)
+        $controls.StatusText.Text = $Message
+        $controls.StatusText.Tag = $Tone
+        & $setLeadText $controls.StatusText $Message $Lead
+        if (-not [string]::IsNullOrEmpty($Tone)) { & $announce $controls.StatusText }
+    }
+    $formatDuration = {
+        param([double]$Milliseconds)
+        if ($Milliseconds -lt 1000) { return ('{0:0} ms' -f $Milliseconds) }
+        if ($Milliseconds -lt 60000) { return ('{0:0.0} s' -f ($Milliseconds / 1000)) }
+        return ([timespan]::FromMilliseconds($Milliseconds)).ToString('hh\:mm\:ss')
+    }
+    # A group-move plan belongs to the path text it was imported from. It can be validated,
+    # previewed or executed only while the path box still shows that text, so a changed path
+    # always needs a new import.
+    $draPlanMatchesPath = {
+        ($null -ne $state.DRAGroupMovePlan) -and ($null -ne $state.DRAGroupMoveImportedPlan) -and
+        ($null -ne $state.DRAGroupMovePlanPathText) -and
+        (([string]$controls.DRAGroupMovePathTextBox.Text).Trim() -ceq [string]$state.DRAGroupMovePlanPathText)
+    }
+    # Preview and execution need the online-validated plan of the file shown, unchanged inputs,
+    # and a ticket and reason on every move that would be submitted.
+    $draPlanReadyForExecution = {
+        if (-not (& $draPlanMatchesPath) -or $state.DRAGroupMoveInputsDirty) { return $false }
+        $plan = $state.DRAGroupMovePlan
+        if ([string]$plan.ValidationMode -ne 'Online' -or -not [bool]$plan.ReadyForExecution) { return $false }
+        foreach ($item in @($plan.Items)) {
+            if ([bool]$item.EligibleForExecution -and
+                ([string]::IsNullOrWhiteSpace([string]$item.Ticket) -or [string]::IsNullOrWhiteSpace([string]$item.Reason))) {
+                return $false
+            }
+        }
+        return $true
+    }
+    $refreshDraGroupMoveControls = {
+        $idle = -not $state.ActionRunning
+        $hasPlan = [bool](& $draPlanMatchesPath)
+        $onlineReady = [bool](& $draPlanReadyForExecution)
+        $controls.DRAGroupMoveBrowseButton.IsEnabled = ($idle -and $draEnabled)
+        $controls.DRAGroupMoveImportButton.IsEnabled = ($idle -and $draEnabled)
+        $controls.DRAGroupMoveOfflineValidateButton.IsEnabled = ($idle -and $draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveOnlineValidateButton.IsEnabled = ($idle -and $draEnabled -and $hasPlan -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveWhatIfButton.IsEnabled = ($idle -and $draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveExecuteButton.IsEnabled = ($idle -and $draGroupMoveEnabled -and $onlineReady -and -not $state.DRAGroupMoveExecuted)
+        $controls.DRAGroupMoveRefreshOperationButton.IsEnabled = ($idle -and $null -ne $state.DRAGroupMoveOperationId)
+    }
+    $refreshOperationControls = {
+        $operationIdText = [string]$controls.OperationsOperationIdTextBox.Text
+        $parsedOperationId = [guid]::Empty
+        $hasOperationId = (
+            -not [string]::IsNullOrWhiteSpace($operationIdText) -and
+            [guid]::TryParse($operationIdText.Trim(), [ref]$parsedOperationId) -and
+            $parsedOperationId -ne [guid]::Empty
+        )
+        $controls.OperationsDetailButton.IsEnabled = ($hasOperationId -and -not $state.ActionRunning)
+        $controls.OperationsProgressButton.IsEnabled = ($hasOperationId -and -not $state.ActionRunning)
+        $controls.OperationsProgressHistoryButton.IsEnabled = ($hasOperationId -and -not $state.ActionRunning)
+        $controls.OperationsResultsButton.IsEnabled = ($hasOperationId -and -not $state.ActionRunning)
+    }
+    $refreshHistory = {
+        $controls.HistoryDataGrid.ItemsSource = $null
+        $controls.HistoryDataGrid.ItemsSource = @($state.History.ToArray())
+    }
+    $addHistory = {
+        param(
+            [Parameter(Mandatory)][string]$Action,
+            [Parameter(Mandatory)][string]$Status,
+            [int]$RecordCount = 0,
+            [string]$Message,
+            [string]$Duration
+        )
+        $entry = [pscustomobject]@{
+            CompletedAt = [datetimeoffset]::Now
+            Action      = $Action
+            Status      = $Status
+            RecordCount = $RecordCount
+            Duration    = $Duration
+            Message     = $Message
+        }
+        $state.History.Add($entry)
+        & $refreshHistory
+    }
+    $setResults = {
+        param(
+            [AllowEmptyCollection()][object[]]$Value,
+            [AllowNull()][object[]]$DisplayRows,
+            [AllowNull()][string]$JsonText,
+            [AllowNull()][string]$Summary,
+            [AllowNull()][string]$Lead
+        )
+        $results = @($Value | Where-Object { $null -ne $_ })
+        $state.LastResults = $results
+        if ($null -eq $DisplayRows) {
+            $DisplayRows = @(ConvertTo-KNATGuiDisplayRow -InputObject $results)
+        }
+        $controls.ResultDataGrid.ItemsSource = $null
+        $controls.ResultDataGrid.ItemsSource = @($DisplayRows)
+        if ([string]::IsNullOrEmpty($JsonText)) {
+            # -InputObject keeps one result a JSON array; piping would unroll it.
+            $JsonText = if ($results.Count -eq 0) { '[]' } else { [string](ConvertTo-Json -InputObject @($results) -Depth 12) }
+        }
+        $controls.OutputTextBox.Text = $JsonText
+        $controls.OutputTextBox.ScrollToHome()
+        $controls.ExportButton.IsEnabled = ($results.Count -gt 0)
+        $controls.ResultViewTabControl.SelectedIndex = 0
+        $controls.ResultSummaryText.Text = if ([string]::IsNullOrWhiteSpace($Summary)) {
+            if ($results.Count -eq 0) { 'No results.' } else { '{0} row(s)' -f $results.Count }
+        }
+        else {
+            $Summary
+        }
+        $controls.ResultSummaryText.ToolTip = $controls.ResultSummaryText.Text
+        & $setLeadText $controls.ResultSummaryText $controls.ResultSummaryText.Text $Lead
+        if ($controls.ResultDataGrid.Items.Count -eq 0) {
+            # The empty table says the run found nothing (Clear restores the first-launch hint).
+            $ui.ResultEmptyTitleText.Text = 'No rows to show'
+            $ui.ResultEmptyDetailText.Text = $controls.ResultSummaryText.Text
+            $ui.ResultEmptyTips.Visibility = [Windows.Visibility]::Collapsed
+        }
+    }
+    $resetEmptyState = {
+        $ui.ResultEmptyTitleText.Text = 'Run an action to see results here'
+        $ui.ResultEmptyDetailText.Text = 'Table and JSON show the latest run. Session History lists every action in this session.'
+        $ui.ResultEmptyTips.Visibility = [Windows.Visibility]::Visible
+    }
+
+    # Inline validation: the field that needs attention gets a red ring and halo (its template's
+    # Validation.HasError trigger), a red label, the message on the error line under its row, the
+    # message as its tooltip and accessible help text, and keyboard focus. The mark clears when
+    # the field changes.
+    $failInput = {
+        param([Parameter(Mandatory)][object]$Control, [Parameter(Mandatory)][string]$Message)
+        $state.InvalidControl = $Control
+        throw $Message
+    }
+    $clearInvalid = {
+        param([AllowNull()][object]$Control)
+        if ($null -eq $Control -or [string]::IsNullOrEmpty([string]$Control.Name)) { return }
+        if (-not $state.InvalidMarks.ContainsKey($Control.Name)) { return }
+        $mark = $state.InvalidMarks[$Control.Name]
+        $state.InvalidMarks.Remove($Control.Name)
+        $Control.ClearValue([Windows.Controls.Control]::BorderBrushProperty)
+        $Control.ClearValue([Windows.Controls.Control]::BorderThicknessProperty)
+        $Control.ToolTip = $mark.ToolTip
+        [Windows.Automation.AutomationProperties]::SetHelpText($Control, [string]$mark.HelpText)
+        [Windows.Controls.Validation]::ClearInvalid($mark.Binding)
+        [Windows.Data.BindingOperations]::ClearBinding($Control, [Windows.UIElement]::UidProperty)
+        if ($null -ne $mark.ErrorLine) {
+            $mark.ErrorLine.Content = $null
+            $mark.ErrorLine.Visibility = [Windows.Visibility]::Collapsed
+        }
+        if ($null -ne $mark.Label) { $mark.Label.ClearValue([Windows.Controls.TextBlock]::ForegroundProperty) }
+    }
+    # Finds the field's row Grid (the Grid that holds a Tag="FieldError" line), the field's
+    # column in it, its label (row 0, same column) and the error line.
+    $getFieldParts = {
+        param([Parameter(Mandatory)][object]$Control)
+        $cell = $Control
+        for ($depth = 0; $depth -lt 3; $depth++) {
+            $parent = [Windows.LogicalTreeHelper]::GetParent($cell)
+            if ($null -eq $parent) { return $null }
+            if ($parent -is [Windows.Controls.Grid]) {
+                $column = [Windows.Controls.Grid]::GetColumn($cell)
+                $errorLine = $null
+                $label = $null
+                foreach ($child in $parent.Children) {
+                    if ($child -is [Windows.Controls.ContentControl] -and [string]$child.Tag -eq 'FieldError') {
+                        $errorLine = $child
+                    }
+                    elseif ($child -is [Windows.Controls.TextBlock] -and [Windows.Controls.Grid]::GetRow($child) -eq 0 -and
+                            [Windows.Controls.Grid]::GetColumn($child) -eq $column) {
+                        $label = $child
+                    }
+                }
+                if ($null -ne $errorLine) {
+                    return [pscustomobject]@{ Grid = $parent; Column = $column; Label = $label; ErrorLine = $errorLine }
+                }
+            }
+            $cell = $parent
+        }
+        return $null
+    }
+    $markInvalid = {
+        param([Parameter(Mandatory)][object]$Control, [Parameter(Mandatory)][string]$Message)
+        & $clearInvalid $Control
+        $parts = & $getFieldParts $Control
+        $label = $null
+        $errorLine = $null
+        if ($null -ne $parts) {
+            $label = $parts.Label
+            $errorLine = $parts.ErrorLine
+            # One message per row: a newer mark replaces an older one on the same error line.
+            foreach ($markedName in @($state.InvalidMarks.Keys)) {
+                if ([object]::ReferenceEquals($state.InvalidMarks[$markedName].ErrorLine, $errorLine)) {
+                    & $clearInvalid $controls[$markedName]
+                }
+            }
+        }
+        # Validation needs a binding expression; a one-way binding of Uid to an empty string
+        # changes nothing else.
+        $markBinding = New-Object Windows.Data.Binding
+        $markBinding.Source = [string]::Empty
+        $markBinding.Mode = [Windows.Data.BindingMode]::OneWay
+        $markExpression = [Windows.Data.BindingOperations]::SetBinding($Control, [Windows.UIElement]::UidProperty, $markBinding)
+        $state.InvalidMarks[$Control.Name] = [pscustomobject]@{
+            ToolTip   = $Control.ToolTip
+            HelpText  = [Windows.Automation.AutomationProperties]::GetHelpText($Control)
+            Binding   = $markExpression
+            Label     = $label
+            ErrorLine = $errorLine
+        }
+        $validationError = New-Object Windows.Controls.ValidationError -ArgumentList (New-Object Windows.Controls.ExceptionValidationRule), $markExpression, $Message, $null
+        [Windows.Controls.Validation]::MarkInvalid($markExpression, $validationError)
+        $Control.SetResourceReference([Windows.Controls.Control]::BorderBrushProperty, 'BadBrush')
+        $Control.ToolTip = $Message
+        [Windows.Automation.AutomationProperties]::SetHelpText($Control, $Message)
+        if ($null -ne $errorLine) {
+            # The message runs from the field's column to the end of the row, starting further
+            # left when that space is narrow.
+            $columnCount = $parts.Grid.ColumnDefinitions.Count
+            $start = 0
+            if ($columnCount -gt 0) {
+                $start = [Math]::Min($parts.Column, $columnCount - 1)
+                $width = 0.0
+                for ($index = $start; $index -lt $columnCount; $index++) { $width += $parts.Grid.ColumnDefinitions[$index].ActualWidth }
+                while ($start -gt 0 -and $width -lt 280) {
+                    $start--
+                    $width += $parts.Grid.ColumnDefinitions[$start].ActualWidth
+                }
+            }
+            [Windows.Controls.Grid]::SetColumn($errorLine, $start)
+            [Windows.Controls.Grid]::SetColumnSpan($errorLine, [Math]::Max(1, $columnCount - $start))
+            $errorLine.Content = $Message
+            $errorLine.Visibility = [Windows.Visibility]::Visible
+            if ($null -ne $label) { $label.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, 'BadBrush') }
+        }
+        if ($Control.IsEnabled -and $Control.IsVisible) {
+            $null = $Control.Focus()
+            if ($Control -is [Windows.Controls.TextBox]) { $Control.SelectAll() }
+        }
+    }
+    $clearAllInvalid = {
+        foreach ($markedName in @($state.InvalidMarks.Keys)) {
+            & $clearInvalid $controls[$markedName]
+        }
+    }
+    $rejectInput = {
+        param([Parameter(Mandatory)][string]$ActionName, [Parameter(Mandatory)][string]$Message)
+        $control = $state.InvalidControl
+        $state.InvalidControl = $null
+        $state.ActionCount++
+        $state.LastAction = $ActionName
+        & $addHistory -Action $ActionName -Status 'Rejected' -RecordCount 0 -Message $Message
+        & $writeStatus "$ActionName was not started. $Message" -Tone Warn -Lead $ActionName
+        if ($null -ne $control) { & $markInvalid $control $Message }
+    }
+    # Runs a Prepare block on the window thread. Returns its value, or $null after reporting
+    # rejected input. Nothing reaches the background worker until Prepare succeeds.
+    $prepareInput = {
+        param([Parameter(Mandatory)][string]$ActionName, [Parameter(Mandatory)][scriptblock]$Prepare)
+        $state.InvalidControl = $null
+        try {
+            $prepared = & $Prepare
+            return ,$prepared
+        }
+        catch {
+            & $rejectInput -ActionName $ActionName -Message $_.Exception.Message
+            return $null
+        }
+    }
+
+    $updateDraProviderStatus = {
+        param([Parameter(Mandatory)][object]$Provider)
+        $state.DRAProvider = $Provider
+        $moduleLabel = if ([string]::IsNullOrWhiteSpace([string]$Provider.ModuleName)) {
+            'No module identified'
+        }
+        else {
+            $versionLabel = if ($null -eq $Provider.ModuleVersion) { 'unknown version' } else { [string]$Provider.ModuleVersion }
+            "$($Provider.ModuleName) $versionLabel"
+        }
+        $controls.DRAModuleStatusText.Text = switch ([string]$Provider.State) {
+            'Ready' { "Ready: $moduleLabel. Supported read-only commands: $(@($Provider.Commands | Where-Object Available).CommandName -join ', ')." }
+            'Installed' { "Installed: $moduleLabel. Select Check Module or Query DRA to import the extensions." }
+            'ImportFailed' { "Import failed: $moduleLabel. $($Provider.Reason)" }
+            default { 'Missing: DRA PowerShell Extensions were not found on this computer.' }
+        }
+        $controls.DRAQueryButton.IsEnabled = ($draEnabled -and [bool]$Provider.Installed -and -not $state.ActionRunning)
+        $controls.DRAInstallModuleButton.IsEnabled = ($draInstallPromptAllowed -and -not $state.ActionRunning)
+        $controls.DRACheckModuleButton.IsEnabled = ($draEnabled -and -not $state.ActionRunning)
+    }
+    $promptDraInstall = {
+        if (-not $draEnabled) {
+            & $writeStatus 'DRA PowerShell integration is disabled in effective configuration.'
+            return
+        }
+        if (-not $draInstallPromptAllowed) {
+            & $writeStatus 'The DRA installer prompt is disabled by effective configuration.'
+            return
+        }
+        $state.DRAPromptShown = $true
+        $confirmation = [Windows.MessageBox]::Show(
+            $window,
+            'DRA PowerShell Extensions were not found. Would you like to select and launch an authorized local DRA client installer? KNAT does not download or silently install software.',
+            'Install DRA PowerShell Extensions',
+            [Windows.MessageBoxButton]::YesNo,
+            [Windows.MessageBoxImage]::Question
+        )
+        if ($confirmation -ne [Windows.MessageBoxResult]::Yes) {
+            & $writeStatus 'DRA extension installation was declined. No installer was launched.'
+            return
+        }
+        $dialog = New-Object Microsoft.Win32.OpenFileDialog
+        $dialog.Title = 'Select authorized DRA client installer'
+        $dialog.Filter = 'DRA installer (*.msi;*.exe)|*.msi;*.exe|Windows Installer (*.msi)|*.msi|Application (*.exe)|*.exe'
+        $dialog.Multiselect = $false
+        $accepted = $dialog.ShowDialog($window)
+        if ($accepted -ne $true) {
+            & $writeStatus 'DRA extension installation was canceled. No installer was launched.'
+            return
+        }
+        try {
+            $launch = Start-KNATDRAInstaller -InstallerPath $dialog.FileName -Confirm:$false
+            & $setResults -Value @($launch) -Summary 'Launch DRA Installer'
+            $state.ActionCount++
+            $state.LastAction = 'Launch DRA Installer'
+            & $addHistory -Action 'Launch DRA Installer' -Status 'Started' -RecordCount 1 -Message $launch.Message
+            & $writeStatus $launch.Message
+        }
+        catch {
+            $message = $_.Exception.Message
+            & $setResults -Value @([pscustomobject]@{ Action='Launch DRA Installer'; Status='Failed'; ErrorMessage=$message }) -Summary 'Launch DRA Installer failed'
+            $state.ActionCount++
+            $state.LastAction = 'Launch DRA Installer'
+            & $addHistory -Action 'Launch DRA Installer' -Status 'Failed' -RecordCount 0 -Message $message
+            & $writeStatus "DRA installer launch failed: $message" -Tone Bad
+        }
+    }
+    if ($draEnabled) {
+        $initialDraProvider = Get-KNATDRAProvider
+        & $updateDraProviderStatus -Provider $initialDraProvider
+    }
+    else {
+        $controls.DRAModuleStatusText.Text = 'DRA integration is parked in the shipped configuration. No provider discovery or installation prompt was performed.'
+        $controls.DRACheckModuleButton.IsEnabled = $false
+        $controls.DRAInstallModuleButton.IsEnabled = $false
+        $controls.DRAQueryButton.IsEnabled = $false
+        $controls.DRACreateButton.IsEnabled = $false
+    }
+    if (-not $draEnabled) {
+        $controls.DRAGroupMoveStatusText.Text = 'DRA integration is parked in effective configuration. The group-move workspace is unavailable.'
+    }
+    elseif (-not $draGroupMoveEnabled) {
+        $controls.DRAGroupMoveStatusText.Text = 'DRA is enabled for authorized read-only activity, but group-move execution remains blocked by DRA.allowGroupMove. Plans may be imported and validated.'
+    }
+    else {
+        $controls.DRAGroupMoveStatusText.Text = 'Select a local CSV plan. Import and offline validation do not contact DRA; online validation is read-only.'
+    }
+    & $refreshDraGroupMoveControls
+    & $refreshOperationControls
+    $controls.OperationsRootTextBox.ToolTip = "Leave blank for the default KNAT Operations folder ($(Get-KNATOperationRoot)). A custom folder must already exist on a local drive; network, mapped-network, and wildcard paths are rejected."
+
+    # Configuration warnings (for example a user configuration that was not applied) are shown
+    # once at startup, as a Session History row and in the status bar. They never block the window.
+    $configurationNotice = Get-KNATGuiConfigurationNotice -Configuration $Configuration
+    if (-not [string]::IsNullOrWhiteSpace($configurationNotice)) {
+        & $addHistory -Action 'Configuration' -Status 'Warning' -RecordCount 0 -Message $configurationNotice
+        & $writeStatus "Configuration loaded with warnings. $configurationNotice" -Tone Warn -Lead 'Configuration'
+    }
+
+    # Inputs that apply to the selected inventory view, assessment, or report are enabled;
+    # the others keep their values but are disabled and are not validated.
+    $endpointKindsUsing = @{
+        Filter              = @('Process', 'Service', 'Printer', 'PrintJob', 'LogonEvent', 'WindowsUpdateEvent')
+        Protocol            = @('NetworkConnection')
+        Days                = @('LogonEvent', 'WindowsUpdateEvent')
+        Owner               = @('Process', 'NetworkConnection')
+        CommandLine         = @('Process')
+        Updates             = @('InstalledSoftware')
+        SystemComponents    = @('InstalledSoftware')
+        AutomaticNotRunning = @('Service')
+        InteractiveOnly     = @('LogonEvent')
+    }
+    $healthKindsUsing = @{
+        Disk     = @('Endpoint', 'Consolidated')
+        HotFixes = @('WindowsUpdate', 'Consolidated')
+        Tanium   = @('Tanium', 'Consolidated')
+        Security = @('EndpointSecurity', 'Consolidated')
+    }
+    $reportKindsUsing = @{
+        ObjectType = @('DisabledAccount', 'StaleAccount')
+        Query      = @('OrganizationalUnit', 'AdministrativeAccount', 'OrganizationalMailbox')
+        Stale      = @('StaleAccount')
+    }
+    $selectedTag = {
+        param([Parameter(Mandatory)][object]$ComboBox)
+        if ($null -eq $ComboBox.SelectedItem) { return '' }
+        return [string]$ComboBox.SelectedItem.Tag
+    }
+    $updateEndpointInputs = {
+        $kind = & $selectedTag $controls.EndpointInventoryKindComboBox
+        $controls.EndpointFilterTextBox.IsEnabled = ($endpointKindsUsing.Filter -contains $kind)
+        $controls.EndpointProtocolComboBox.IsEnabled = ($endpointKindsUsing.Protocol -contains $kind)
+        $controls.EndpointLookbackDaysTextBox.IsEnabled = ($endpointKindsUsing.Days -contains $kind)
+        $controls.EndpointIncludeOwnerCheckBox.IsEnabled = ($endpointKindsUsing.Owner -contains $kind)
+        $controls.EndpointIncludeCommandLineCheckBox.IsEnabled = ($endpointKindsUsing.CommandLine -contains $kind)
+        $controls.EndpointIncludeUpdatesCheckBox.IsEnabled = ($endpointKindsUsing.Updates -contains $kind)
+        $controls.EndpointIncludeSystemComponentsCheckBox.IsEnabled = ($endpointKindsUsing.SystemComponents -contains $kind)
+        $controls.EndpointAutomaticNotRunningCheckBox.IsEnabled = ($endpointKindsUsing.AutomaticNotRunning -contains $kind)
+        $controls.EndpointInteractiveOnlyCheckBox.IsEnabled = ($endpointKindsUsing.InteractiveOnly -contains $kind)
+    }
+    $updateHealthInputs = {
+        $kind = & $selectedTag $controls.HealthAssessmentKindComboBox
+        $controls.HealthDiskWarningTextBox.IsEnabled = ($healthKindsUsing.Disk -contains $kind)
+        $controls.HealthDiskCriticalTextBox.IsEnabled = ($healthKindsUsing.Disk -contains $kind)
+        $controls.HealthMaximumHotFixesTextBox.IsEnabled = ($healthKindsUsing.HotFixes -contains $kind)
+        $controls.HealthIncludeTaniumServerCheckBox.IsEnabled = ($healthKindsUsing.Tanium -contains $kind)
+        $controls.HealthIncludeSecurityServerCheckBox.IsEnabled = ($healthKindsUsing.Security -contains $kind)
+    }
+    $updateDirectoryReportInputs = {
+        $kind = & $selectedTag $controls.DirectoryReportKindComboBox
+        $controls.DirectoryReportObjectTypeComboBox.IsEnabled = ($reportKindsUsing.ObjectType -contains $kind)
+        $controls.DirectoryReportQueryTextBox.IsEnabled = ($reportKindsUsing.Query -contains $kind)
+        $controls.DirectoryReportMatchModeComboBox.IsEnabled = ($reportKindsUsing.Query -contains $kind)
+        $controls.DirectoryInactiveDaysTextBox.IsEnabled = ($reportKindsUsing.Stale -contains $kind)
+        $controls.DirectoryIncludeNeverLoggedOnCheckBox.IsEnabled = ($reportKindsUsing.Stale -contains $kind)
+        $controls.DirectoryIncludeDisabledCheckBox.IsEnabled = ($reportKindsUsing.Stale -contains $kind)
+    }
+    $controls.EndpointInventoryKindComboBox.Add_SelectionChanged({ & $updateEndpointInputs })
+    $controls.HealthAssessmentKindComboBox.Add_SelectionChanged({ & $updateHealthInputs })
+    $controls.DirectoryReportKindComboBox.Add_SelectionChanged({ & $updateDirectoryReportInputs })
+    & $updateEndpointInputs
+    & $updateHealthInputs
+    & $updateDirectoryReportInputs
+
+    $getTarget = {
+        $target = [string]$controls.TargetTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($target)) {
+            & $failInput $controls.TargetTextBox 'Enter a target computer name or use a local alias such as a period.'
+        }
+        return $target.Trim()
+    }
+    # Recent targets: the last 8 computers this session sent to an Endpoint or Health action,
+    # newest first. Kept in memory only; the local alias '.' is not listed.
+    $rememberTarget = {
+        param([AllowNull()][string]$Target)
+        if ([string]::IsNullOrWhiteSpace($Target)) { return }
+        $targetName = $Target.Trim()
+        if ($targetName -eq '.') { return }
+        for ($index = $state.RecentTargets.Count - 1; $index -ge 0; $index--) {
+            if ([string]::Equals([string]$state.RecentTargets[$index].Name, $targetName, [StringComparison]::OrdinalIgnoreCase)) {
+                $state.RecentTargets.RemoveAt($index)
+            }
+        }
+        $state.RecentTargets.Insert(0, [pscustomobject]@{ Name = $targetName; UsedAt = [datetime]::Now })
+        while ($state.RecentTargets.Count -gt 8) { $state.RecentTargets.RemoveAt($state.RecentTargets.Count - 1) }
+    }
+    $getEndpointInventory = {
+        $kind = & $selectedTag $controls.EndpointInventoryKindComboBox
+        $filterValues = @()
+        if ($endpointKindsUsing.Filter -contains $kind) {
+            $filterValues = @(
+                ([string]$controls.EndpointFilterTextBox.Text -split ',') |
+                    ForEach-Object { ([string]$_).Trim() } |
+                    Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                    Select-Object -Unique
+            )
+            if ($filterValues.Count -gt 50) {
+                & $failInput $controls.EndpointFilterTextBox 'The endpoint inventory filter accepts at most 50 comma-separated values.'
+            }
+            foreach ($filterValue in $filterValues) {
+                if ($filterValue.Length -gt 128) {
+                    & $failInput $controls.EndpointFilterTextBox 'Each endpoint inventory filter value must be 128 characters or fewer.'
+                }
+            }
+            if ($kind -eq 'LogonEvent') {
+                $allowedEventTypes = @('SuccessfulLogon','FailedLogon','Logoff','UserInitiatedLogoff','ExplicitCredential','SessionDisconnected')
+                foreach ($eventType in $filterValues) {
+                    if ($allowedEventTypes -notcontains $eventType) {
+                        & $failInput $controls.EndpointFilterTextBox "Unsupported logon event type: $eventType. Use $($allowedEventTypes -join ', ')."
+                    }
+                }
+            }
+            if ($kind -eq 'WindowsUpdateEvent') {
+                foreach ($eventIdText in $filterValues) {
+                    $eventId = 0
+                    if (-not [int]::TryParse($eventIdText, [ref]$eventId) -or $eventId -lt 0) {
+                        & $failInput $controls.EndpointFilterTextBox "Windows Update event IDs must be nonnegative whole numbers: $eventIdText"
+                    }
+                }
+            }
+        }
+        $limitText = [string]$controls.EndpointResultLimitComboBox.SelectedItem.Tag
+        $limit = 0
+        if (-not [int]::TryParse($limitText, [ref]$limit) -or $limit -lt 1 -or $limit -gt 500) {
+            & $failInput $controls.EndpointResultLimitComboBox 'Select a valid endpoint result limit.'
+        }
+        $lookbackDays = 7
+        if ($endpointKindsUsing.Days -contains $kind) {
+            if (-not [int]::TryParse([string]$controls.EndpointLookbackDaysTextBox.Text, [ref]$lookbackDays) -or
+                $lookbackDays -lt 1 -or $lookbackDays -gt 365) {
+                & $failInput $controls.EndpointLookbackDaysTextBox 'Endpoint event lookback days must be a whole number from 1 through 365.'
+            }
+        }
+        return [pscustomobject]@{
+            Kind                    = $kind
+            FilterValues            = $filterValues
+            Protocol                = [string]$controls.EndpointProtocolComboBox.SelectedItem.Tag
+            ResultLimit             = $limit
+            LookbackDays            = $lookbackDays
+            IncludeOwner            = [bool]$controls.EndpointIncludeOwnerCheckBox.IsChecked
+            IncludeCommandLine      = [bool]$controls.EndpointIncludeCommandLineCheckBox.IsChecked
+            IncludeUpdates          = [bool]$controls.EndpointIncludeUpdatesCheckBox.IsChecked
+            IncludeSystemComponents = [bool]$controls.EndpointIncludeSystemComponentsCheckBox.IsChecked
+            AutomaticNotRunning     = [bool]$controls.EndpointAutomaticNotRunningCheckBox.IsChecked
+            InteractiveOnly         = [bool]$controls.EndpointInteractiveOnlyCheckBox.IsChecked
+        }
+    }
+    $getHealthRequest = {
+        $target = [string]$controls.HealthTargetTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($target)) {
+            & $failInput $controls.HealthTargetTextBox 'Enter one target computer for the health assessment.'
+        }
+        $kind = & $selectedTag $controls.HealthAssessmentKindComboBox
+        $diskWarning = 15
+        $diskCritical = 5
+        if ($healthKindsUsing.Disk -contains $kind) {
+            if (-not [int]::TryParse([string]$controls.HealthDiskWarningTextBox.Text, [ref]$diskWarning) -or
+                $diskWarning -lt 1 -or $diskWarning -gt 100) {
+                & $failInput $controls.HealthDiskWarningTextBox 'Disk warning percent must be a whole number from 1 through 100.'
+            }
+            if (-not [int]::TryParse([string]$controls.HealthDiskCriticalTextBox.Text, [ref]$diskCritical) -or
+                $diskCritical -lt 0 -or $diskCritical -gt 99) {
+                & $failInput $controls.HealthDiskCriticalTextBox 'Disk critical percent must be a whole number from 0 through 99.'
+            }
+            if ($diskCritical -ge $diskWarning) {
+                & $failInput $controls.HealthDiskCriticalTextBox 'Disk critical percent must be less than disk warning percent.'
+            }
+        }
+        $maximumHotFixes = 10
+        if ($healthKindsUsing.HotFixes -contains $kind) {
+            if (-not [int]::TryParse([string]$controls.HealthMaximumHotFixesTextBox.Text, [ref]$maximumHotFixes) -or
+                $maximumHotFixes -lt 1 -or $maximumHotFixes -gt 100) {
+                & $failInput $controls.HealthMaximumHotFixesTextBox 'Maximum hot fixes must be a whole number from 1 through 100.'
+            }
+        }
+        return [pscustomobject]@{
+            Target                               = $target.Trim()
+            Kind                                 = $kind
+            DiskWarningFreePercent               = $diskWarning
+            DiskCriticalFreePercent              = $diskCritical
+            MaximumHotFixes                      = $maximumHotFixes
+            IncludeTaniumServerNames             = [bool]$controls.HealthIncludeTaniumServerCheckBox.IsChecked
+            IncludeSecurityManagementServerNames = [bool]$controls.HealthIncludeSecurityServerCheckBox.IsChecked
+        }
+    }
+    $getHealthReportRequest = {
+        if ($state.LastHealthResults.Count -eq 0) {
+            & $failInput $controls.HealthAssessmentButton 'Run a successful health assessment before writing a health report.'
+        }
+        $path = [string]$controls.HealthReportPathTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($path)) {
+            & $failInput $controls.HealthReportPathTextBox 'Enter an absolute local CSV or JSON health report path.'
+        }
+        return [pscustomobject]@{
+            Path            = $path.Trim()
+            Format          = [string]$controls.HealthReportFormatComboBox.SelectedItem.Tag
+            CreateDirectory = [bool]$controls.HealthCreateDirectoryCheckBox.IsChecked
+            Force           = [bool]$controls.HealthOverwriteCheckBox.IsChecked
+        }
+    }
+    $getDirectorySearch = {
+        $query = [string]$controls.DirectoryQueryTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($query)) {
+            & $failInput $controls.DirectoryQueryTextBox 'Enter a bounded directory name query.'
+        }
+        $objectType = [string]$controls.DirectoryObjectTypeComboBox.SelectedItem.Tag
+        $matchMode = [string]$controls.DirectoryMatchModeComboBox.SelectedItem.Tag
+        $limitText = [string]$controls.DirectoryResultLimitComboBox.SelectedItem.Tag
+        $limit = 0
+        if (-not [int]::TryParse($limitText, [ref]$limit) -or $limit -lt 1 -or $limit -gt 500) {
+            & $failInput $controls.DirectoryResultLimitComboBox 'Select a valid directory result limit.'
+        }
+        return [pscustomobject]@{
+            Query      = $query.Trim()
+            ObjectType = $objectType
+            MatchMode  = $matchMode
+            ResultLimit = $limit
+        }
+    }
+    $getDirectoryTool = {
+        $identity = [string]$controls.DirectoryIdentityTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($identity)) {
+            & $failInput $controls.DirectoryIdentityTextBox 'Enter a user, computer, or group identity.'
+        }
+        $differenceIdentity = [string]$controls.DirectoryDifferenceIdentityTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($differenceIdentity)) {
+            $differenceIdentity = $null
+        }
+        else {
+            $differenceIdentity = $differenceIdentity.Trim()
+        }
+        $limitText = [string]$controls.DirectoryToolResultLimitComboBox.SelectedItem.Tag
+        $limit = 0
+        if (-not [int]::TryParse($limitText, [ref]$limit) -or $limit -lt 1 -or $limit -gt 500) {
+            & $failInput $controls.DirectoryToolResultLimitComboBox 'Select a valid directory tool result limit.'
+        }
+        return [pscustomobject]@{
+            Identity           = $identity.Trim()
+            DifferenceIdentity = $differenceIdentity
+            ObjectType        = [string]$controls.DirectoryToolObjectTypeComboBox.SelectedItem.Tag
+            DetailLevel       = [string]$controls.DirectoryDetailLevelComboBox.SelectedItem.Tag
+            MembershipMode    = [string]$controls.DirectoryMembershipModeComboBox.SelectedItem.Tag
+            ResultLimit       = $limit
+        }
+    }
+    $getDirectoryReport = {
+        $reportKind = [string]$controls.DirectoryReportKindComboBox.SelectedItem.Tag
+        $query = $null
+        if ($reportKindsUsing.Query -contains $reportKind) {
+            $query = [string]$controls.DirectoryReportQueryTextBox.Text
+            if ([string]::IsNullOrWhiteSpace($query)) { $query = $null } else { $query = $query.Trim() }
+        }
+        $limitText = [string]$controls.DirectoryReportResultLimitComboBox.SelectedItem.Tag
+        $limit = 0
+        if (-not [int]::TryParse($limitText, [ref]$limit) -or $limit -lt 1 -or $limit -gt 500) {
+            & $failInput $controls.DirectoryReportResultLimitComboBox 'Select a valid directory report result limit.'
+        }
+        $inactiveDays = 90
+        if ($reportKind -eq 'StaleAccount') {
+            $inactiveDaysText = [string]$controls.DirectoryInactiveDaysTextBox.Text
+            if (-not [int]::TryParse($inactiveDaysText, [ref]$inactiveDays) -or $inactiveDays -lt 1 -or $inactiveDays -gt 3650) {
+                & $failInput $controls.DirectoryInactiveDaysTextBox 'Inactive days must be a whole number from 1 through 3650.'
+            }
+        }
+        return [pscustomobject]@{
+            ReportKind          = $reportKind
+            ObjectType         = [string]$controls.DirectoryReportObjectTypeComboBox.SelectedItem.Tag
+            Query              = $query
+            MatchMode          = [string]$controls.DirectoryReportMatchModeComboBox.SelectedItem.Tag
+            ResultLimit        = $limit
+            InactiveDays       = $inactiveDays
+            IncludeNeverLoggedOn = [bool]$controls.DirectoryIncludeNeverLoggedOnCheckBox.IsChecked
+            IncludeDisabled    = [bool]$controls.DirectoryIncludeDisabledCheckBox.IsChecked
+        }
+    }
+    $getDraQuery = {
+        $identity = [string]$controls.DRAQueryIdentityTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($identity)) {
+            & $failInput $controls.DRAQueryIdentityTextBox 'Enter the DRA object identifier.'
+        }
+        $domain = [string]$controls.DRAQueryDomainTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($domain)) {
+            & $failInput $controls.DRAQueryDomainTextBox 'Enter the managed DNS domain for the DRA query.'
+        }
+        $attributes = @(
+            ([string]$controls.DRAQueryAttributesTextBox.Text -split ',') |
+                ForEach-Object { ([string]$_).Trim() } |
+                Where-Object { -not [string]::IsNullOrWhiteSpace($_) } |
+                Select-Object -Unique
+        )
+        if ($attributes.Count -gt 100) {
+            & $failInput $controls.DRAQueryAttributesTextBox 'The DRA query accepts at most 100 comma-separated attributes.'
+        }
+        foreach ($attribute in $attributes) {
+            if ($attribute -notmatch '^[A-Za-z][A-Za-z0-9_.-]{0,127}$') {
+                & $failInput $controls.DRAQueryAttributesTextBox "DRA attribute name '$attribute' is invalid."
+            }
+        }
+        $timeout = 0
+        if (-not [int]::TryParse([string]$controls.DRAQueryTimeoutTextBox.Text, [ref]$timeout) -or
+            $timeout -lt 1 -or $timeout -gt 300) {
+            & $failInput $controls.DRAQueryTimeoutTextBox 'DRA query timeout must be a whole number from 1 through 300 seconds.'
+        }
+        $restServer = [string]$controls.DRARestServerTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($restServer)) { $restServer = $null } else { $restServer = $restServer.Trim() }
+        return [pscustomobject]@{
+            ObjectType           = [string]$controls.DRAQueryObjectTypeComboBox.SelectedItem.Tag
+            Identity             = $identity.Trim()
+            Domain               = $domain.Trim()
+            Attribute            = $attributes
+            DRARestServer        = $restServer
+            TimeoutSeconds       = $timeout
+            VisiblePropertiesOnly = [bool]$controls.DRAVisiblePropertiesOnlyCheckBox.IsChecked
+        }
+    }
+    $getDraRequest = {
+        $requestType = [string]$controls.DRARequestTypeComboBox.SelectedItem
+        if ([string]::IsNullOrWhiteSpace($requestType)) {
+            & $failInput $controls.DRARequestTypeComboBox 'No DRA request type is available in the effective configuration.'
+        }
+        $targetIdentity = [string]$controls.DRATargetIdentityTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($targetIdentity)) {
+            & $failInput $controls.DRATargetIdentityTextBox 'Enter the target identity for the DRA handoff artifact.'
+        }
+        $summary = [string]$controls.DRASummaryTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($summary)) { $summary = $null } else { $summary = $summary.Trim() }
+        $requestRoot = [string]$controls.DRARequestRootTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($requestRoot)) { $requestRoot = $null } else { $requestRoot = $requestRoot.Trim() }
+        $parameters = $null
+        try {
+            $parameters = ConvertFrom-KNATGuiDRAParameters -Json ([string]$controls.DRAParametersTextBox.Text)
+        }
+        catch {
+            & $failInput $controls.DRAParametersTextBox $_.Exception.Message
+        }
+        return [pscustomobject]@{
+            RequestType      = $requestType
+            TargetObjectType = [string]$controls.DRATargetObjectTypeComboBox.SelectedItem.Tag
+            TargetIdentity   = $targetIdentity.Trim()
+            Summary          = $summary
+            Parameters       = $parameters
+            RequestRoot      = $requestRoot
+        }
+    }
+    # The GUI group-move workflow requires a change ticket and a reason. Validation always
+    # passes both, so they replace per-row CSV values and a cleared box can never fall back
+    # to a value from an earlier validation.
+    $getDraGroupMoveJustification = {
+        $ticketText = [string]$controls.DRAGroupMoveTicketTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($ticketText)) {
+            & $failInput $controls.DRAGroupMoveTicketTextBox 'Enter the change ticket for this group-move plan.'
+        }
+        $reasonText = [string]$controls.DRAGroupMoveReasonTextBox.Text
+        if ([string]::IsNullOrWhiteSpace($reasonText)) {
+            & $failInput $controls.DRAGroupMoveReasonTextBox 'Enter the reason for this group-move plan.'
+        }
+        return [pscustomobject]@{ Ticket = $ticketText.Trim(); Reason = $reasonText.Trim() }
+    }
+
+    $actionButtons = @(
+        $controls.SummaryButton, $controls.HealthButton, $controls.EndpointInventoryButton,
+        $controls.HealthAssessmentButton, $controls.HealthReportButton,
+        $controls.DirectorySearchButton,
+        $controls.DirectoryDetailButton, $controls.DirectoryMembershipButton, $controls.DirectoryCompareButton,
+        $controls.DirectoryReportButton, $controls.DiagnosticSnapshotButton, $controls.SupportBundleButton,
+        $controls.DRACheckModuleButton, $controls.DRAInstallModuleButton,
+        $controls.DRAQueryButton, $controls.DRACreateButton,
+        $controls.DRAGroupMoveBrowseButton,
+        $controls.DRAGroupMoveImportButton, $controls.DRAGroupMoveOfflineValidateButton,
+        $controls.DRAGroupMoveOnlineValidateButton, $controls.DRAGroupMoveWhatIfButton,
+        $controls.DRAGroupMoveExecuteButton, $controls.DRAGroupMoveRefreshOperationButton,
+        $controls.OperationsRefreshButton, $controls.OperationsDetailButton,
+        $controls.OperationsProgressButton, $controls.OperationsProgressHistoryButton,
+        $controls.OperationsResultsButton
+    )
+
+    # $runAction starts an action on the background worker and returns at once.
+    # -Action      the work body. It runs in the worker, in the KNAT module scope, and sees
+    #              only the -Variables passed to it plus $ActionPayload (a hashtable it can fill
+    #              for -OnComplete). It must not touch $controls or $state.
+    # -OnComplete  runs once on the window thread after the outcome is shown (also when showing
+    #              it failed), with the outcome and -Context. Use it for state that depends on
+    #              the result.
+    # -NotCancellable  for actions that write or submit; Cancel and Esc are unavailable and the
+    #              window cannot be closed until they finish.
+    $actionTimer = New-Object Windows.Threading.DispatcherTimer
+    $actionTimer.Interval = [TimeSpan]::FromMilliseconds(150)
+    $setBusy = {
+        param([bool]$Busy)
+        foreach ($button in $actionButtons) { $button.IsEnabled = (-not $Busy) }
+        $controls.ExportButton.IsEnabled = $false
+        $controls.ClearButton.IsEnabled = (-not $Busy)
+        $controls.ActionProgressBar.IsIndeterminate = $Busy
+        $controls.ActionProgressBar.Visibility = if ($Busy) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.CancelActionButton.Visibility = if ($Busy -and $state.ActionCancellable) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.CancelActionButton.IsEnabled = ($Busy -and $state.ActionCancellable)
+        $window.Cursor = if ($Busy) { [Windows.Input.Cursors]::AppStarting } else { $null }
+        # The workspace tab that started the action shows a busy dot (ItemStatus "Running").
+        if ($null -ne $state.BusyTab) {
+            $state.BusyTab.ClearValue([Windows.Automation.AutomationProperties]::ItemStatusProperty)
+            $state.BusyTab = $null
+        }
+        if ($Busy -and $null -ne $controls.WorkspaceTabControl.SelectedItem) {
+            $state.BusyTab = $controls.WorkspaceTabControl.SelectedItem
+            [Windows.Automation.AutomationProperties]::SetItemStatus($state.BusyTab, 'Running')
+        }
+        if (-not $Busy) {
+            $controls.DRACreateButton.IsEnabled = ($draEnabled -and $controls.DRARequestTypeComboBox.Items.Count -gt 0)
+            $controls.DRACheckModuleButton.IsEnabled = $draEnabled
+            $controls.DRAInstallModuleButton.IsEnabled = $draInstallPromptAllowed
+            $controls.DRAQueryButton.IsEnabled = $false
+            if ($null -ne $state.DRAProvider) { & $updateDraProviderStatus -Provider $state.DRAProvider }
+            & $refreshDraGroupMoveControls
+            & $refreshOperationControls
+            $controls.HealthReportButton.IsEnabled = ($state.LastHealthResults.Count -gt 0)
+            $controls.ExportButton.IsEnabled = ($state.LastResults.Count -gt 0)
+        }
+    }
+    # Shows an outcome, applies it, and always leaves the busy state. The run is marked finished
+    # first, so a failure while showing the result cannot leave the window refusing new actions.
+    # Showing and applying are guarded separately: OnComplete runs once even when showing the
+    # result fails, because it holds state such as a submitted group-move batch. Every error is
+    # reported in the status bar instead of escaping the WPF handler (an escaping error would
+    # end ShowDialog and the whole session).
+    $completeAction = {
+        param([Parameter(Mandatory)][object]$Outcome)
+        $actionTimer.Stop()
+        $actionName = [string]$state.ActionName
+        $onComplete = $state.ActionOnComplete
+        $context = $state.ActionContext
+        $startedAt = $state.ActionStartedAt
+        $state.ActionRunning = $false
+        $state.ActionOnComplete = $null
+        $state.ActionContext = $null
+        $state.CancelRequested = $false
+        $state.ActionCount++
+        $state.LastAction = $actionName
+        try {
+            $durationText = & $formatDuration (([datetimeoffset]::Now - $startedAt).TotalMilliseconds)
+            $timeText = [datetime]::Now.ToString('HH:mm:ss')
+            switch ([string]$Outcome.Status) {
+                'Completed' {
+                    $results = @($Outcome.Results)
+                    $notice = [string]$Outcome.Notice
+                    $summary = '{0}{1}{2} row(s){1}{3}{1}{4}' -f $actionName, $separator, $results.Count, $timeText, $durationText
+                    if ($results.Count -gt 0 -and -not [string]::IsNullOrWhiteSpace($notice)) { $summary = "$summary$($separator)see notice" }
+                    & $setResults -Value $results -DisplayRows @($Outcome.DisplayRows) -JsonText ([string]$Outcome.JsonText) -Summary $summary -Lead $actionName
+                    $historyMessage = if ([string]::IsNullOrWhiteSpace($notice)) { 'Action completed.' } else { "Action completed. $notice" }
+                    & $addHistory -Action $actionName -Status 'Completed' -RecordCount $results.Count -Message $historyMessage -Duration $durationText
+                    $statusMessage = "$actionName completed with $($results.Count) result(s) in $durationText."
+                    # A notice (warnings, truncation, incomplete results) marks the outcome Warn.
+                    $completedTone = 'Ok'
+                    if (-not [string]::IsNullOrWhiteSpace($notice)) {
+                        $statusMessage = "$statusMessage $notice"
+                        $completedTone = 'Warn'
+                    }
+                    & $writeStatus $statusMessage -Tone $completedTone -Lead $actionName
+                }
+                'Cancelled' {
+                    $message = [string]$Outcome.ErrorMessage
+                    & $addHistory -Action $actionName -Status 'Cancelled' -RecordCount 0 -Message $message -Duration $durationText
+                    $statusMessage = "$actionName was cancelled after $durationText. The previous results are still shown."
+                    if ($message -ne 'The action was cancelled.') { $statusMessage = "$statusMessage $message" }
+                    & $writeStatus $statusMessage -Tone Warn -Lead $actionName
+                }
+                default {
+                    $message = [string]$Outcome.ErrorMessage
+                    # Outcomes built outside the worker (it could not start, it failed, or its
+                    # result could not be read) carry no Results property.
+                    $errorRows = @()
+                    $resultsProperty = $Outcome.PSObject.Properties['Results']
+                    if ($null -ne $resultsProperty -and $null -ne $resultsProperty.Value) {
+                        $errorRows = @($resultsProperty.Value | Where-Object { $null -ne $_ })
+                    }
+                    if ($errorRows.Count -eq 0) {
+                        $errorRows = @([pscustomobject]@{ Action = $actionName; Status = 'Failed'; ErrorType = 'KNAT.GuiWorker'; ErrorMessage = $message })
+                    }
+                    & $setResults -Value $errorRows -Summary ('{0}{1}failed{1}{2}' -f $actionName, $separator, $timeText) -Lead $actionName
+                    $controls.ExportButton.IsEnabled = $false
+                    $state.LastResults = @()
+                    & $addHistory -Action $actionName -Status 'Failed' -RecordCount 0 -Message $message -Duration $durationText
+                    & $writeStatus "$actionName failed: $message" -Tone Bad -Lead $actionName
+                }
+            }
+        }
+        catch {
+            # Nothing is thrown from here, so OnComplete and the finally below always run.
+            $showMessage = "$actionName finished, but the window could not show the result: $($_.Exception.Message)"
+            try { & $writeStatus $showMessage -Tone Bad -Lead $actionName } catch { $null = $_ }
+        }
+        try {
+            if ($null -ne $onComplete) {
+                & $onComplete $Outcome $context
+            }
+        }
+        catch {
+            $applyMessage = "$actionName finished, but the window could not apply the result: $($_.Exception.Message)"
+            try { & $writeStatus $applyMessage -Tone Bad -Lead $actionName } catch { $null = $_ }
+        }
+        finally {
+            & $setBusy $false
+        }
+    }
+    $runAction = {
+        param(
+            [Parameter(Mandatory)][string]$ActionName,
+            [Parameter(Mandatory)][scriptblock]$Action,
+            [ValidateRange(0, 5000)][int]$DisplayLimit = 0,
+            [AllowNull()][hashtable]$Variables,
+            [AllowNull()][scriptblock]$OnComplete,
+            [AllowNull()][hashtable]$Context,
+            [switch]$NotCancellable
+        )
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first." -Lead ([string]$state.ActionName)
+            return
+        }
+        & $clearAllInvalid
+        $state.ActionRunning = $true
+        $state.ActionName = $ActionName
+        $state.ActionCancellable = (-not $NotCancellable)
+        $state.ActionStartedAt = [datetimeoffset]::Now
+        $state.ActionOnComplete = $OnComplete
+        $state.ActionContext = $Context
+        $state.ActionLastSecond = -1
+        $state.CancelRequested = $false
+        & $setBusy $true
+        $firstUse = ($null -eq $state.Worker)
+        $hint = if ($NotCancellable) { 'This action cannot be cancelled midway.' } else { 'Press Esc or Cancel to stop it.' }
+        $preparing = if ($firstUse) { ' Preparing the background worker.' } else { '' }
+        & $writeStatus "$ActionName is running. The window stays available. $hint$preparing" -Lead $ActionName
+        try {
+            if ($firstUse) {
+                $state.Worker = New-KNATGuiActionWorker -ModuleManifestPath $moduleManifestPath
+            }
+            Start-KNATGuiAction -Worker $state.Worker -ActionName $ActionName -Work $Action -Variables $Variables -DisplayLimit $DisplayLimit
+        }
+        catch {
+            $startMessage = $_.Exception.Message
+            Close-KNATGuiActionWorker -Worker $state.Worker
+            $state.Worker = $null
+            & $completeAction ([pscustomobject]@{ ActionName = $ActionName; Status = 'Failed'; ErrorMessage = "The background worker could not start: $startMessage" })
+            return
+        }
+        $actionTimer.Start()
+    }
+    $requestCancel = {
+        if (-not $state.ActionRunning -or -not $state.ActionCancellable -or $state.CancelRequested) { return }
+        $state.CancelRequested = $true
+        $controls.CancelActionButton.IsEnabled = $false
+        $null = Stop-KNATGuiAction -Worker $state.Worker
+        & $writeStatus "Cancelling $($state.ActionName)..."
+    }
+    $actionTimer.Add_Tick({
+        if (-not $state.ActionRunning -or $null -eq $state.Worker) {
+            $actionTimer.Stop()
+            return
+        }
+        $worker = $state.Worker
+        if ($null -ne $worker.AsyncResult -and $worker.AsyncResult.IsCompleted) {
+            $outcome = $null
+            try {
+                $outcome = Receive-KNATGuiAction -Worker $worker
+            }
+            catch {
+                $outcome = [pscustomobject]@{ ActionName = $state.ActionName; Status = 'Failed'; ErrorMessage = "The background worker result could not be read: $($_.Exception.Message)" }
+                Close-KNATGuiActionWorker -Worker $worker
+                $state.Worker = $null
+            }
+            & $completeAction $outcome
+            return
+        }
+        if ($state.CancelRequested -and $null -ne $worker.StopRequestedAt -and
+            ([datetimeoffset]::Now - $worker.StopRequestedAt).TotalSeconds -ge 5) {
+            # The pipeline did not stop (for example, a blocked remote call). Stop waiting,
+            # release the worker in the background, and use a new worker next time.
+            Close-KNATGuiActionWorker -Worker $worker
+            $state.Worker = $null
+            & $completeAction ([pscustomobject]@{ ActionName = $state.ActionName; Status = 'Cancelled'; ErrorMessage = 'The action did not stop within 5 seconds, so KNAT stopped waiting for it. A blocked remote call may still finish in the background; its result is discarded.' })
+            return
+        }
+        $seconds = [int][Math]::Floor(([datetimeoffset]::Now - $state.ActionStartedAt).TotalSeconds)
+        if ($seconds -ne $state.ActionLastSecond -and -not $state.CancelRequested) {
+            $state.ActionLastSecond = $seconds
+            if ($seconds -ge 1) {
+                $hint = if ($state.ActionCancellable) { 'Press Esc or Cancel to stop it.' } else { 'This action cannot be cancelled midway.' }
+                & $writeStatus "$($state.ActionName) is running ($seconds s). The window stays available. $hint" -Lead ([string]$state.ActionName)
+            }
+        }
+    })
+    $controls.CancelActionButton.Add_Click({ & $requestCancel })
+
+    $controls.SummaryButton.Add_Click({
+        $target = & $prepareInput 'Computer Summary' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $runAction 'Computer Summary' {
+            @(Get-KNATComputerSummary -InputObject @($target) -MaximumTargets 1)
+        } -Variables @{ target = $target }
+    })
+    $controls.HealthButton.Add_Click({
+        $target = & $prepareInput 'Health Assessment' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        $state.LastHealthResults = @()
+        & $runAction 'Health Assessment' {
+            $parameters = @{
+                InputObject    = @($target)
+                MaximumTargets = 1
+            }
+            if ($includeTaniumServerNames) {
+                $parameters.IncludeTaniumServerNames = $true
+            }
+            if ($includeSecurityManagementServerNames) {
+                $parameters.IncludeSecurityManagementServerNames = $true
+            }
+            @(Get-KNATHealthAssessment @parameters)
+        } -Variables @{
+            target                               = $target
+            includeTaniumServerNames             = [bool]$controls.TaniumServerCheckBox.IsChecked
+            includeSecurityManagementServerNames = [bool]$controls.SecurityServerCheckBox.IsChecked
+        } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed') {
+                $state.LastHealthResults = @($Outcome.RawResults | Where-Object {
+                    $null -eq $_.PSObject.Properties['Succeeded'] -or [bool]$_.Succeeded
+                })
+            }
+        }
+    })
+    $controls.HealthAssessmentButton.Add_Click({
+        $request = & $prepareInput 'Health Assessment' { & $getHealthRequest }
+        if ($null -eq $request) { return }
+        & $rememberTarget ([string]$request.Target)
+        $state.LastHealthResults = @()
+        & $runAction 'Health Assessment' {
+            $baseParameters = @{ InputObject=@($request.Target); MaximumTargets=1 }
+            $healthResults = @(switch ($request.Kind) {
+                'Endpoint' {
+                    $baseParameters.DiskWarningFreePercent = $request.DiskWarningFreePercent
+                    $baseParameters.DiskCriticalFreePercent = $request.DiskCriticalFreePercent
+                    Get-KNATEndpointHealth @baseParameters
+                }
+                'ConfigMgr' { Get-KNATConfigMgrClientHealth @baseParameters }
+                'Tanium' {
+                    if ($request.IncludeTaniumServerNames) { $baseParameters.IncludeServerNames = $true }
+                    Get-KNATTaniumClientHealth @baseParameters
+                }
+                'WindowsUpdate' {
+                    $baseParameters.MaximumHotFixes = $request.MaximumHotFixes
+                    Get-KNATWindowsUpdateStatus @baseParameters
+                }
+                'EndpointSecurity' {
+                    if ($request.IncludeSecurityManagementServerNames) { $baseParameters.IncludeManagementServerNames = $true }
+                    Get-KNATEndpointSecurityHealth @baseParameters
+                }
+                'WindowsBaseline' { Get-KNATWindowsBaseline @baseParameters }
+                'Consolidated' {
+                    $baseParameters.DiskWarningFreePercent = $request.DiskWarningFreePercent
+                    $baseParameters.DiskCriticalFreePercent = $request.DiskCriticalFreePercent
+                    $baseParameters.MaximumHotFixes = $request.MaximumHotFixes
+                    if ($request.IncludeTaniumServerNames) { $baseParameters.IncludeTaniumServerNames = $true }
+                    if ($request.IncludeSecurityManagementServerNames) { $baseParameters.IncludeSecurityManagementServerNames = $true }
+                    Get-KNATHealthAssessment @baseParameters
+                }
+                default { throw "Unsupported health assessment kind: $($request.Kind)" }
+            })
+            $healthResults
+        } -Variables @{ request = $request } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed') {
+                $state.LastHealthResults = @($Outcome.RawResults | Where-Object {
+                    $null -eq $_.PSObject.Properties['Succeeded'] -or [bool]$_.Succeeded
+                })
+            }
+        }
+    })
+    $controls.HealthReportButton.Add_Click({
+        $report = & $prepareInput 'Write Health Report' { & $getHealthReportRequest }
+        if ($null -eq $report) { return }
+        & $runAction 'Write Health Report' {
+            $parameters = @{
+                InputObject = $healthResults
+                Path        = $report.Path
+                Format      = $report.Format
+            }
+            if ($report.CreateDirectory) { $parameters.CreateDirectory = $true }
+            if ($report.Force) { $parameters.Force = $true }
+            @(Export-KNATHealthReport @parameters)
+        } -Variables @{ report = $report; healthResults = @($state.LastHealthResults) } -NotCancellable -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $state.LastResults.Count -gt 0) { $state.ExportCount++ }
+        }
+    })
+    $controls.EndpointInventoryButton.Add_Click({
+        $request = & $prepareInput 'Endpoint Inventory' { & $getEndpointInventory }
+        if ($null -eq $request) { return }
+        $target = & $prepareInput 'Endpoint Inventory' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $runAction 'Endpoint Inventory' {
+            $baseParameters = @{ InputObject=@($target); MaximumTargets=1 }
+            switch ($request.Kind) {
+                'OperatingSystem' { @(Get-KNATOperatingSystemInventory @baseParameters) }
+                'Hardware' { @(Get-KNATHardwareInventory @baseParameters) }
+                'Network' { @(Get-KNATNetworkInventory @baseParameters) }
+                'Session' { @(Get-KNATSession @baseParameters) }
+                'PendingRestart' { @(Test-KNATPendingRestart @baseParameters) }
+                'InstalledSoftware' {
+                    if ($request.IncludeUpdates) { $baseParameters.IncludeUpdates = $true }
+                    if ($request.IncludeSystemComponents) { $baseParameters.IncludeSystemComponents = $true }
+                    @(Get-KNATInstalledSoftware @baseParameters)
+                }
+                'Process' {
+                    if ($request.FilterValues.Count -gt 0) { $baseParameters.Name = $request.FilterValues }
+                    if ($request.IncludeOwner) { $baseParameters.IncludeOwner = $true }
+                    if ($request.IncludeCommandLine) { $baseParameters.IncludeCommandLine = $true }
+                    @(Get-KNATProcess @baseParameters)
+                }
+                'Service' {
+                    if ($request.FilterValues.Count -gt 0) { $baseParameters.Name = $request.FilterValues }
+                    if ($request.AutomaticNotRunning) { $baseParameters.AutomaticNotRunning = $true }
+                    @(Get-KNATService @baseParameters)
+                }
+                'NetworkConnection' {
+                    $baseParameters.Protocol = $request.Protocol
+                    $baseParameters.MaxRecords = $request.ResultLimit
+                    if ($request.IncludeOwner) { $baseParameters.IncludeOwner = $true }
+                    @(Get-KNATNetworkConnection @baseParameters)
+                }
+                'Printer' {
+                    if ($request.FilterValues.Count -gt 0) { $baseParameters.Name = $request.FilterValues }
+                    @(Get-KNATPrinter @baseParameters)
+                }
+                'PrintJob' {
+                    if ($request.FilterValues.Count -gt 0) { $baseParameters.PrinterName = $request.FilterValues }
+                    @(Get-KNATPrintJob @baseParameters)
+                }
+                'BitLocker' { @(Get-KNATBitLockerStatus @baseParameters) }
+                'LogonEvent' {
+                    $baseParameters.StartTime = [datetime]::Now.AddDays(-1 * $request.LookbackDays)
+                    $baseParameters.EndTime = [datetime]::Now
+                    $baseParameters.MaxEvents = $request.ResultLimit
+                    if ($request.FilterValues.Count -gt 0) { $baseParameters.EventType = $request.FilterValues }
+                    if ($request.InteractiveOnly) { $baseParameters.InteractiveOnly = $true }
+                    @(Get-KNATLogonEvent @baseParameters)
+                }
+                'WindowsUpdateEvent' {
+                    $eventIds = New-Object 'System.Collections.Generic.List[int]'
+                    foreach ($eventIdText in $request.FilterValues) {
+                        $eventIds.Add([int]$eventIdText)
+                    }
+                    $baseParameters.StartTime = [datetime]::Now.AddDays(-1 * $request.LookbackDays)
+                    $baseParameters.EndTime = [datetime]::Now
+                    $baseParameters.MaxEvents = $request.ResultLimit
+                    if ($eventIds.Count -gt 0) { $baseParameters.Id = $eventIds.ToArray() }
+                    @(Get-KNATWindowsUpdateEvent @baseParameters)
+                }
+                default { throw "Unsupported endpoint inventory view: $($request.Kind)" }
+            }
+        } -DisplayLimit $request.ResultLimit -Variables @{ request = $request; target = $target }
+    })
+    $controls.DirectorySearchButton.Add_Click({
+        $search = & $prepareInput 'Directory Search' { & $getDirectorySearch }
+        if ($null -eq $search) { return }
+        & $runAction 'Directory Search' {
+            switch ($search.ObjectType) {
+                'User' {
+                    @(Find-KNATADUser -DisplayName $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                }
+                'Computer' {
+                    @(Find-KNATADComputer -Name $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                }
+                'Group' {
+                    @(Find-KNATADGroup -Name $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                }
+                default {
+                    throw "Unsupported directory object type: $($search.ObjectType)"
+                }
+            }
+        } -Variables @{ search = $search; Configuration = $Configuration }
+    })
+
+    $controls.DirectoryDetailButton.Add_Click({
+        $tool = & $prepareInput 'Directory Object Detail' { & $getDirectoryTool }
+        if ($null -eq $tool) { return }
+        & $runAction 'Directory Object Detail' {
+            switch ($tool.ObjectType) {
+                'User' {
+                    @(Get-KNATADUserDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                }
+                'Computer' {
+                    @(Get-KNATADComputerDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                }
+                'Group' {
+                    @(Get-KNATADGroupDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                }
+                default {
+                    throw "Unsupported directory object type: $($tool.ObjectType)"
+                }
+            }
+        } -Variables @{ tool = $tool; Configuration = $Configuration }
+    })
+    $controls.DirectoryMembershipButton.Add_Click({
+        $tool = & $prepareInput 'Directory Membership' {
+            $membershipTool = & $getDirectoryTool
+            if ($membershipTool.ObjectType -eq 'Group' -and $membershipTool.MembershipMode -eq 'Both') {
+                & $failInput $controls.DirectoryMembershipModeComboBox 'Group member enumeration supports Direct or Transitive mode, not Both.'
+            }
+            $membershipTool
+        }
+        if ($null -eq $tool) { return }
+        & $runAction 'Directory Membership' {
+            if ($tool.ObjectType -eq 'Group') {
+                @(Get-KNATADGroupMember -Identity $tool.Identity -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -Configuration $Configuration)
+            }
+            else {
+                @(Get-KNATADGroupMembership -Identity $tool.Identity -ObjectType $tool.ObjectType -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -Configuration $Configuration)
+            }
+        } -Variables @{ tool = $tool; Configuration = $Configuration }
+    })
+    $controls.DirectoryCompareButton.Add_Click({
+        $tool = & $prepareInput 'Directory Membership Comparison' {
+            $compareTool = & $getDirectoryTool
+            if ($compareTool.ObjectType -eq 'Group') {
+                & $failInput $controls.DirectoryToolObjectTypeComboBox 'Group membership comparison is not supported. Select User or Computer.'
+            }
+            if ([string]::IsNullOrWhiteSpace($compareTool.DifferenceIdentity)) {
+                & $failInput $controls.DirectoryDifferenceIdentityTextBox 'Enter a comparison identity for membership comparison.'
+            }
+            $compareTool
+        }
+        if ($null -eq $tool) { return }
+        & $runAction 'Directory Membership Comparison' {
+            @(Compare-KNATADGroupMembership `
+                -ReferenceIdentity $tool.Identity `
+                -DifferenceIdentity $tool.DifferenceIdentity `
+                -ObjectType $tool.ObjectType `
+                -MembershipMode $tool.MembershipMode `
+                -ResultLimit $tool.ResultLimit `
+                -Configuration $Configuration)
+        } -Variables @{ tool = $tool; Configuration = $Configuration }
+    })
+    $controls.DirectoryReportButton.Add_Click({
+        $report = & $prepareInput 'Directory Report' { & $getDirectoryReport }
+        if ($null -eq $report) { return }
+        & $runAction 'Directory Report' {
+            switch ($report.ReportKind) {
+                'OrganizationalUnit' {
+                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    if ($null -ne $report.Query) { $parameters.Name = $report.Query }
+                    @(Get-KNATADOrganizationalUnit @parameters)
+                }
+                'DisabledAccount' {
+                    @(Get-KNATADAccountReport -ObjectType $report.ObjectType -ReportType Disabled -ResultLimit $report.ResultLimit -Configuration $Configuration)
+                }
+                'StaleAccount' {
+                    $parameters = @{
+                        ObjectType=$report.ObjectType; ReportType='Stale'; InactiveDays=$report.InactiveDays
+                        ResultLimit=$report.ResultLimit; Configuration=$Configuration
+                    }
+                    if ($report.IncludeNeverLoggedOn) { $parameters.IncludeNeverLoggedOn = $true }
+                    if ($report.IncludeDisabled) { $parameters.IncludeDisabled = $true }
+                    @(Get-KNATADAccountReport @parameters)
+                }
+                'AdministrativeAccount' {
+                    $parameters = @{ DetectionMode='Either'; MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    if ($null -ne $report.Query) { $parameters.SearchText = $report.Query }
+                    @(Find-KNATADAdministrativeAccount @parameters)
+                }
+                'OrganizationalMailbox' {
+                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    if ($null -ne $report.Query) { $parameters.DisplayName = $report.Query }
+                    @(Find-KNATADOrganizationalMailbox @parameters)
+                }
+                default {
+                    throw "Unsupported directory report kind: $($report.ReportKind)"
+                }
+            }
+        } -Variables @{ report = $report; Configuration = $Configuration }
+    })
+    $controls.DiagnosticSnapshotButton.Add_Click({
+        & $runAction 'Local Diagnostics' {
+            @(Get-KNATDiagnosticSnapshot -Configuration $Configuration)
+        } -Variables @{ Configuration = $Configuration } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed') {
+                $controls.DiagnosticStatusText.Text = "Last snapshot at $([datetime]::Now.ToString('HH:mm:ss')). The snapshot is in the Table and JSON views below."
+            }
+        }
+    })
+    $controls.SupportBundleButton.Add_Click({
+        $bundlePath = & $prepareInput 'Create Support Bundle' {
+            $bundlePathText = [string]$controls.SupportBundlePathTextBox.Text
+            if ([string]::IsNullOrWhiteSpace($bundlePathText)) {
+                & $failInput $controls.SupportBundlePathTextBox 'Enter a local support-bundle ZIP path.'
+            }
+            $bundlePathText.Trim()
+        }
+        if ($null -eq $bundlePath) { return }
+        & $runAction 'Create Support Bundle' {
+            $parameters = @{
+                Path          = $bundlePath
+                Configuration = $Configuration
+                Confirm       = $false
+            }
+            if ($includeLogs) { $parameters.IncludeLogs = $true }
+            if ($includeConfiguration) { $parameters.IncludeConfiguration = $true }
+            if ($createDirectory) { $parameters.CreateDirectory = $true }
+            if ($overwrite) { $parameters.Force = $true }
+            @(Export-KNATSupportBundle @parameters)
+        } -Variables @{
+            bundlePath           = $bundlePath
+            Configuration        = $Configuration
+            includeLogs          = [bool]$controls.SupportIncludeLogsCheckBox.IsChecked
+            includeConfiguration = [bool]$controls.SupportIncludeConfigurationCheckBox.IsChecked
+            createDirectory      = [bool]$controls.SupportCreateDirectoryCheckBox.IsChecked
+            overwrite            = [bool]$controls.SupportOverwriteCheckBox.IsChecked
+        } -NotCancellable -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $state.LastResults.Count -gt 0) { $state.ExportCount++ }
+        }
+    })
+    # The SupportIncludeLogsCheckBox and SupportIncludeConfigurationCheckBox opt-ins are read
+    # above when the bundle starts; nothing is included unless the operator ticks them.
+
+    $getOperationListRequest = {
+        ConvertFrom-KNATGuiOperationRequest `
+            -OperationRootText ([string]$controls.OperationsRootTextBox.Text) `
+            -TailText ([string]$controls.OperationsTailTextBox.Text) `
+            -FunctionText ([string]$controls.OperationsFunctionTextBox.Text) `
+            -StatusText ([string]$controls.OperationsStatusComboBox.SelectedItem.Tag)
+    }
+    $getSelectedOperationRequest = {
+        ConvertFrom-KNATGuiOperationRequest `
+            -OperationRootText ([string]$controls.OperationsRootTextBox.Text) `
+            -TailText ([string]$controls.OperationsTailTextBox.Text) `
+            -OperationIdText ([string]$controls.OperationsOperationIdTextBox.Text) `
+            -RequireOperationId
+    }
+    # Maps an Operations request message to the field it is about.
+    $operationsInputControl = {
+        param([string]$Message)
+        if ($Message -match 'Row limit') { return $controls.OperationsTailTextBox }
+        if ($Message -match 'Function filter') { return $controls.OperationsFunctionTextBox }
+        if ($Message -match 'Status filter') { return $controls.OperationsStatusComboBox }
+        if ($Message -match 'Operation ID|Select an operation') { return $controls.OperationsOperationIdTextBox }
+        return $controls.OperationsRootTextBox
+    }
+    $prepareOperationsRequest = {
+        param([Parameter(Mandatory)][string]$ActionName, [Parameter(Mandatory)][scriptblock]$Build)
+        & $prepareInput $ActionName {
+            try {
+                & $Build
+            }
+            catch {
+                $operationsMessage = $_.Exception.Message
+                & $failInput (& $operationsInputControl $operationsMessage) $operationsMessage
+            }
+        }
+    }
+    $controls.OperationsRefreshButton.Add_Click({
+        $operationListRequest = & $prepareOperationsRequest 'List Operations' $getOperationListRequest
+        if ($null -eq $operationListRequest) { return }
+        & $runAction 'List Operations' {
+            $operationList = Get-KNATGuiOperationList -Request $operationListRequest
+            $ActionPayload.OperationList = $operationList
+            $operationList
+        } -DisplayLimit $operationListRequest.Tail -Variables @{ operationListRequest = $operationListRequest } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -ne 'Completed') {
+                if ($Outcome.Status -eq 'Failed') {
+                    $state.OperationRows = @()
+                    $controls.OperationsDataGrid.ItemsSource = $null
+                    $controls.OperationsStatusText.Text = 'The operation list could not be read. See the status bar and the Table view.'
+                }
+                return
+            }
+            $operationList = $Outcome.Payload['OperationList']
+            $state.OperationRows = @($operationList.Items)
+            $controls.OperationsDataGrid.ItemsSource = $null
+            $controls.OperationsDataGrid.ItemsSource = @($state.OperationRows)
+            $truncatedText = if ([bool]$operationList.Truncated) { ' The row limit was reached; older records are not listed.' } else { '' }
+            $controls.OperationsStatusText.Text = "Listed $($state.OperationRows.Count) operation(s) from $($operationList.OperationRoot).$truncatedText Select a row, then choose Show Detail, Current Progress, Progress History, or Target Results to read it."
+        }
+    })
+    $controls.OperationsDataGrid.Add_SelectionChanged({
+        $selectedOperation = $controls.OperationsDataGrid.SelectedItem
+        if ($null -eq $selectedOperation -or $null -eq $selectedOperation.PSObject.Properties['OperationId']) {
+            return
+        }
+        $controls.OperationsOperationIdTextBox.Text = [string]$selectedOperation.OperationId
+        & $refreshOperationControls
+        $controls.OperationsStatusText.Text = "Selected operation $([string]$selectedOperation.OperationId). Choose Show Detail, Current Progress, Progress History, or Target Results to read it."
+    })
+    $controls.OperationsOperationIdTextBox.Add_TextChanged({ & $refreshOperationControls })
+    $controls.OperationsDetailButton.Add_Click({
+        $selectedOperationRequest = & $prepareOperationsRequest 'Operation Detail' $getSelectedOperationRequest
+        if ($null -eq $selectedOperationRequest) { return }
+        & $runAction 'Operation Detail' {
+            @(Get-KNATGuiOperationDetail -Request $selectedOperationRequest)
+        } -Variables @{ selectedOperationRequest = $selectedOperationRequest }
+    })
+    $controls.OperationsProgressButton.Add_Click({
+        $selectedOperationRequest = & $prepareOperationsRequest 'Operation Progress' $getSelectedOperationRequest
+        if ($null -eq $selectedOperationRequest) { return }
+        & $runAction 'Operation Progress' {
+            @(Get-KNATGuiOperationProgress -Request $selectedOperationRequest)
+        } -Variables @{ selectedOperationRequest = $selectedOperationRequest }
+    })
+    $controls.OperationsProgressHistoryButton.Add_Click({
+        $selectedOperationRequest = & $prepareOperationsRequest 'Operation Progress History' $getSelectedOperationRequest
+        if ($null -eq $selectedOperationRequest) { return }
+        & $runAction 'Operation Progress History' {
+            @(Get-KNATGuiOperationProgress -Request $selectedOperationRequest -History)
+        } -DisplayLimit $selectedOperationRequest.Tail -Variables @{ selectedOperationRequest = $selectedOperationRequest }
+    })
+    $controls.OperationsResultsButton.Add_Click({
+        $selectedOperationRequest = & $prepareOperationsRequest 'Operation Target Results' $getSelectedOperationRequest
+        if ($null -eq $selectedOperationRequest) { return }
+        & $runAction 'Operation Target Results' {
+            @(Get-KNATGuiOperationResult -Request $selectedOperationRequest)
+        } -DisplayLimit $selectedOperationRequest.Tail -Variables @{ selectedOperationRequest = $selectedOperationRequest }
+    })
+
+    # DRA provider checks and queries run in the worker, so the vendor module is imported in
+    # the same runspace that later queries it. The installer prompt stays on the window thread.
+    $applyDraProviderOutcome = {
+        param($Outcome, $Context)
+        if ($Outcome.Status -ne 'Completed' -or -not $Outcome.Payload.ContainsKey('Provider')) { return }
+        $provider = $Outcome.Payload['Provider']
+        & $updateDraProviderStatus -Provider $provider
+        if ($provider.Ready) {
+            if ($Context.Action -eq 'Check') {
+                & $writeStatus 'DRA PowerShell Extensions are ready for read-only queries.'
+            }
+        }
+        elseif ($provider.InstallerRequired) {
+            & $promptDraInstall
+        }
+        else {
+            & $writeStatus $provider.Reason
+        }
+    }
+    $controls.DRACheckModuleButton.Add_Click({
+        & $runAction 'Check DRA Module' {
+            $provider = Get-KNATDRAProvider -Import
+            $ActionPayload.Provider = $provider
+            @($provider)
+        } -OnComplete $applyDraProviderOutcome -Context @{ Action = 'Check' }
+    })
+    $controls.DRAInstallModuleButton.Add_Click({
+        & $promptDraInstall
+    })
+    $controls.DRAQueryButton.Add_Click({
+        $request = & $prepareInput 'DRA Read-only Query' { & $getDraQuery }
+        if ($null -eq $request) { return }
+        & $runAction 'DRA Read-only Query' {
+            $provider = Get-KNATDRAProvider -Import
+            $ActionPayload.Provider = $provider
+            if (-not $provider.Ready) {
+                return
+            }
+            $parameters = @{
+                ObjectType=$request.ObjectType; Identity=$request.Identity; Domain=$request.Domain
+                Attribute=$request.Attribute; TimeoutSeconds=$request.TimeoutSeconds
+                VisiblePropertiesOnly=$request.VisiblePropertiesOnly; Configuration=$Configuration
+            }
+            if ($null -ne $request.DRARestServer) { $parameters.DRARestServer = $request.DRARestServer }
+            @(Get-KNATDRAObject @parameters)
+        } -Variables @{ request = $request; Configuration = $Configuration } -OnComplete $applyDraProviderOutcome -Context @{ Action = 'Query' }
+    })
+
+    # Group-move readiness is invalidated by any change to path, ticket, or reason. Because
+    # validation now runs in the background, every change also advances a generation counter;
+    # a validation that finishes after an edit leaves the plan marked dirty. A changed path
+    # also unbinds the plan ($draPlanMatchesPath), so only a new import makes it usable again.
+    $invalidateDraGroupMoveValidation = {
+        param([string]$Message)
+        $state.DRAGroupMoveInputGeneration++
+        if ($null -ne $state.DRAGroupMovePlan) {
+            $state.DRAGroupMoveInputsDirty = $true
+            $controls.DRAGroupMoveConfirmationTextBox.Text = ''
+            $controls.DRAGroupMoveStatusText.Text = $Message
+            & $refreshDraGroupMoveControls
+        }
+    }
+    $controls.DRAGroupMovePathTextBox.Add_TextChanged({
+        & $invalidateDraGroupMoveValidation 'The plan path changed after import or validation. Re-import the plan before preview or execution.'
+    })
+    $controls.DRAGroupMoveTicketTextBox.Add_TextChanged({ & $invalidateDraGroupMoveValidation 'Ticket or reason changed. Re-run validation before preview or execution.' })
+    $controls.DRAGroupMoveReasonTextBox.Add_TextChanged({ & $invalidateDraGroupMoveValidation 'Ticket or reason changed. Re-run validation before preview or execution.' })
+    $applyDraValidationGeneration = {
+        param($Context)
+        if ($state.DRAGroupMoveInputGeneration -ne [int]$Context.Generation) {
+            $state.DRAGroupMoveInputsDirty = $true
+            $controls.DRAGroupMoveConfirmationTextBox.Text = ''
+            $controls.DRAGroupMoveStatusText.Text = if (& $draPlanMatchesPath) {
+                'The plan path, ticket, or reason changed while validation was running. Re-run validation before preview or execution.'
+            }
+            else {
+                'The plan path changed while the action was running. Select Import to re-import the plan.'
+            }
+            return $false
+        }
+        $state.DRAGroupMoveInputsDirty = $false
+        return $true
+    }
+    $controls.DRAGroupMoveBrowseButton.Add_Click({
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first." -Lead ([string]$state.ActionName)
+            return
+        }
+        $dialog = New-Object Microsoft.Win32.OpenFileDialog
+        $dialog.Title = 'Select DRA group-move CSV plan'
+        $dialog.Filter = 'CSV document (*.csv)|*.csv'
+        $dialog.Multiselect = $false
+        if ($dialog.ShowDialog($window) -eq $true) {
+            $controls.DRAGroupMovePathTextBox.Text = $dialog.FileName
+            & $writeStatus 'Selected a local DRA group-move CSV plan. Select Import to perform offline structural validation.'
+        }
+    })
+    $controls.DRAGroupMoveImportButton.Add_Click({
+        # Checked before anything is reset, so a refused import keeps the current plan and
+        # operation ID.
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first." -Lead ([string]$state.ActionName)
+            return
+        }
+        $path = & $prepareInput 'Import DRA Group-Move Plan' {
+            $planPathText = [string]$controls.DRAGroupMovePathTextBox.Text
+            if ([string]::IsNullOrWhiteSpace($planPathText)) {
+                & $failInput $controls.DRAGroupMovePathTextBox 'Select a local DRA group-move CSV plan.'
+            }
+            $planPathText.Trim()
+        }
+        $state.DRAGroupMovePlan = $null
+        $state.DRAGroupMovePlanPathText = $null
+        $state.DRAGroupMoveImportedPlan = $null
+        $state.DRAGroupMoveExecuted = $false
+        $state.DRAGroupMoveInputsDirty = $false
+        $state.DRAGroupMoveOperationId = $null
+        $controls.DRAGroupMoveOperationIdTextBox.Text = ''
+        $controls.DRAGroupMoveConfirmationTextBox.Text = ''
+        if ($null -eq $path) {
+            & $refreshDraGroupMoveControls
+            return
+        }
+        & $runAction 'Import DRA Group-Move Plan' {
+            $plan = Import-KNATDRAGroupMovePlan -Path $path
+            $ActionPayload.Plan = $plan
+            @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $plan)
+        } -Variables @{ path = $path } -Context @{ Generation = $state.DRAGroupMoveInputGeneration; PathText = $path } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
+                if (([string]$controls.DRAGroupMovePathTextBox.Text).Trim() -cne [string]$Context.PathText) {
+                    $controls.DRAGroupMoveStatusText.Text = 'The plan path changed while the plan was importing. Select Import again.'
+                }
+                else {
+                    $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
+                    $state.DRAGroupMoveImportedPlan = $Outcome.Payload['Plan']
+                    $state.DRAGroupMovePlanPathText = [string]$Context.PathText
+                    $controls.DRAGroupMoveStatusText.Text = "Imported plan $($state.DRAGroupMovePlan.PlanId): $($state.DRAGroupMovePlan.RowCount) row(s), $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.NoOpCount) no-op."
+                    $null = & $applyDraValidationGeneration $Context
+                }
+            }
+            & $refreshDraGroupMoveControls
+        }
+    })
+    # Plan-level validation errors (DRA disabled, provider not ready, too many rows) belong to no
+    # row, so the group-move status shows them.
+    $getDraPlanErrorText = {
+        param([AllowNull()][object]$Plan)
+        if ($null -eq $Plan) { return '' }
+        $errorsProperty = $Plan.PSObject.Properties['ValidationErrors']
+        if ($null -eq $errorsProperty -or $null -eq $errorsProperty.Value) { return '' }
+        return ((@($errorsProperty.Value) | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) } | ForEach-Object { ([string]$_).Trim() }) -join ' ')
+    }
+    # Both validations start from the imported plan, never from an earlier validation, so the
+    # CSV values and import-time errors are the only carry-over.
+    $controls.DRAGroupMoveOfflineValidateButton.Add_Click({
+        if (-not (& $draPlanMatchesPath)) { & $writeStatus 'Import the DRA group-move plan shown in the path box first.' -Tone Warn; return }
+        $justification = & $prepareInput 'Validate DRA Group-Move Plan Offline' $getDraGroupMoveJustification
+        if ($null -eq $justification) { return }
+        & $runAction 'Validate DRA Group-Move Plan Offline' {
+            $validatedPlan = Test-KNATDRAGroupMovePlan -Plan $plan -Ticket $ticket -Reason $reason -Configuration $Configuration
+            $ActionPayload.Plan = $validatedPlan
+            @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $validatedPlan)
+        } -Variables @{
+            plan = $state.DRAGroupMoveImportedPlan; Configuration = $Configuration
+            ticket = [string]$justification.Ticket; reason = [string]$justification.Reason
+        } -Context @{ Generation = $state.DRAGroupMoveInputGeneration } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
+                $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
+                if (& $applyDraValidationGeneration $Context) {
+                    $statusText = "Offline validation complete: $($state.DRAGroupMovePlan.ValidCount) valid, $($state.DRAGroupMovePlan.InvalidCount) invalid, $($state.DRAGroupMovePlan.EligibleCount) eligible. Online validation is still required for execution."
+                    $planErrorText = & $getDraPlanErrorText $state.DRAGroupMovePlan
+                    if (-not [string]::IsNullOrWhiteSpace($planErrorText)) { $statusText = "$statusText Plan-level errors: $planErrorText" }
+                    $controls.DRAGroupMoveStatusText.Text = $statusText
+                }
+            }
+            & $refreshDraGroupMoveControls
+        }
+    })
+    $controls.DRAGroupMoveOnlineValidateButton.Add_Click({
+        if (-not (& $draPlanMatchesPath)) { & $writeStatus 'Import the DRA group-move plan shown in the path box first.' -Tone Warn; return }
+        $justification = & $prepareInput 'Validate DRA Group-Move Plan Online' $getDraGroupMoveJustification
+        if ($null -eq $justification) { return }
+        & $runAction 'Validate DRA Group-Move Plan Online' {
+            $validatedPlan = Test-KNATDRAGroupMovePlan -Plan $plan -Online -Ticket $ticket -Reason $reason -Configuration $Configuration
+            $ActionPayload.Plan = $validatedPlan
+            @(ConvertTo-KNATGuiDRAGroupMovePlanRow -Plan $validatedPlan)
+        } -Variables @{
+            plan = $state.DRAGroupMoveImportedPlan; Configuration = $Configuration
+            ticket = [string]$justification.Ticket; reason = [string]$justification.Reason
+        } -Context @{ Generation = $state.DRAGroupMoveInputGeneration } -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $Outcome.Payload.ContainsKey('Plan')) {
+                $state.DRAGroupMovePlan = $Outcome.Payload['Plan']
+                if (& $applyDraValidationGeneration $Context) {
+                    if ([bool]$state.DRAGroupMovePlan.ReadyForExecution) {
+                        $phrase = Get-KNATGuiDRAGroupMoveConfirmationText -Plan $state.DRAGroupMovePlan
+                        $controls.DRAGroupMoveStatusText.Text = "Online validation passed for $($state.DRAGroupMovePlan.EligibleCount) move(s). For actual execution, type exactly: $phrase"
+                    }
+                    else {
+                        $planErrorText = & $getDraPlanErrorText $state.DRAGroupMovePlan
+                        $reasonText = if ([string]::IsNullOrWhiteSpace($planErrorText)) { 'Review the row validation errors.' } else { "Plan-level reasons: $planErrorText" }
+                        $statusText = "Online validation did not authorize execution. Invalid rows: $($state.DRAGroupMovePlan.InvalidCount). $reasonText"
+                        $controls.DRAGroupMoveStatusText.Text = $statusText
+                        & $writeStatus $statusText -Tone Warn
+                    }
+                }
+            }
+            & $refreshDraGroupMoveControls
+        }
+    })
+    $controls.DRAGroupMoveWhatIfButton.Add_Click({
+        if (-not (& $draPlanReadyForExecution)) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
+        & $runAction 'Preview DRA Group Moves (-WhatIf)' {
+            @(Invoke-KNATDRAGroupMove -Plan $plan -Configuration $Configuration -WhatIf -Confirm:$false)
+        } -Variables @{ plan = $state.DRAGroupMovePlan; Configuration = $Configuration } -NotCancellable -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed' -and $state.LastResults.Count -gt 0) {
+                $controls.DRAGroupMoveStatusText.Text = 'WhatIf preview completed. No group move was submitted. Re-run online validation if the plan, ticket, reason, configuration, or DRA environment changes.'
+            }
+            else {
+                $controls.DRAGroupMoveStatusText.Text = 'WhatIf preview did not complete. Review the failure status and re-run online validation before retrying.'
+            }
+            & $refreshDraGroupMoveControls
+        }
+    })
+    $controls.DRAGroupMoveExecuteButton.Add_Click({
+        if ($state.DRAGroupMoveExecuted) { & $writeStatus 'This plan was already submitted for execution. Import and validate the plan again before another execution.' -Tone Warn; return }
+        if (-not (& $draPlanReadyForExecution)) { & $writeStatus 'A current online-validated plan with unchanged path, ticket, and reason is required.'; return }
+        if (-not (Test-KNATGuiDRAGroupMoveConfirmation -Plan $state.DRAGroupMovePlan -ConfirmationText ([string]$controls.DRAGroupMoveConfirmationTextBox.Text))) {
+            $expected = Get-KNATGuiDRAGroupMoveConfirmationText -Plan $state.DRAGroupMovePlan
+            & $writeStatus "Execution blocked. Type the exact case-sensitive confirmation phrase: $expected" -Tone Warn
+            return
+        }
+        $confirmation = [Windows.MessageBox]::Show(
+            $window,
+            "Submit $($state.DRAGroupMovePlan.EligibleCount) DRA group move(s)? KNAT will execute sequentially, will not retry a submitted move, and will not automatically roll back. Continue?",
+            'Confirm DRA Group Moves',
+            [Windows.MessageBoxButton]::YesNo,
+            [Windows.MessageBoxImage]::Warning
+        )
+        if ($confirmation -ne [Windows.MessageBoxResult]::Yes) { & $writeStatus 'DRA group-move execution canceled. No move was submitted.'; return }
+        if ($state.ActionRunning) {
+            & $writeStatus "$($state.ActionName) is still running. Wait for it to finish or cancel it first. No move was submitted." -Lead ([string]$state.ActionName)
+            return
+        }
+        # Defence in depth: the plan counts as executed and the typed phrase is cleared as soon
+        # as the batch is handed to the worker, not only when OnComplete runs, so Execute cannot
+        # come back on for the same plan. Only a new import resets this.
+        $state.DRAGroupMoveExecuted = $true
+        $controls.DRAGroupMoveConfirmationTextBox.Text = ''
+        & $runAction 'Execute DRA Group Moves' {
+            $moveResults = @(Invoke-KNATDRAGroupMove -Plan $plan -Configuration $Configuration -Confirm:$false)
+            $moveResults
+        } -Variables @{ plan = $state.DRAGroupMovePlan; Configuration = $Configuration } -NotCancellable -OnComplete {
+            param($Outcome, $Context)
+            if ($Outcome.Status -eq 'Completed') {
+                $moveResults = @($Outcome.RawResults)
+                if ($moveResults.Count -gt 0 -and $null -ne $moveResults[0].OperationId) {
+                    $state.DRAGroupMoveOperationId = [guid]$moveResults[0].OperationId
+                    $controls.DRAGroupMoveOperationIdTextBox.Text = $state.DRAGroupMoveOperationId.ToString('D')
+                }
+                $state.DRAGroupMoveExecuted = $true
+                $controls.DRAGroupMoveStatusText.Text = 'Execution attempt completed. Review every per-row status. MovedVerificationFailed and SubmissionFailedOrUnknown require operator investigation. After a SubmissionFailedOrUnknown row KNAT submits no further rows and records them as NotSubmitted. KNAT performs no automatic retry or rollback.'
+            }
+            else {
+                $controls.DRAGroupMoveStatusText.Text = 'Execution did not start or complete. Review the failure status; no automatic retry was attempted. Import and validate the plan again before another execution.'
+            }
+            & $refreshDraGroupMoveControls
+        }
+    })
+    $controls.DRAGroupMoveRefreshOperationButton.Add_Click({
+        if ($null -eq $state.DRAGroupMoveOperationId) { & $writeStatus 'No submitted GUI group-move operation is available to refresh.'; return }
+        & $runAction 'Refresh DRA Group-Move Operation' {
+            # A reader warning (an incomplete final JSONL line it skipped) goes to the GUI
+            # notice; in the worker it would otherwise reach no one.
+            $operationWarnings = $null
+            $progressWarnings = $null
+            $resultWarnings = $null
+            $operation = @(Get-KNATOperation -OperationId $operationId -WarningVariable operationWarnings -WarningAction SilentlyContinue)
+            $progress = @(Get-KNATOperationProgress -OperationId $operationId -WarningVariable progressWarnings -WarningAction SilentlyContinue)
+            $operationResults = @(Get-KNATOperationResult -OperationId $operationId -WarningVariable resultWarnings -WarningAction SilentlyContinue)
+            $ActionPayload.Warnings = @(@($operationWarnings) + @($progressWarnings) + @($resultWarnings) |
+                Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+            @($operation + $progress + $operationResults)
+        } -Variables @{ operationId = $state.DRAGroupMoveOperationId } -OnComplete {
+            param($Outcome, $Context)
+            & $refreshDraGroupMoveControls
+        }
+    })
+    $controls.DRACreateButton.Add_Click({
+        $request = & $prepareInput 'Create DRA Handoff Artifact' { & $getDraRequest }
+        if ($null -eq $request) { return }
+        $confirmation = [Windows.MessageBox]::Show(
+            $window,
+            'Create a local JSON handoff artifact? This action does not submit a DRA request or modify Active Directory.',
+            'Confirm Local DRA Handoff',
+            [Windows.MessageBoxButton]::YesNo,
+            [Windows.MessageBoxImage]::Warning
+        )
+        if ($confirmation -ne [Windows.MessageBoxResult]::Yes) {
+            & $writeStatus 'DRA handoff creation canceled. No file was written.'
+            return
+        }
+        & $runAction 'Create DRA Handoff Artifact' {
+            $parameters = @{
+                RequestType=$request.RequestType; TargetObjectType=$request.TargetObjectType
+                TargetIdentity=$request.TargetIdentity; Configuration=$Configuration; Confirm=$false
+            }
+            if ($null -ne $request.Summary) { $parameters.Summary = $request.Summary }
+            if ($null -ne $request.Parameters) { $parameters.Parameters = $request.Parameters }
+            if ($null -ne $request.RequestRoot) { $parameters.RequestRoot = $request.RequestRoot }
+            @(New-KNATDRARequest @parameters)
+        } -Variables @{ request = $request; Configuration = $Configuration } -NotCancellable
+    })
+    $controls.ExportButton.Add_Click({
+        if ($state.ActionRunning) { return }
+        if ($state.LastResults.Count -eq 0) {
+            & $writeStatus 'There are no successful results to export.'
+            return
+        }
+        try {
+            $dialog = New-Object Microsoft.Win32.SaveFileDialog
+            $dialog.Title = 'Export KNAT results'
+            $dialog.Filter = 'JSON document (*.json)|*.json|CSV document (*.csv)|*.csv'
+            $dialog.FilterIndex = 1
+            $dialog.DefaultExt = '.json'
+            $dialog.AddExtension = $true
+            $dialog.OverwritePrompt = $true
+            $dialog.InitialDirectory = Get-KNATDataRoot -EnsureExists
+            $accepted = $dialog.ShowDialog($window)
+            if ($accepted -ne $true) {
+                & $writeStatus 'Export canceled.'
+                return
+            }
+            $format = if ([IO.Path]::GetExtension($dialog.FileName) -ieq '.csv') { 'Csv' } else { 'Json' }
+            $artifact = Export-KNATGuiResult -InputObject $state.LastResults -Path $dialog.FileName -Format $format
+            $state.ActionCount++
+            $state.ExportCount++
+            $state.LastAction = 'Export Results'
+            & $addHistory -Action 'Export Results' -Status 'Completed' -RecordCount $artifact.RecordCount -Message $artifact.Path
+            & $writeStatus "Exported $($artifact.RecordCount) result(s) to $($artifact.Path)" -Tone Ok
+        }
+        catch {
+            $message = $_.Exception.Message
+            $state.ActionCount++
+            $state.LastAction = 'Export Results'
+            & $addHistory -Action 'Export Results' -Status 'Failed' -RecordCount 0 -Message $message
+            & $writeStatus "Export failed: $message" -Tone Bad
+        }
+    })
+    $controls.ClearButton.Add_Click({
+        if ($state.ActionRunning) { return }
+        & $setResults -Value @() -Summary 'No results.'
+        & $resetEmptyState
+        & $clearAllInvalid
+        $state.LastHealthResults = @()
+        $state.DRAGroupMovePlan = $null
+        $state.DRAGroupMovePlanPathText = $null
+        $state.DRAGroupMoveImportedPlan = $null
+        $state.DRAGroupMoveExecuted = $false
+        $state.DRAGroupMoveInputsDirty = $false
+        $state.DRAGroupMoveOperationId = $null
+        $controls.DRAGroupMoveOperationIdTextBox.Text = ''
+        $controls.DRAGroupMoveConfirmationTextBox.Text = ''
+        $controls.DRAGroupMoveStatusText.Text = if ($draEnabled) { 'Select or re-import a local DRA group-move CSV plan.' } else { 'DRA integration is parked in effective configuration.' }
+        & $refreshDraGroupMoveControls
+        $controls.HealthReportButton.IsEnabled = $false
+        & $writeStatus 'Results cleared. Session history and the Operations list were kept.'
+    })
+    $controls.CloseButton.Add_Click({ $window.Close() })
+
+    # Shared Table: generated columns are capped in width; long text is trimmed with the full
+    # value in a tooltip. Status, State and Severity columns (and names ending in State) show
+    # their words as pills; names and identifiers use the monospace face.
+    $monoColumnNames = @('Name', 'ComputerName', 'SamAccountName', 'DistinguishedName', 'DNSHostName', 'UserPrincipalName',
+                         'OperationId', 'ObjectGUID', 'ObjectSid', 'SID')
+    $controls.ResultDataGrid.Add_AutoGeneratingColumn({
+        $column = $args[1].Column
+        $column.MaxWidth = 480
+        if ($column -is [Windows.Controls.DataGridTextColumn]) {
+            $column.ElementStyle = $window.Resources['TrimmedCellText']
+            $propertyName = [string]$args[1].PropertyName
+            if ($propertyName -match '^(Status|Severity)$' -or $propertyName -match 'State$') {
+                $column.CellStyle = $window.Resources['StatusCell']
+            }
+            elseif ($monoColumnNames -contains $propertyName) {
+                $column.ElementStyle = $window.Resources['MonoCellText']
+            }
+        }
+    })
+
+    # Keyboard: Enter in a field runs that field's read-only action. Actions that write or
+    # submit (health report, support bundle, DRA handoff, group moves) are never mapped.
+    $enterActions = @{
+        TargetTextBox                      = 'SummaryButton'
+        EndpointFilterTextBox              = 'EndpointInventoryButton'
+        EndpointLookbackDaysTextBox        = 'EndpointInventoryButton'
+        HealthTargetTextBox                = 'HealthAssessmentButton'
+        HealthDiskWarningTextBox           = 'HealthAssessmentButton'
+        HealthDiskCriticalTextBox          = 'HealthAssessmentButton'
+        HealthMaximumHotFixesTextBox       = 'HealthAssessmentButton'
+        DirectoryQueryTextBox              = 'DirectorySearchButton'
+        DirectoryIdentityTextBox           = 'DirectoryDetailButton'
+        DirectoryDifferenceIdentityTextBox = 'DirectoryCompareButton'
+        DirectoryReportQueryTextBox        = 'DirectoryReportButton'
+        DirectoryInactiveDaysTextBox       = 'DirectoryReportButton'
+        OperationsRootTextBox              = 'OperationsRefreshButton'
+        OperationsTailTextBox              = 'OperationsRefreshButton'
+        OperationsFunctionTextBox          = 'OperationsRefreshButton'
+        OperationsOperationIdTextBox       = 'OperationsDetailButton'
+        DRAQueryDomainTextBox              = 'DRAQueryButton'
+        DRAQueryIdentityTextBox            = 'DRAQueryButton'
+        DRARestServerTextBox               = 'DRAQueryButton'
+        DRAQueryAttributesTextBox          = 'DRAQueryButton'
+        DRAQueryTimeoutTextBox             = 'DRAQueryButton'
+    }
+    $invokeEnterAction = {
+        param([Parameter(Mandatory)][object]$Source)
+        if ($state.ActionRunning) { return $false }
+        $buttonName = $enterActions[[string]$Source.Name]
+        if ([string]::IsNullOrEmpty($buttonName)) { return $false }
+        $button = $controls[$buttonName]
+        if (-not $button.IsEnabled) { return $false }
+        $button.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        return $true
+    }
+    foreach ($enterSourceName in @($enterActions.Keys)) {
+        $controls[$enterSourceName].Add_KeyDown({
+            $keyArgs = $args[1]
+            if ($keyArgs.Key -eq [Windows.Input.Key]::Return -and [Windows.Input.Keyboard]::Modifiers -eq [Windows.Input.ModifierKeys]::None) {
+                $keyArgs.Handled = [bool](& $invokeEnterAction $args[0])
+            }
+        })
+    }
+    # Title bar: KNAT draws its own (WindowChrome), so the caption buttons call the system commands.
+    $ui.TitleMinimizeButton.Add_Click({ [Windows.SystemCommands]::MinimizeWindow($window) })
+    $ui.TitleMaximizeButton.Add_Click({
+        if ($window.WindowState -eq [Windows.WindowState]::Maximized) { [Windows.SystemCommands]::RestoreWindow($window) }
+        else { [Windows.SystemCommands]::MaximizeWindow($window) }
+    })
+    $ui.TitleCloseButton.Add_Click({ [Windows.SystemCommands]::CloseWindow($window) })
+
+    # Moves keyboard focus once pending input and layout are done (after a menu or overlay closes).
+    $focusLater = {
+        param([Parameter(Mandatory)][object]$Element)
+        $state.FocusAfter = $Element
+        $null = $window.Dispatcher.BeginInvoke([Windows.Threading.DispatcherPriority]::Input, [Action]{
+            $focusTarget = $state.FocusAfter
+            $state.FocusAfter = $null
+            if ($null -ne $focusTarget -and $focusTarget.IsVisible -and $focusTarget.IsEnabled) {
+                $null = $focusTarget.Focus()
+                if ($focusTarget -is [Windows.Controls.TextBox]) { $focusTarget.SelectAll() }
+            }
+        })
+    }
+
+    # Overlays and the toast rise in with their RisePanel style and fade out in 100 ms; with
+    # Windows animation effects off they appear and disappear at once.
+    $showLayer = {
+        param([Parameter(Mandatory)][object]$Layer)
+        $Layer.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)
+        $Layer.Opacity = 1
+        $Layer.IsHitTestVisible = (-not [object]::ReferenceEquals($Layer, $ui.ToastHost))
+        $Layer.Visibility = [Windows.Visibility]::Visible
+    }
+    $hideLayer = {
+        param([Parameter(Mandatory)][object]$Layer)
+        if ($Layer.Visibility -ne [Windows.Visibility]::Visible) { return }
+        $Layer.IsHitTestVisible = $false
+        if (-not $animate) {
+            $Layer.Visibility = [Windows.Visibility]::Collapsed
+            return
+        }
+        $fade = New-Object Windows.Media.Animation.DoubleAnimation
+        $fade.To = 0.0
+        $fade.Duration = New-Object Windows.Duration ([TimeSpan]::FromMilliseconds(100))
+        $fade.Add_Completed({
+            foreach ($fadedLayer in @($ui.CommandPaletteOverlay, $ui.ShortcutSheetOverlay, $ui.ToastHost)) {
+                if ($fadedLayer.Visibility -eq [Windows.Visibility]::Visible -and $fadedLayer.Opacity -le 0.01) {
+                    $fadedLayer.Visibility = [Windows.Visibility]::Collapsed
+                    $fadedLayer.BeginAnimation([Windows.UIElement]::OpacityProperty, $null)
+                }
+            }
+        })
+        $Layer.BeginAnimation([Windows.UIElement]::OpacityProperty, $fade)
+    }
+
+    # Toast: a short confirmation above the status bar (for example "Copied CcmExec") that
+    # screen readers announce; it hides itself after 2 seconds.
+    $toastTimer = New-Object Windows.Threading.DispatcherTimer
+    $toastTimer.Interval = [TimeSpan]::FromMilliseconds(2000)
+    $toastTimer.Add_Tick({
+        $toastTimer.Stop()
+        & $hideLayer $ui.ToastHost
+    })
+    $showToast = {
+        param([Parameter(Mandatory)][string]$Text, [AllowNull()][string]$Value)
+        $firstLine = ''
+        if (-not [string]::IsNullOrEmpty($Value)) { $firstLine = ($Value -split "`r?`n")[0] }
+        $ui.ToastText.Text = $Text
+        $ui.ToastValueText.Text = $firstLine
+        $ui.ToastValueText.Visibility = if ([string]::IsNullOrEmpty($firstLine)) { [Windows.Visibility]::Collapsed } else { [Windows.Visibility]::Visible }
+        [Windows.Automation.AutomationProperties]::SetName($ui.ToastText, ('{0} {1}' -f $Text, $firstLine).Trim())
+        & $showLayer $ui.ToastHost
+        & $announce $ui.ToastText
+        $toastTimer.Stop()
+        $toastTimer.Start()
+    }
+
+    # Results table copy: Copy value and Copy row from the right-click menu (or the Menu key),
+    # Copy selected rows with Ctrl+C (the table's own copy). Each is confirmed by a toast.
+    $copyToClipboard = {
+        param([Parameter(Mandatory)][AllowEmptyString()][string]$Text, [Parameter(Mandatory)][string]$ToastText, [AllowNull()][string]$ToastValue)
+        try {
+            [Windows.Clipboard]::SetText($Text)
+            & $showToast $ToastText $ToastValue
+        }
+        catch {
+            & $writeStatus "Nothing was copied. The clipboard could not be opened: $($_.Exception.Message)" -Tone Warn
+        }
+    }
+    $findCell = {
+        param([AllowNull()][object]$Element)
+        $node = $Element
+        while ($null -ne $node -and -not ($node -is [Windows.Controls.DataGridCell])) {
+            if ($node -is [Windows.Media.Visual]) { $node = [Windows.Media.VisualTreeHelper]::GetParent($node) }
+            elseif ($node -is [Windows.FrameworkContentElement]) { $node = $node.Parent }
+            else { $node = $null }
+        }
+        return $node
+    }
+    $getCellText = {
+        param([Parameter(Mandatory)][object]$Cell)
+        if ($Cell.Content -is [Windows.Controls.TextBlock]) { return [string]$Cell.Content.Text }
+        return [string]$Cell.Column.OnCopyingCellClipboardContent($Cell.DataContext)
+    }
+    $controls.ResultDataGrid.Add_PreviewMouseRightButtonDown({
+        # Right-click selects the row under the pointer (unless it is already selected).
+        $cell = & $findCell $args[1].OriginalSource
+        if ($null -eq $cell) { return }
+        $row = [Windows.Controls.DataGridRow]::GetRowContainingElement($cell)
+        if ($null -ne $row -and -not $row.IsSelected) {
+            $controls.ResultDataGrid.UnselectAll()
+            $row.IsSelected = $true
+        }
+        $null = $cell.Focus()
+    })
+    $controls.ResultDataGrid.Add_ContextMenuOpening({
+        $menuArgs = $args[1]
+        if ($controls.ResultDataGrid.Items.Count -eq 0) {
+            $menuArgs.Handled = $true
+            return
+        }
+        $cell = & $findCell $menuArgs.OriginalSource
+        if ($null -eq $cell) { $cell = & $findCell ([Windows.Input.Keyboard]::FocusedElement) }
+        $state.ContextCell = $cell
+        $ui.ResultCopyValueMenuItem.IsEnabled = ($null -ne $cell)
+        $ui.ResultCopyRowMenuItem.IsEnabled = ($null -ne $cell)
+        $ui.ResultCopyRowsMenuItem.IsEnabled = ($controls.ResultDataGrid.SelectedItems.Count -gt 0)
+        $ui.ResultExportMenuItem.IsEnabled = $controls.ExportButton.IsEnabled
+    })
+    $ui.ResultCopyValueMenuItem.Add_Click({
+        if ($null -eq $state.ContextCell) { return }
+        $cellText = & $getCellText $state.ContextCell
+        if ([string]::IsNullOrEmpty($cellText)) { & $copyToClipboard '' 'Copied an empty value' $null }
+        else { & $copyToClipboard $cellText 'Copied' $cellText }
+    })
+    $ui.ResultCopyRowMenuItem.Add_Click({
+        if ($null -eq $state.ContextCell) { return }
+        $row = [Windows.Controls.DataGridRow]::GetRowContainingElement($state.ContextCell)
+        if ($null -eq $row) { return }
+        # One "Column: value" line per column, in the order shown.
+        $rowLines = New-Object 'System.Collections.Generic.List[string]'
+        $firstValue = $null
+        foreach ($column in @($controls.ResultDataGrid.Columns | Sort-Object -Property DisplayIndex)) {
+            $cellContent = $column.GetCellContent($row)
+            $cellText = ''
+            if ($cellContent -is [Windows.Controls.TextBlock]) { $cellText = [string]$cellContent.Text }
+            if ($null -eq $firstValue) { $firstValue = $cellText }
+            $rowLines.Add(('{0}: {1}' -f [string]$column.Header, $cellText))
+        }
+        & $copyToClipboard ($rowLines -join [Environment]::NewLine) 'Copied row' $firstValue
+    })
+    $ui.ResultCopyRowsMenuItem.Add_Click({
+        try {
+            [Windows.Input.ApplicationCommands]::Copy.Execute($null, $controls.ResultDataGrid)
+        }
+        catch {
+            & $writeStatus "Nothing was copied. The clipboard could not be opened: $($_.Exception.Message)" -Tone Warn
+        }
+    })
+    $controls.ResultDataGrid.AddHandler([Windows.Input.CommandManager]::ExecutedEvent, [Windows.Input.ExecutedRoutedEventHandler]{
+        param($commandSender, $commandArgs)
+        if ([object]::ReferenceEquals($commandArgs.Command, [Windows.Input.ApplicationCommands]::Copy)) {
+            $rowCount = $controls.ResultDataGrid.SelectedItems.Count
+            $rowWord = if ($rowCount -eq 1) { 'row' } else { 'rows' }
+            & $showToast ('Copied {0} {1}' -f $rowCount, $rowWord) $null
+        }
+    }, $true)
+    $ui.ResultExportMenuItem.Add_Click({
+        if ($controls.ExportButton.IsEnabled) {
+            $controls.ExportButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+    })
+
+    # Recent targets menu: the Recent button beside Target, or Alt+Down in either target field.
+    $recentMenu = New-Object Windows.Controls.ContextMenu
+    $recentMenu.Placement = [Windows.Controls.Primitives.PlacementMode]::Bottom
+    $ui.TargetRecentButton.ContextMenu = $recentMenu
+    $useRecentTarget = {
+        param([Parameter(Mandatory)][string]$Name)
+        $targetBox = $state.RecentMenuTarget
+        if ($null -eq $targetBox) { $targetBox = $controls.TargetTextBox }
+        $targetBox.Text = $Name
+        & $focusLater $targetBox
+    }
+    $fillRecentMenu = {
+        param([Parameter(Mandatory)][object]$TargetBox)
+        $state.RecentMenuTarget = $TargetBox
+        $recentMenu.PlacementTarget = $TargetBox
+        $recentMenu.Items.Clear()
+        if ($state.RecentTargets.Count -eq 0) {
+            $emptyItem = New-Object Windows.Controls.MenuItem
+            $emptyItem.Header = 'No computers used in this session yet'
+            $emptyItem.IsEnabled = $false
+            $null = $recentMenu.Items.Add($emptyItem)
+        }
+        foreach ($recent in $state.RecentTargets) {
+            $nameText = New-Object Windows.Controls.TextBlock
+            $nameText.Text = [string]$recent.Name
+            $nameText.FontFamily = $window.Resources['MonoFont']
+            # The menu grows up to its maximum width; a longer name ends in an ellipsis and the
+            # full name is in the tooltip.
+            $nameText.TextTrimming = [Windows.TextTrimming]::CharacterEllipsis
+            $recentItem = New-Object Windows.Controls.MenuItem
+            $recentItem.Header = $nameText
+            $recentItem.ToolTip = [string]$recent.Name
+            $recentItem.InputGestureText = 'last used {0}' -f $recent.UsedAt.ToString('HH:mm')
+            $recentItem.Tag = [string]$recent.Name
+            [Windows.Automation.AutomationProperties]::SetName($recentItem, [string]$recent.Name)
+            $recentItem.Add_Click({ & $useRecentTarget ([string]$args[0].Tag) })
+            $null = $recentMenu.Items.Add($recentItem)
+        }
+    }
+    $recentMenu.Add_Opened({
+        foreach ($menuEntry in $recentMenu.Items) {
+            if ($menuEntry -is [Windows.Controls.MenuItem] -and $menuEntry.IsEnabled) {
+                $null = $menuEntry.Focus()
+                break
+            }
+        }
+    })
+    $ui.TargetRecentButton.Add_ContextMenuOpening({ & $fillRecentMenu $controls.TargetTextBox })
+    $ui.TargetRecentButton.Add_Click({
+        & $fillRecentMenu $controls.TargetTextBox
+        $recentMenu.IsOpen = $true
+    })
+    foreach ($recentBox in @($controls.TargetTextBox, $controls.HealthTargetTextBox)) {
+        $recentBox.Add_PreviewKeyDown({
+            $keyArgs = $args[1]
+            if ($keyArgs.Key -eq [Windows.Input.Key]::System -and $keyArgs.SystemKey -eq [Windows.Input.Key]::Down) {
+                & $fillRecentMenu $args[0]
+                $recentMenu.IsOpen = $true
+                $keyArgs.Handled = $true
+            }
+        })
+    }
+
+    # Ctrl+K command palette and F1 shortcut sheet. While one is open, Esc closes it, Tab stays
+    # inside it, Alt shortcuts cannot press buttons behind it, and focus returns where it was.
+    $openOverlay = {
+        param([Parameter(Mandatory)][object]$Overlay)
+        if ($null -eq $state.OpenOverlay) {
+            $state.OverlayReturnFocus = [Windows.Input.Keyboard]::FocusedElement
+        }
+        elseif (-not [object]::ReferenceEquals($state.OpenOverlay, $Overlay)) {
+            & $hideLayer $state.OpenOverlay
+        }
+        $state.OpenOverlay = $Overlay
+        & $showLayer $Overlay
+        $Overlay.UpdateLayout()
+    }
+    $closeOverlay = {
+        $openLayer = $state.OpenOverlay
+        if ($null -eq $openLayer) { return }
+        $returnFocus = $state.OverlayReturnFocus
+        $state.OpenOverlay = $null
+        $state.OverlayReturnFocus = $null
+        & $hideLayer $openLayer
+        if ($returnFocus -is [Windows.UIElement] -and $returnFocus.IsVisible -and $returnFocus.IsEnabled) {
+            $null = $returnFocus.Focus()
+        }
+        elseif ($null -ne $controls.WorkspaceTabControl.SelectedItem) {
+            $null = $controls.WorkspaceTabControl.SelectedItem.Focus()
+        }
+    }
+    # A button's label, Alt access key and icon, read from its content: a string such as
+    # "Computer _Summary", or a panel holding an AccessText and an optional icon Path.
+    $describeButton = {
+        param([Parameter(Mandatory)][object]$Button)
+        $buttonText = $null
+        $buttonIcon = $null
+        if ($Button.Content -is [string]) {
+            $buttonText = [string]$Button.Content
+        }
+        else {
+            $pending = New-Object 'System.Collections.Generic.Queue[object]'
+            $pending.Enqueue($Button.Content)
+            while ($pending.Count -gt 0) {
+                $node = $pending.Dequeue()
+                if ($null -eq $node) { continue }
+                if ($node -is [Windows.Controls.AccessText] -and $null -eq $buttonText) { $buttonText = [string]$node.Text }
+                elseif ($node -is [Windows.Controls.TextBlock] -and $null -eq $buttonText) { $buttonText = [string]$node.Text }
+                elseif ($node -is [Windows.Shapes.Path] -and $null -eq $buttonIcon) { $buttonIcon = $node.Data }
+                if ($node -is [Windows.Controls.Panel]) { foreach ($child in $node.Children) { $pending.Enqueue($child) } }
+                elseif ($node -is [Windows.Controls.Decorator]) { $pending.Enqueue($node.Child) }
+            }
+        }
+        if ([string]::IsNullOrEmpty($buttonText)) { $buttonText = [string][Windows.Automation.AutomationProperties]::GetName($Button) }
+        $accessMatch = [regex]::Match($buttonText, '(?<!_)_([^_])')
+        $accessKey = $null
+        if ($accessMatch.Success) { $accessKey = 'Alt+' + $accessMatch.Groups[1].Value.ToUpperInvariant() }
+        return [pscustomobject]@{ Label = ($buttonText -replace '_(.)', '$1'); Key = $accessKey; Icon = $buttonIcon }
+    }
+    $getOwningTab = {
+        param([Parameter(Mandatory)][object]$Element)
+        $node = $Element
+        while ($null -ne $node -and -not ($node -is [Windows.Controls.TabItem])) { $node = [Windows.LogicalTreeHelper]::GetParent($node) }
+        return $node
+    }
+    # The palette lists read-only actions only; write actions stay on their tabs.
+    $paletteActions = foreach ($actionName in @(
+            'SummaryButton', 'HealthButton', 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton',
+            'DirectoryDetailButton', 'DirectoryMembershipButton', 'DirectoryCompareButton', 'DirectoryReportButton',
+            'DiagnosticSnapshotButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'OperationsProgressButton',
+            'OperationsProgressHistoryButton', 'OperationsResultsButton', 'DRAQueryButton')) {
+        $actionDescription = & $describeButton $controls[$actionName]
+        [pscustomobject]@{
+            Button = $controls[$actionName]
+            Tab    = (& $getOwningTab $controls[$actionName])
+            Label  = $actionDescription.Label
+            Key    = $actionDescription.Key
+            Icon   = $actionDescription.Icon
+        }
+    }
+    $buildPaletteItems = {
+        $paletteEntries = New-Object 'System.Collections.Generic.List[object]'
+        $endpointTab = & $getOwningTab $controls.TargetTextBox
+        foreach ($recent in $state.RecentTargets) {
+            $paletteEntries.Add([pscustomobject]@{
+                Group  = ('Recent targets{0}this session' -f $separator)
+                Kind   = 'Recent'
+                Icon   = [Windows.Media.Geometry]$window.Resources['IconClock']
+                Title  = [string]$recent.Name
+                Detail = ('Open in {0}{1}last used {2}' -f [string]$endpointTab.Header, $separator, $recent.UsedAt.ToString('HH:mm'))
+                Keys   = $null
+                Mono   = $true
+                Target = [string]$recent.Name
+            })
+        }
+        $selectedTab = $controls.WorkspaceTabControl.SelectedItem
+        foreach ($action in $paletteActions) {
+            if (-not [object]::ReferenceEquals($action.Tab, $selectedTab) -or -not $action.Button.IsEnabled) { continue }
+            $actionIcon = $action.Icon
+            if ($null -eq $actionIcon) { $actionIcon = $selectedTab.Tag }
+            $paletteEntries.Add([pscustomobject]@{
+                Group  = 'This tab'
+                Kind   = 'Action'
+                Icon   = [Windows.Media.Geometry]$actionIcon
+                Title  = $action.Label
+                Detail = [string]$selectedTab.Header
+                Keys   = $action.Key
+                Mono   = $false
+                Target = $action.Button
+            })
+        }
+        $tabNumber = 0
+        foreach ($tab in $controls.WorkspaceTabControl.Items) {
+            $tabNumber++
+            if (-not $tab.IsEnabled) { continue }
+            $tabKeys = $null
+            if ($tabNumber -le 8) { $tabKeys = 'Ctrl+{0}' -f $tabNumber }
+            $paletteEntries.Add([pscustomobject]@{
+                Group  = 'Go to'
+                Kind   = 'Tab'
+                Icon   = [Windows.Media.Geometry]$tab.Tag
+                Title  = [string]$tab.Header
+                Detail = $null
+                Keys   = $tabKeys
+                Mono   = $false
+                Target = $tab
+            })
+        }
+        return ,$paletteEntries
+    }
+    # Every word typed must appear in the item's title or detail.
+    $refreshPalette = {
+        $terms = @(([string]$ui.CommandPaletteTextBox.Text).Trim() -split '\s+' | Where-Object { $_ -ne '' })
+        $matching = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($paletteEntry in $state.PaletteItems) {
+            $haystack = '{0} {1}' -f $paletteEntry.Title, $paletteEntry.Detail
+            $isMatch = $true
+            foreach ($term in $terms) {
+                if ($haystack.IndexOf($term, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+                    $isMatch = $false
+                    break
+                }
+            }
+            if ($isMatch) { $matching.Add($paletteEntry) }
+        }
+        $paletteView = New-Object Windows.Data.ListCollectionView -ArgumentList (,$matching)
+        $paletteView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription 'Group'))
+        $ui.CommandPaletteListBox.ItemsSource = $paletteView
+        if ($matching.Count -gt 0) {
+            $ui.CommandPaletteListBox.SelectedIndex = 0
+            $ui.CommandPaletteListBox.ScrollIntoView($ui.CommandPaletteListBox.SelectedItem)
+        }
+        else {
+            # The XAML shows CommandPaletteEmptyText while the list is empty; screen readers hear it too.
+            & $announce $ui.CommandPaletteEmptyText
+        }
+    }
+    $runPaletteItem = {
+        param([AllowNull()][object]$Entry)
+        if ($null -eq $Entry) { return }
+        & $closeOverlay
+        $entryKind = [string]$Entry.Kind
+        if ($entryKind -eq 'Recent') {
+            $controls.WorkspaceTabControl.SelectedItem = (& $getOwningTab $controls.TargetTextBox)
+            $controls.TargetTextBox.Text = [string]$Entry.Target
+            & $focusLater $controls.TargetTextBox
+        }
+        elseif ($entryKind -eq 'Action') {
+            if ($Entry.Target.IsEnabled) {
+                $Entry.Target.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+            }
+        }
+        elseif ($entryKind -eq 'Tab') {
+            $Entry.Target.IsSelected = $true
+            & $focusLater $Entry.Target
+        }
+    }
+    $openPalette = {
+        $state.PaletteItems = & $buildPaletteItems
+        & $openOverlay $ui.CommandPaletteOverlay
+        $ui.CommandPaletteTextBox.Text = ''
+        & $refreshPalette
+        $null = $ui.CommandPaletteTextBox.Focus()
+    }
+    $ui.CommandPaletteButton.Add_Click({ & $openPalette })
+    $ui.CommandPaletteScrim.Add_MouseLeftButtonDown({ & $closeOverlay })
+    $ui.CommandPaletteTextBox.Add_TextChanged({ & $refreshPalette })
+    $ui.CommandPaletteTextBox.Add_PreviewKeyDown({
+        $keyArgs = $args[1]
+        $paletteList = $ui.CommandPaletteListBox
+        $entryCount = $paletteList.Items.Count
+        if ($keyArgs.Key -eq [Windows.Input.Key]::Down -or $keyArgs.Key -eq [Windows.Input.Key]::Up) {
+            if ($entryCount -gt 0) {
+                $step = if ($keyArgs.Key -eq [Windows.Input.Key]::Down) { 1 } else { -1 }
+                $paletteList.SelectedIndex = ([Math]::Max(0, $paletteList.SelectedIndex) + $step + $entryCount) % $entryCount
+                $paletteList.ScrollIntoView($paletteList.SelectedItem)
+            }
+            $keyArgs.Handled = $true
+        }
+        elseif ($keyArgs.Key -eq [Windows.Input.Key]::Return) {
+            & $runPaletteItem $paletteList.SelectedItem
+            $keyArgs.Handled = $true
+        }
+    })
+    $ui.CommandPaletteListBox.Add_PreviewMouseLeftButtonUp({
+        $container = [Windows.Controls.ItemsControl]::ContainerFromElement($ui.CommandPaletteListBox, $args[1].OriginalSource)
+        if ($container -is [Windows.Controls.ListBoxItem]) { & $runPaletteItem $container.DataContext }
+    })
+
+    # F1 sheet. "This tab" lists the selected tab's Alt keys (buttons without one are write
+    # actions), the read-only action Enter runs from its fields, and Recent targets.
+    $newShortcut = {
+        param([string]$Label, [string]$Keys, [bool]$IsNew = $false)
+        [pscustomobject]@{ Label = $Label; Keys = $Keys; IsNew = $IsNew }
+    }
+    $openShortcutSheet = {
+        $selectedTab = $controls.WorkspaceTabControl.SelectedItem
+        $lastTabNumber = 0
+        $tabNumber = 0
+        foreach ($tab in $controls.WorkspaceTabControl.Items) {
+            $tabNumber++
+            if ($tabNumber -le 8 -and $tab.IsEnabled) { $lastTabNumber = $tabNumber }
+        }
+        $ui.ShortcutEverywhereItemsControl.ItemsSource = @(
+            (& $newShortcut 'Commands' 'Ctrl+K' $true),
+            (& $newShortcut 'This list' 'F1' $true),
+            (& $newShortcut ('Go to tab 1{0}{1}' -f [char]0x2013, $lastTabNumber) ('Ctrl+1 {0} {1}' -f [char]0x2026, $lastTabNumber) $true),
+            (& $newShortcut 'Stop a read-only run' 'Esc'),
+            (& $newShortcut 'Next control' 'Tab'),
+            (& $newShortcut 'Resize results (on the grip)' ('{0} {1}' -f [char]0x2191, [char]0x2193))
+        )
+        $tabRows = New-Object 'System.Collections.Generic.List[object]'
+        $enterFields = [ordered]@{}
+        $hasRecent = $false
+        $pending = New-Object 'System.Collections.Generic.Stack[object]'
+        $pending.Push($selectedTab.Content)
+        while ($pending.Count -gt 0) {
+            $node = $pending.Pop()
+            if ($node -is [Windows.Controls.Button]) {
+                $buttonDescription = & $describeButton $node
+                if ($null -ne $buttonDescription.Key) { $tabRows.Add((& $newShortcut $buttonDescription.Label $buttonDescription.Key)) }
+            }
+            elseif ($node -is [Windows.Controls.TextBox]) {
+                $fieldName = [string]$node.Name
+                if ($enterActions.ContainsKey($fieldName)) {
+                    $buttonName = [string]$enterActions[$fieldName]
+                    if (-not $enterFields.Contains($buttonName)) { $enterFields[$buttonName] = New-Object 'System.Collections.Generic.List[string]' }
+                    $fieldParts = & $getFieldParts $node
+                    $fieldLabel = [string][Windows.Automation.AutomationProperties]::GetName($node)
+                    if ($null -ne $fieldParts -and $null -ne $fieldParts.Label) { $fieldLabel = [string]$fieldParts.Label.Text }
+                    $enterFields[$buttonName].Add($fieldLabel)
+                }
+                if ([object]::ReferenceEquals($node, $controls.TargetTextBox) -or [object]::ReferenceEquals($node, $controls.HealthTargetTextBox)) {
+                    $hasRecent = $true
+                }
+            }
+            $children = @([Windows.LogicalTreeHelper]::GetChildren($node))
+            for ($index = $children.Count - 1; $index -ge 0; $index--) {
+                if ($children[$index] -is [Windows.DependencyObject]) { $pending.Push($children[$index]) }
+            }
+        }
+        foreach ($buttonName in $enterFields.Keys) {
+            $fieldLabels = $enterFields[$buttonName]
+            $fromText = $fieldLabels[0]
+            if ($fieldLabels.Count -eq 2) { $fromText = '{0} or {1}' -f $fieldLabels[0], $fieldLabels[1] }
+            elseif ($fieldLabels.Count -gt 2) { $fromText = '{0} and {1} more' -f $fieldLabels[0], ($fieldLabels.Count - 1) }
+            $tabRows.Add((& $newShortcut ('{0} from {1}' -f (& $describeButton $controls[$buttonName]).Label, $fromText) 'Enter'))
+        }
+        if ($hasRecent) { $tabRows.Add((& $newShortcut 'Recent targets' ('Alt+{0}' -f [char]0x2193) $true)) }
+        $ui.ShortcutTabTitleText.Text = 'This tab{0}{1}' -f $separator, [string]$selectedTab.Header
+        $ui.ShortcutTabItemsControl.ItemsSource = $tabRows.ToArray()
+        $exportDescription = & $describeButton $controls.ExportButton
+        $clearDescription = & $describeButton $controls.ClearButton
+        $resultViews = @($controls.ResultViewTabControl.Items | ForEach-Object { [string]$_.Header }) -join ', '
+        $ui.ShortcutResultsItemsControl.ItemsSource = @(
+            (& $newShortcut $exportDescription.Label $exportDescription.Key),
+            (& $newShortcut $clearDescription.Label $clearDescription.Key),
+            (& $newShortcut 'Copy selected rows' 'Ctrl+C'),
+            (& $newShortcut 'Copy a value' 'Right-click' $true),
+            (& $newShortcut $resultViews 'Ctrl+Tab')
+        )
+        & $openOverlay $ui.ShortcutSheetOverlay
+        $null = $ui.ShortcutSheetCloseButton.Focus()
+    }
+    $ui.ShortcutSheetCloseButton.Add_Click({ & $closeOverlay })
+    $ui.ShortcutSheetScrim.Add_MouseLeftButtonDown({ & $closeOverlay })
+
+    # Window keys: F1 and Ctrl+K toggle their overlays; Ctrl+1 to Ctrl+8 select a workspace tab.
+    # Esc closes an open overlay here, in the tunneling (Preview) pass. Esc-to-cancel below is a
+    # bubbling KeyDown handler, so an overlay closes first and a control that uses Esc itself
+    # (an open drop-down) gets the key before a run is cancelled.
+    $window.Add_PreviewKeyDown({
+        $keyArgs = $args[1]
+        $modifiers = [Windows.Input.Keyboard]::Modifiers
+        if ($keyArgs.Key -eq [Windows.Input.Key]::F1 -and $modifiers -eq [Windows.Input.ModifierKeys]::None) {
+            if ([object]::ReferenceEquals($state.OpenOverlay, $ui.ShortcutSheetOverlay)) { & $closeOverlay } else { & $openShortcutSheet }
+            $keyArgs.Handled = $true
+            return
+        }
+        if ($keyArgs.Key -eq [Windows.Input.Key]::K -and $modifiers -eq [Windows.Input.ModifierKeys]::Control) {
+            if ([object]::ReferenceEquals($state.OpenOverlay, $ui.CommandPaletteOverlay)) { & $closeOverlay } else { & $openPalette }
+            $keyArgs.Handled = $true
+            return
+        }
+        if ($null -ne $state.OpenOverlay) {
+            if ($keyArgs.Key -eq [Windows.Input.Key]::Escape) {
+                & $closeOverlay
+                $keyArgs.Handled = $true
+            }
+            elseif ($keyArgs.Key -eq [Windows.Input.Key]::System -and $keyArgs.SystemKey -ne [Windows.Input.Key]::F4 -and
+                    $keyArgs.SystemKey -ne [Windows.Input.Key]::Space) {
+                $keyArgs.Handled = $true
+            }
+            return
+        }
+        if ($modifiers -eq [Windows.Input.ModifierKeys]::Control) {
+            $keyCode = [int]$keyArgs.Key
+            $tabNumber = 0
+            if ($keyCode -ge [int][Windows.Input.Key]::D1 -and $keyCode -le [int][Windows.Input.Key]::D8) { $tabNumber = $keyCode - [int][Windows.Input.Key]::D0 }
+            elseif ($keyCode -ge [int][Windows.Input.Key]::NumPad1 -and $keyCode -le [int][Windows.Input.Key]::NumPad8) { $tabNumber = $keyCode - [int][Windows.Input.Key]::NumPad0 }
+            if ($tabNumber -gt 0 -and $tabNumber -le $controls.WorkspaceTabControl.Items.Count) {
+                $tab = $controls.WorkspaceTabControl.Items[$tabNumber - 1]
+                if ($tab.IsEnabled) {
+                    $tab.IsSelected = $true
+                    $null = $tab.Focus()
+                }
+                $keyArgs.Handled = $true
+            }
+        }
+    })
+    # Esc is taken only when the run can be cancelled; otherwise it is left to other handlers.
+    $window.Add_KeyDown({
+        $keyArgs = $args[1]
+        if ($keyArgs.Key -eq [Windows.Input.Key]::Escape -and $state.ActionRunning -and $state.ActionCancellable) {
+            & $requestCancel
+            $keyArgs.Handled = $true
+        }
+    })
+    # Clear an inline validation mark as soon as the marked field changes.
+    foreach ($inputControl in @($controls.Values)) {
+        if ($inputControl -is [Windows.Controls.TextBox]) {
+            $inputControl.Add_TextChanged({ & $clearInvalid $args[0] })
+        }
+        elseif ($inputControl -is [Windows.Controls.ComboBox]) {
+            $inputControl.Add_SelectionChanged({ & $clearInvalid $args[0] })
+        }
+    }
+
+    $window.Add_Closing({
+        $closingArgs = $args[1]
+        if (-not $state.ActionRunning) { return }
+        if (-not $state.ActionCancellable) {
+            $closingArgs.Cancel = $true
+            & $writeStatus "$($state.ActionName) is still running and cannot be interrupted. Close the window after it finishes."
+            return
+        }
+        $actionTimer.Stop()
+        Close-KNATGuiActionWorker -Worker $state.Worker
+        $state.Worker = $null
+        $state.ActionRunning = $false
+        & $addHistory -Action ([string]$state.ActionName) -Status 'Cancelled' -RecordCount 0 -Message 'The window was closed while the action was running.'
+    })
+    $window.Add_ContentRendered({
+        if (-not $state.DRAPromptShown -and
+            $draEnabled -and
+            $draInstallPromptAllowed -and
+            $null -ne $state.DRAProvider -and
+            [bool]$state.DRAProvider.InstallerRequired) {
+            & $promptDraInstall
+        }
+    })
+
+    try {
+        $null = $window.ShowDialog()
+    }
+    finally {
+        $actionTimer.Stop()
+        $toastTimer.Stop()
+        Close-KNATGuiActionWorker -Worker $state.Worker
+        $state.Worker = $null
+    }
+
+    $result = [pscustomobject]@{
+        SchemaVersion = '1.7'
+        ClosedAt      = [datetimeoffset]::Now
+        ActionCount   = [int]$state.ActionCount
+        ExportCount   = [int]$state.ExportCount
+        HistoryCount  = [int]$state.History.Count
+        LastAction    = $state.LastAction
+    }
+    $result.PSObject.TypeNames.Insert(0, 'KNAT.GuiSessionResult')
+    return $result
+}
