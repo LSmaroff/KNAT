@@ -1,0 +1,29 @@
+[INFO] 1 Environment: PowerShell Desktop 5.1.26100.10248; SecurityProtocol before the first request: SystemDefault
+[INFO] 1 Environment: Proxy for ts1.arad.us.af.mil: none (direct connection)
+[INFO] 2 Certificate: 4 eligible certificate(s): CN=SMAROFF.LIAM.DORSEY.1630156102, OU=USAF, OU=PKI, OU=DoD, O=U.S. Government, C=US (D0A78FB17A5E295695A4653CDE0E40D55C6C6956); CN=SMAROFF.LIAM.DORSEY.1630156102, OU=USAF, OU=PKI, OU=DoD, O=U.S. Government, C=US (960097F8100E1C741890203F3E208E0B7D0D9A7A); CN=SMAROFF.LIAM.DORSEY.1630156102, OU=USAF, OU=PKI, OU=DoD, O=U.S. Government, C=US (762AB3D503D0A3E995BC4A7445260EAFE0859497); CN=SMAROFF.LIAM.DORSEY.1630156102, OU=USAF, OU=PKI, OU=DoD, O=U.S. Government, C=US (D906D203A77ACE4426E55B6FA111A6DD584F784E)
+[PASS] 2 Certificate: Using CN=SMAROFF.LIAM.DORSEY.1630156102, OU=USAF, OU=PKI, OU=DoD, O=U.S. Government, C=US (D0A78FB17A5E295695A4653CDE0E40D55C6C6956), valid until 2029-07-27
+[INFO] 2 Certificate: Note by hand whether a PIN prompt appeared, where, and how many times during this run.
+[PASS] 3 Connection: State=Connected; Server=ts1.arad.us.af.mil; ServerTime=12/11/2026 3:46:19 AM +00:00; User=1630156102157004@mil; Persona=; DefaultPersona=True; LatencyMs=4546
+[INFO] 3 Connection: The token uses the default persona. Tanium recommends a persona limited to submitting only query requests for integrations such as KNAT (Tanium Gateway User Guide, 'Create a persona limited to submitting only query requests').
+[INFO] 1 Environment: SecurityProtocol after the first request: SystemDefault
+[PASS] 4 Schema: Endpoint has every field KNAT requests.
+[INFO] 4 Schema: EndpointFieldFilter input fields: path, maxAge, memberOf, sensor, op, negated, value, filters, any. any=True; or=False; memberOf=True
+[PASS] 4 Schema: The Cursor type exists.
+[INFO] 4 Schema: endpoints arguments: after:Cursor, first:Int, before:Cursor, last:Int, filter:EndpointFieldFilter, sort:EndpointFieldSort, source:EndpointSource, refresh:Cursor
+[INFO] 4 Schema: source.ts input fields: expectedCount, stableWaitTime, maxWaitTime, minPercentage, maxAge, excludeErrors, excludeNoResults, scope. expectedCount=True; stableWaitTime=True; maxWaitTime=True; maxAge=True
+[INFO] 4 Schema: ComputerGroup fields: id, name, managementRightsEnabled, filterEnabled, contentSet, contentSetV2, type, expression, modifiedTime
+[PASS] 5 Endpoint: short name 'MHMVL-AE10156A6': Status=Found; MatchType=ShortName; TaniumName=MHMVL-AE10156A6.area52.afnoapps.usaf.mil; LastSeen=12/11/2026 03:43:32 +00:00
+[PASS] 5 Endpoint: FQDN 'MHMVL-AE10156A6.area52.afnoapps.usaf.mil': Status=Found; MatchType=Exact; TaniumName=MHMVL-AE10156A6.area52.afnoapps.usaf.mil; LastSeen=12/11/2026 03:43:32 +00:00
+[PASS] 5 Endpoint: upper case 'MHMVL-AE10156A6': Status=Found; MatchType=ShortName; TaniumName=MHMVL-AE10156A6.area52.afnoapps.usaf.mil; LastSeen=12/11/2026 03:43:32 +00:00
+[PASS] 5 Endpoint: lower case 'mhmvl-ae10156a6': Status=Found; MatchType=ShortName; TaniumName=MHMVL-AE10156A6.area52.afnoapps.usaf.mil; LastSeen=12/11/2026 03:43:32 +00:00
+[INFO] 5 Endpoint: Compare the results above: they show whether Tanium stores short names or FQDNs and whether matching is case-sensitive.
+[PASS] 6 Applications: 10 row(s), first: 1527c705-839a-4832-9118-54d4Bd6a0c89-ws 10.0.19640.1000; ActivClient 8.5.0; Adobe Acrobat (64-bit) 26.002.22031
+[PASS] 6 Applications: NameFilter 'Tanium': 0 row(s); server-side filter accepted: True
+[PASS] 7 Groups: 10 group(s): 00TZ LZP Computer Group; 07/11/2026 Misawa C2C Devices; 09/16/2026 49 LRS Computers; 10ISS; 117IS; 139 CAD List; 143CS Test; 155CS workstations; 15AF Computers; 16 AF AMIC Computers
+[PASS] 7 Groups: Exact lookup of '00TZ LZP Computer Group' returned 1 row(s).
+[INFO] 7 Groups: Lookup of a missing group returned 0 row(s); warnings: KNAT_TANIUM_GROUP_NOT_FOUND: Tanium has no computer group named 'KNAT-Smoke-No-Such-Group-b66239ab'.
+[PASS] 7 Groups: Membership of MHMVL-AE10156A6: 00TZ LZP Computer Group=False; 07/11/2026 Misawa C2C Devices=False; 09/16/2026 49 LRS Computers=False; 10ISS=False; 117IS=False; 139 CAD List=False; 143CS Test=False; 155CS workstations=False; 15AF Computers=False; 16 AF AMIC Computers=False
+[INFO] 7 Groups: Compare this membership with the Tanium Console.
+[INFO] 8 Live question: Not requested (-IncludeLiveQuestion).
+[INFO] Not tested: Redirect (3xx) refusal, busy (503) retry, token expiry, and PowerShell module-logging content are covered only by the unit tests.
+Finished in 20s: 13 PASS, 0 FAIL, 15 INFO. Operation records: C:\Users\1630156102A\AppData\Local\Temp\KnatTaniumSmoke
