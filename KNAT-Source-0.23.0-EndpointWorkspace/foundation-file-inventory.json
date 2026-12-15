@@ -2,13 +2,13 @@
     "files":  [
                   {
                       "path":  "Build/README.md",
-                      "sha256":  "3deea89c9b171d268d4bed1f6d1e097a82d7a1381461982fa5bfd21a8c72002a",
+                      "sha256":  "942bd947adf6cc5d314cea298b1d0d9583483bb77b831d2f0e692b89962625b5",
                       "size":  9693
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "8b6b6cb641ee3e528d251d0efd3d8486d90e092591723ed1fe81878c44aa9503",
-                      "size":  57541
+                      "sha256":  "45c6dca9817a9cba8e754415ff77dd531e8117ca34dccf8d280fbba622d42ac3",
+                      "size":  57949
                   },
                   {
                       "path":  "Documentation/DEVELOPMENT.md",
@@ -52,8 +52,8 @@
                   },
                   {
                       "path":  "README.md",
-                      "sha256":  "4f8600a0e957f41064aaba0fd24e29e0a82d84de45f09e0c1acc05005071c500",
-                      "size":  53422
+                      "sha256":  "2732e2a1a727b4d079f4fe49191775dc83e6f98dea96bbabb08414eea09921b7",
+                      "size":  53549
                   },
                   {
                       "path":  "Source/KNAT/Config/default.settings.json",
@@ -1791,14 +1791,19 @@
                       "size":  150009
                   },
                   {
+                      "path":  "Tests/Manual/Invoke-KNATFieldTest.ps1",
+                      "sha256":  "86ede0aef6551cda3b17c9a998ade9ee7895b42b5e6761cb7240a26dfc31f146",
+                      "size":  43676
+                  },
+                  {
                       "path":  "Tests/Manual/Invoke-KNATTaniumSmokeTest.ps1",
                       "sha256":  "ac221e3bc45b1360004b8a96f39a31d551185f76c09de9887069962270478afa",
                       "size":  22227
                   },
                   {
                       "path":  "Tests/Manual/README.md",
-                      "sha256":  "8dcbde7891182fbf43f3142076ecf8251a65b71fdc5525fc1dbd3b05d79e5c25",
-                      "size":  2062
+                      "sha256":  "92255b0299af069e8bdff86d139549b29dc011ca4724c2c2ed6ef98fc1257fff",
+                      "size":  6144
                   },
                   {
                       "path":  "Tests/Unit/Application.Tests.ps1",
@@ -1849,6 +1854,11 @@
                       "path":  "Tests/Unit/ExecutionRuntime.Tests.ps1",
                       "sha256":  "93d923955aaf653e8efe3fcefc19f34673c7bf5ae1c30dc6509c2847379682d1",
                       "size":  24312
+                  },
+                  {
+                      "path":  "Tests/Unit/FieldTestScript.Tests.ps1",
+                      "sha256":  "df476e4c79c50e427b51a48c7854bb2f31f7225c8dddafdd9693f5da97292495",
+                      "size":  14284
                   },
                   {
                       "path":  "Tests/Unit/Gui.Tests.ps1",
@@ -1917,8 +1927,8 @@
                   },
                   {
                       "path":  "Tests/Unit/README.md",
-                      "sha256":  "0b5e2876b9bb21b8cc4b4d9432e034ea0c18de6ee6c0a328ef49873a424aa957",
-                      "size":  8549
+                      "sha256":  "dc3bfa5ff9acea01cc4bf7fe90656d17c9e424b0ae494b0949f205551475dc08",
+                      "size":  8971
                   },
                   {
                       "path":  "Tests/Unit/Results.Tests.ps1",

@@ -51,6 +51,11 @@ the "Indigo Beacon" look.
 
 ### Notes
 
+- Temporary: `Tests\Manual\Invoke-KNATFieldTest.ps1` runs the checks that only a NIPR workstation
+  can answer (environment, identity, Connect with Active Directory names, the build, the fixes
+  against a named test computer, the remote console, Tanium, and the window) and writes a full
+  report and a shareable copy with names and IDs replaced. It will be removed once those
+  questions are answered.
 - Not verified against real remote computers; see `Documentation\ENDPOINT-ACTIONS.md`.
 - Deployment, uninstall, KB install, profile clean-up, a storage map, script plugins and the
   Tanium serial search and question builder are planned for later releases.

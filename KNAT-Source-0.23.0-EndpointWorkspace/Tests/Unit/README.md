@@ -85,6 +85,11 @@ leaks into the later `It` blocks of that `Context`, so give each mocked test its
   (`Tests\Manual\Invoke-KNATTaniumSmokeTest.ps1`) end to end against a simulated Gateway and
   checks that it refuses an operation root inside `Documents\KNAT`.
 
+- `FieldTestScript.Tests.ps1` runs the temporary NIPR field test
+  (`Tests\Manual\Invoke-KNATFieldTest.ps1`) with every KNAT command it calls replaced by a
+  stand-in: `-PlanOnly` does nothing, the output folder rules, every fix with `-WhatIf` and
+  then for real, disruptive fixes without `-Force`, no restart without the typed confirmation,
+  skips on a non-admin session, and a shareable report that names nobody.
 - `GuiEndpoint.Tests.ps1` validates the 0.23.0 endpoint-first window: the tab order with
   Active Directory's three sections and the collapsed Diagnostics tab; the command bar and its
   list; no status bar; the eight tiles and their pages; gauges, grouped results and the

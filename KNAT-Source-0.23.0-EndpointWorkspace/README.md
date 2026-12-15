@@ -67,12 +67,13 @@ The module now exports 73 commands (4 new: `Get-KNATEndpointOverview`,
 Not yet verified against real remote computers. On the development PC the fixes were run only
 against that PC itself (a DNS cache flush and a print spooler restart); restart, shut down, log
 off and end process were exercised with simulated calls only. Test each fix on an authorized
-computer before relying on it. The Windows PIN prompt for an admin account and the elevation
+computer before relying on it; the temporary `Tests\Manual\Invoke-KNATFieldTest.ps1` runs those
+checks and writes one report (see `Tests\Manual\README.md`). The Windows PIN prompt for an admin account and the elevation
 prompt were not tested either.
 
 Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
 
-- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 904 tests. All pass in both hosts except the live
+- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 911 tests. All pass in both hosts except the live
   BitLocker inventory test, which times out on the development PC because Windows' own BitLocker
   query hangs there. It passes on a workstation with BitLocker turned on.
 - Self-tests: `Tests\Invoke-KNATAllSelfTests.ps1` prints 171 PASS messages (159 foundation and
