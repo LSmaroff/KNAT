@@ -15,8 +15,11 @@ function Get-KNATSessionInventoryTarget {
     try {
         try {
             Initialize-KNATWtsApi
+            # The enumeration gives up after TimeoutSeconds: a remote computer that does not
+            # answer the Terminal Services RPC call would otherwise block for an unbounded time.
+            $enumerationTimeoutMilliseconds = [int][Math]::Min([long]$TimeoutSeconds * 1000, [long][int]::MaxValue)
             foreach ($session in @([KNAT.Native.WtsApi]::Enumerate(
-                [string]$Target.ComputerName, [bool]$Target.IsLocal))) {
+                [string]$Target.ComputerName, [bool]$Target.IsLocal, $enumerationTimeoutMilliseconds))) {
                 $accountName = if ([string]::IsNullOrWhiteSpace([string]$session.UserName)) {
                     $null
                 }
@@ -40,12 +43,20 @@ function Get-KNATSessionInventoryTarget {
                     ClientName    = [string]$session.ClientName
                     ClientAddress = [string]$session.ClientAddress
                     ProtocolType  = [uint16]$session.ProtocolType
+                    LogonTime     = $session.LogonTime
+                    IdleTime      = $session.IdleTime
                 }
                 $record.PSObject.TypeNames.Insert(0, 'KNAT.SessionRecord')
                 $records.Add($record)
             }
         }
         catch {
+            # quser.exe uses the same RPC interface, so after a timeout it would block as well.
+            $timeoutFailure = $_.Exception
+            while ($null -ne $timeoutFailure -and $timeoutFailure -isnot [System.TimeoutException]) {
+                $timeoutFailure = $timeoutFailure.InnerException
+            }
+            if ($null -ne $timeoutFailure) { throw $timeoutFailure }
             $records.Clear()
             $provider = 'QUserFallback'
             $transport = if ($Target.IsLocal) { 'LocalProcess' } else { 'RemoteTerminalServices' }
@@ -85,6 +96,8 @@ function Get-KNATSessionInventoryTarget {
                     ClientName     = $null
                     ClientAddress  = $null
                     ProtocolType   = $null
+                    LogonTime      = $null
+                    IdleTime       = $null
                     RawText        = [string]$line
                 }
                 $record.PSObject.TypeNames.Insert(0, 'KNAT.SessionRecord')

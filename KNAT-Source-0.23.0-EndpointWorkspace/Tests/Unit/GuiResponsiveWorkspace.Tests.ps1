@@ -633,9 +633,15 @@ Describe 'KNAT GUI responsive workspace' {
 
         It 'puts each workspace tab in a scroll viewer with a minimum content width' {
             $tabs = @($script:Xaml.SelectNodes("//p:TabControl[@x:Name='WorkspaceTabControl']/p:TabItem", $script:Ns))
-            $tabs.Count | Should Be 9
-            foreach ($tab in $tabs) {
-                $viewer = $tab.SelectSingleNode('p:ScrollViewer', $script:Ns)
+            $tabs.Count | Should Be 6
+            # The Active Directory tab holds three sections; each section scrolls like a tab.
+            $pages = @(foreach ($tab in $tabs) {
+                $sections = @($tab.SelectNodes('p:TabControl/p:TabItem', $script:Ns))
+                if ($sections.Count -gt 0) { $sections } else { $tab }
+            })
+            $pages.Count | Should Be 8
+            foreach ($page in $pages) {
+                $viewer = $page.SelectSingleNode('p:ScrollViewer', $script:Ns)
                 ($null -ne $viewer) | Should Be $true
                 $viewer.SelectSingleNode('p:Grid | p:StackPanel', $script:Ns).GetAttribute('MinWidth') | Should Be '700'
             }
@@ -732,7 +738,8 @@ Describe 'KNAT GUI responsive workspace' {
             $block = [regex]::Match($script:CoreText, '\$enterActions = @\{([\s\S]*?)\n    \}').Groups[1].Value
             $block | Should Not BeNullOrEmpty
             $targets = @([regex]::Matches($block, "=\s*'(\w+)'") | ForEach-Object { $_.Groups[1].Value } | Sort-Object -Unique)
-            $allowed = @('SummaryButton', 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton', 'DirectoryDetailButton',
+            $allowed = @('EndpointConnectButton', 'EndpointServiceListButton', 'EndpointProcessListButton',
+                'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton', 'DirectoryDetailButton',
                 'DirectoryCompareButton', 'DirectoryReportButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'DRAQueryButton',
                 'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton')
             foreach ($target in $targets) {
@@ -935,7 +942,7 @@ Describe 'KNAT GUI responsive workspace' {
                 $found = & $script:RwModule { param($n) [bool](Get-Command -Name $n -ErrorAction SilentlyContinue) } $name
                 $found | Should Be $true
             }
-            $exported.Count | Should Be 69
+            $exported.Count | Should Be 73
         }
     }
 }

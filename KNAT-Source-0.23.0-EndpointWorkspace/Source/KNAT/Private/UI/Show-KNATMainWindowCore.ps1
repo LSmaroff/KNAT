@@ -25,9 +25,24 @@ function Show-KNATMainWindowCore {
     }
 
     $requiredControls = @(
-        'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton', 'HealthButton',
-        'TaniumServerCheckBox', 'SecurityServerCheckBox', 'EndpointInventoryKindComboBox',
-        'HealthTargetTextBox', 'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
+        'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton',
+        'EndpointConnectButton', 'EndpointElevateButton', 'EndpointBackButton',
+        'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
+        'EndpointSoftwareTileButton', 'EndpointInventoryTileButton', 'EndpointHealthTileButton',
+        'EndpointProcessTileButton', 'EndpointServiceTileButton',
+        'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
+        'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
+        'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
+        'EndpointCcmSoftwareInventoryButton', 'EndpointCcmUpdateScanButton', 'EndpointCcmUpdateEvaluationButton',
+        'EndpointCcmApplicationEvaluationButton', 'EndpointTaniumRestartButton',
+        'EndpointSoftwareListButton', 'EndpointUpdateStatusButton', 'EndpointPendingRestartButton',
+        'EndpointUpdateEventsButton',
+        'EndpointServiceNameTextBox', 'EndpointServiceListButton', 'EndpointServiceStartButton',
+        'EndpointServiceStopButton', 'EndpointServiceRestartButton',
+        'EndpointProcessTextBox', 'EndpointProcessListButton', 'EndpointProcessEndButton',
+        'EndpointPrinterListButton', 'EndpointPrintClearButton', 'EndpointDnsFlushButton',
+        'EndpointInventoryKindComboBox',
+        'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
         'HealthDiskCriticalTextBox', 'HealthMaximumHotFixesTextBox', 'HealthAssessmentButton',
         'HealthIncludeTaniumServerCheckBox', 'HealthIncludeSecurityServerCheckBox',
         'HealthReportPathTextBox', 'HealthReportFormatComboBox', 'HealthCreateDirectoryCheckBox',
@@ -76,7 +91,7 @@ function Show-KNATMainWindowCore {
         'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
         'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
-        'ExportButton', 'ClearButton', 'CloseButton', 'StatusText',
+        'ExportButton', 'ClearButton', 'StatusText',
         'ResultSplitter', 'ResultSummaryText', 'ActionProgressBar', 'CancelActionButton'
     )
     $controls = @{}
@@ -87,10 +102,15 @@ function Show-KNATMainWindowCore {
         }
         $controls[$controlName] = $control
     }
-    # UI-only elements of the 0.21.0 theme (title bar, overlays, copy menu, toast), kept apart
-    # from the required controls above.
+    # UI-only elements (title bar, command bar, gauges, the endpoint page's views and overview
+    # line, overlays, copy menu, toast), kept apart from the required controls above.
     $uiControlNames = @(
-        'TitleMinimizeButton', 'TitleMaximizeButton', 'TitleCloseButton', 'CommandPaletteButton', 'TargetRecentButton',
+        'TitleMinimizeButton', 'TitleMaximizeButton', 'TitleCloseButton', 'CommandBar', 'TargetRecentButton',
+        'GaugeItemsControl', 'EndpointWorkspaceTabItem', 'DirectoryWorkspaceTabItem', 'DiagnosticsWorkspaceTabItem',
+        'DirectoryViewTabControl', 'EndpointStateDot', 'EndpointStateText', 'EndpointUserText', 'EndpointSystemText',
+        'EndpointAdminNotice', 'EndpointAdminNoticeText', 'EndpointViewHeader', 'EndpointViewTitleText',
+        'EndpointHomeView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
+        'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView',
         'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
         'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
         'CommandPaletteOverlay', 'CommandPaletteScrim', 'CommandPaletteTextBox', 'CommandPaletteListBox', 'CommandPaletteEmptyText',
@@ -120,15 +140,17 @@ function Show-KNATMainWindowCore {
         # Every theme brush takes a system color, read once at launch. Glows, halos, shadows,
         # the scrim and zebra rows turn off; the focus ring is 2 px and the window gets an edge.
         $highContrastBrushes = [ordered]@{
-            WindowBrush        = @('Canvas', 'Base', 'Raised', 'Overlay', 'Hover', 'Pressed', 'OkBack', 'WarnBack', 'BadBack', 'ChipOn')
+            WindowBrush        = @('Canvas', 'Base', 'Raised', 'Overlay', 'Hover', 'Pressed', 'OkBack', 'WarnBack', 'BadBack', 'ChipOn',
+                                   'Tile', 'TileIconBack')
             WindowTextBrush    = @('Text', 'Muted', 'Ok', 'Warn', 'Bad', 'Stroke', 'Line', 'PanelEdge', 'ButtonEdge', 'GhostEdge',
                                    'Hairline', 'TrackEdge', 'TableEdge', 'PillLine', 'NoticeLine', 'ChipLine', 'WindowEdge',
-                                   'ChipBoxOn', 'Logo', 'Caret', 'TabBusy')
-            GrayTextBrush      = @('Faint')
+                                   'ChipBoxOn', 'Logo', 'Caret', 'TabBusy', 'TabBusyOn', 'TabOnText', 'TabOnIcon',
+                                   'Series1', 'Series2', 'Series3', 'Series4')
+            GrayTextBrush      = @('Faint', 'GaugeTrack')
             HighlightBrush     = @('Accent', 'AccentLight', 'AccentRose', 'AccentGradient', 'Selection', 'ItemHover', 'TabOn',
                                    'SegmentOn', 'CaptionCloseHover')
-            HighlightTextBrush = @('OnAccent', 'SelectionText', 'ItemHoverText', 'ItemHoverMuted', 'TabOnText', 'TabOnIcon',
-                                   'SegmentOnText', 'TabBusyOn', 'CaptionCloseHoverText')
+            HighlightTextBrush = @('OnAccent', 'SelectionText', 'ItemHoverText', 'ItemHoverMuted',
+                                   'SegmentOnText', 'CaptionCloseHoverText')
             HotTrackBrush      = @('Focus', 'ButtonHoverEdge')
         }
         foreach ($systemBrushName in $highContrastBrushes.Keys) {
@@ -137,7 +159,8 @@ function Show-KNATMainWindowCore {
                 $window.Resources["$($themeKey)Brush"] = $systemBrush
             }
         }
-        foreach ($themeKey in @('FocusHalo', 'BadHalo', 'Scrim', 'GlowWarm', 'GlowRose', 'TabOnEdge', 'SegmentOnEdge', 'RowLine',
+        foreach ($themeKey in @('FocusHalo', 'BadHalo', 'Scrim', 'GlowWarm', 'GlowRose', 'GlowViolet', 'Contour', 'IconFill',
+                                'TabOnEdge', 'SegmentOnEdge', 'RowLine',
                                 'AltRow', 'KeycapEdge', 'TabBusyHalo', 'PrimaryGlow', 'PrimaryHoverSheen', 'PrimaryPressedSheen',
                                 'SheetShadow')) {
             $window.Resources["$($themeKey)Brush"] = [Windows.Media.Brushes]::Transparent
@@ -147,6 +170,7 @@ function Show-KNATMainWindowCore {
         $window.Resources['FocusRingThickness'] = [Windows.Thickness]::new(2)
         $window.Resources['WindowEdgeThickness'] = [Windows.Thickness]::new(1)
         $window.Resources['PanelShadowEffect'] = $null
+        $window.Resources['DeepShadowEffect'] = $null
     }
     # Overlays and toasts fade only while Windows animation effects are on (read at launch).
     $animate = [bool][Windows.SystemParameters]::ClientAreaAnimation
@@ -253,6 +277,14 @@ function Show-KNATMainWindowCore {
         TaniumProviderState = $null
         TaniumPendingWait = $null
         ChainedAction     = $null
+        EndpointOverview  = $null
+        EndpointView      = 'Home'
+        EndpointPendingRequest = $null
+        AdminAvailable    = $false
+        ElevationRecommended = $false
+        ElevationPromptShown = $false
+        LastDisplayRows   = @()
+        LastStatusColumn  = $null
         OperationRows     = @()
         History           = (New-Object 'System.Collections.Generic.List[object]')
         Worker            = $null
@@ -400,8 +432,21 @@ function Show-KNATMainWindowCore {
         if ($null -eq $DisplayRows) {
             $DisplayRows = @(ConvertTo-KNATGuiDisplayRow -InputObject $results)
         }
+        # Rows that share a status column are grouped by it (a tree with one header per status).
+        $state.LastDisplayRows = @($DisplayRows | Where-Object { $null -ne $_ })
+        $state.LastStatusColumn = & $getStatusColumn $state.LastDisplayRows
         $controls.ResultDataGrid.ItemsSource = $null
-        $controls.ResultDataGrid.ItemsSource = @($DisplayRows)
+        if ([string]::IsNullOrEmpty([string]$state.LastStatusColumn)) {
+            $controls.ResultDataGrid.ItemsSource = @($DisplayRows)
+        }
+        else {
+            $rowList = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($displayRow in $state.LastDisplayRows) { $rowList.Add($displayRow) }
+            $resultView = New-Object Windows.Data.ListCollectionView -ArgumentList (,$rowList)
+            $resultView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription ([string]$state.LastStatusColumn)))
+            $controls.ResultDataGrid.ItemsSource = $resultView
+        }
+        & $updateGauges
         if ([string]::IsNullOrEmpty($JsonText)) {
             # -InputObject keeps one result a JSON array; piping would unroll it.
             $JsonText = if ($results.Count -eq 0) { '[]' } else { [string](ConvertTo-Json -InputObject @($results) -Depth 12) }
@@ -824,9 +869,9 @@ function Show-KNATMainWindowCore {
         }
     }
     $getHealthRequest = {
-        $target = [string]$controls.HealthTargetTextBox.Text
+        $target = [string]$controls.TargetTextBox.Text
         if ([string]::IsNullOrWhiteSpace($target)) {
-            & $failInput $controls.HealthTargetTextBox 'Enter one target computer for the health assessment.'
+            & $failInput $controls.TargetTextBox 'Enter one target computer for the health assessment.'
         }
         $kind = & $selectedTag $controls.HealthAssessmentKindComboBox
         $diskWarning = 15
@@ -1036,7 +1081,20 @@ function Show-KNATMainWindowCore {
     }
 
     $actionButtons = @(
-        $controls.SummaryButton, $controls.HealthButton, $controls.EndpointInventoryButton,
+        $controls.SummaryButton, $controls.EndpointInventoryButton,
+        $controls.EndpointConnectButton, $controls.EndpointElevateButton, $controls.EndpointSessionsRefreshButton,
+        $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
+        $controls.EndpointRestartButton, $controls.EndpointShutdownButton, $controls.EndpointLogOffButton,
+        $controls.EndpointGroupPolicyButton, $controls.EndpointCcmMachinePolicyButton,
+        $controls.EndpointCcmHardwareInventoryButton, $controls.EndpointCcmSoftwareInventoryButton,
+        $controls.EndpointCcmUpdateScanButton, $controls.EndpointCcmUpdateEvaluationButton,
+        $controls.EndpointCcmApplicationEvaluationButton, $controls.EndpointTaniumRestartButton,
+        $controls.EndpointSoftwareListButton, $controls.EndpointUpdateStatusButton,
+        $controls.EndpointPendingRestartButton, $controls.EndpointUpdateEventsButton,
+        $controls.EndpointServiceListButton, $controls.EndpointServiceStartButton,
+        $controls.EndpointServiceStopButton, $controls.EndpointServiceRestartButton,
+        $controls.EndpointProcessListButton, $controls.EndpointProcessEndButton,
+        $controls.EndpointPrinterListButton, $controls.EndpointPrintClearButton, $controls.EndpointDnsFlushButton,
         $controls.HealthAssessmentButton, $controls.HealthReportButton,
         $controls.DirectorySearchButton,
         $controls.DirectoryDetailButton, $controls.DirectoryMembershipButton, $controls.DirectoryCompareButton,
@@ -1095,6 +1153,7 @@ function Show-KNATMainWindowCore {
             & $refreshDraGroupMoveControls
             & $refreshOperationControls
             & $refreshTaniumControls
+            & $refreshEndpointControls
             $controls.HealthReportButton.IsEnabled = ($state.LastHealthResults.Count -gt 0)
             $controls.ExportButton.IsEnabled = ($state.LastResults.Count -gt 0)
         }
@@ -1286,6 +1345,550 @@ function Show-KNATMainWindowCore {
     })
     $controls.CancelActionButton.Add_Click({ & $requestCancel })
 
+    # ---- Endpoint page (0.23.0) -------------------------------------------------------------
+    # Admin features (Remote PowerShell and every fix) need an admin account (a name ending in
+    # one of Identity.administrativeAccountSuffixes) that runs KNAT elevated. The identity is
+    # read once at startup; a failure to read it leaves the admin features off.
+    $readIdentityFlag = {
+        param([AllowNull()][object]$Identity, [Parameter(Mandatory)][string]$Name)
+        if ($null -eq $Identity) { return $false }
+        $property = $Identity.PSObject.Properties[$Name]
+        return ($null -ne $property -and $property.Value -is [bool] -and $property.Value)
+    }
+    $identityContext = $null
+    try { $identityContext = Get-KNATIdentityContext -Configuration $Configuration } catch { $identityContext = $null }
+    $state.AdminAvailable = [bool](& $readIdentityFlag $identityContext 'AdministrativeFeaturesAvailable')
+    $state.ElevationRecommended = [bool](& $readIdentityFlag $identityContext 'ElevationRecommended')
+    $adminSuffixText = '.adw or .adf'
+    $configuredSuffixes = @()
+    if ($effectiveConfiguration.Identity -is [System.Collections.IDictionary]) {
+        $configuredSuffixes = @($effectiveConfiguration.Identity['administrativeAccountSuffixes'] | Where-Object { -not [string]::IsNullOrWhiteSpace([string]$_) })
+    }
+    if ($configuredSuffixes.Count -gt 0) { $adminSuffixText = $configuredSuffixes -join ' or ' }
+
+    $adminOnlyControls = @(
+        $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
+        $controls.EndpointRestartButton, $controls.EndpointShutdownButton, $controls.EndpointLogOffButton,
+        $controls.EndpointGroupPolicyButton, $controls.EndpointCcmMachinePolicyButton,
+        $controls.EndpointCcmHardwareInventoryButton, $controls.EndpointCcmSoftwareInventoryButton,
+        $controls.EndpointCcmUpdateScanButton, $controls.EndpointCcmUpdateEvaluationButton,
+        $controls.EndpointCcmApplicationEvaluationButton, $controls.EndpointTaniumRestartButton,
+        $controls.EndpointServiceStartButton, $controls.EndpointServiceStopButton, $controls.EndpointServiceRestartButton,
+        $controls.EndpointProcessEndButton, $controls.EndpointPrintClearButton, $controls.EndpointDnsFlushButton
+    )
+    if (-not $state.AdminAvailable) {
+        $adminReason = if ($state.ElevationRecommended) {
+            'Relaunch KNAT as administrator to use this.'
+        }
+        else {
+            "Requires an admin account ($adminSuffixText) with KNAT run as administrator."
+        }
+        foreach ($adminControl in $adminOnlyControls) {
+            $adminControl.ToolTip = $adminReason
+            [Windows.Controls.ToolTipService]::SetShowOnDisabled($adminControl, $true)
+        }
+        $ui.EndpointAdminNoticeText.Text = if ($state.ElevationRecommended) {
+            'KNAT is not running as administrator, so Remote PowerShell and the fixes are greyed out.'
+        }
+        else {
+            "Remote PowerShell and the fixes need an admin account ($adminSuffixText). The read-only views work on this account."
+        }
+        $ui.EndpointAdminNotice.Visibility = [Windows.Visibility]::Visible
+        if ($state.ElevationRecommended) { $controls.EndpointElevateButton.Visibility = [Windows.Visibility]::Visible }
+    }
+    # Runs after every action (from $setBusy) and at startup: admin-only controls stay off
+    # without an admin session, and Log off needs a listed user.
+    $refreshEndpointControls = {
+        $idle = -not $state.ActionRunning
+        foreach ($adminControl in $adminOnlyControls) { $adminControl.IsEnabled = ($idle -and $state.AdminAvailable) }
+        $controls.EndpointLogOffButton.IsEnabled = ($idle -and $state.AdminAvailable -and $controls.EndpointSessionComboBox.Items.Count -gt 0)
+        $controls.EndpointElevateButton.IsEnabled = $idle
+    }
+
+    # The page is a set of views: Home (the tiles) and one view per tile. Only one is visible.
+    $endpointViews = [ordered]@{
+        Home      = @{ Element = $ui.EndpointHomeView; Title = ''; Tile = $null; First = $controls.EndpointConsoleTileButton }
+        Power     = @{ Element = $ui.EndpointPowerView; Title = 'Restart / log off'; Tile = $controls.EndpointPowerTileButton; First = $controls.EndpointSessionsRefreshButton }
+        Policy    = @{ Element = $ui.EndpointPolicyView; Title = 'Policy and client refresh'; Tile = $controls.EndpointPolicyTileButton; First = $controls.EndpointGroupPolicyButton }
+        Software  = @{ Element = $ui.EndpointSoftwareView; Title = 'Software and updates'; Tile = $controls.EndpointSoftwareTileButton; First = $controls.EndpointSoftwareListButton }
+        Inventory = @{ Element = $ui.EndpointInventoryView; Title = 'Inventory'; Tile = $controls.EndpointInventoryTileButton; First = $controls.EndpointInventoryKindComboBox }
+        Health    = @{ Element = $ui.EndpointHealthView; Title = 'Health checks'; Tile = $controls.EndpointHealthTileButton; First = $controls.HealthAssessmentKindComboBox }
+        Service   = @{ Element = $ui.EndpointServiceView; Title = 'Services'; Tile = $controls.EndpointServiceTileButton; First = $controls.EndpointServiceNameTextBox }
+        Process   = @{ Element = $ui.EndpointProcessView; Title = 'Processes and printing'; Tile = $controls.EndpointProcessTileButton; First = $controls.EndpointProcessTextBox }
+    }
+    $showEndpointView = {
+        param([Parameter(Mandatory)][string]$Name, [switch]$NoFocus)
+        if (-not $endpointViews.Contains($Name)) { return }
+        $previous = [string]$state.EndpointView
+        foreach ($viewName in $endpointViews.Keys) {
+            $endpointViews[$viewName].Element.Visibility = if ($viewName -eq $Name) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        }
+        $ui.EndpointViewHeader.Visibility = if ($Name -eq 'Home') { [Windows.Visibility]::Collapsed } else { [Windows.Visibility]::Visible }
+        $ui.EndpointViewTitleText.Text = [string]$endpointViews[$Name].Title
+        $state.EndpointView = $Name
+        if ($NoFocus) { return }
+        # Into a view: its first control. Back home: the tile the view was opened from.
+        $focusTarget = $endpointViews[$Name].First
+        if ($Name -eq 'Home' -and $endpointViews.Contains($previous) -and $null -ne $endpointViews[$previous].Tile) {
+            $focusTarget = $endpointViews[$previous].Tile
+        }
+        if ($null -ne $focusTarget -and $focusTarget.IsEnabled) { & $focusLater $focusTarget }
+    }
+    $controls.EndpointPowerTileButton.Add_Click({ & $showEndpointView 'Power' })
+    $controls.EndpointPolicyTileButton.Add_Click({ & $showEndpointView 'Policy' })
+    $controls.EndpointSoftwareTileButton.Add_Click({ & $showEndpointView 'Software' })
+    $controls.EndpointInventoryTileButton.Add_Click({ & $showEndpointView 'Inventory' })
+    $controls.EndpointHealthTileButton.Add_Click({ & $showEndpointView 'Health' })
+    $controls.EndpointServiceTileButton.Add_Click({ & $showEndpointView 'Service' })
+    $controls.EndpointProcessTileButton.Add_Click({ & $showEndpointView 'Process' })
+    $controls.EndpointBackButton.Add_Click({ & $showEndpointView 'Home' })
+
+    # Gauges: uptime and signed-in users of the connected computer, then the row count and the
+    # most common status values of the result on show. Ring colours follow the chart series.
+    $statusToneWords = @{
+        Ok   = @('Running', 'Completed', 'OK', 'Available', 'Healthy', 'Succeeded', 'Success', 'Passed', 'Found', 'Online', 'Active', 'Responded', 'True')
+        Warn = @('StopPending', 'StartPending', 'ContinuePending', 'PausePending', 'Stop Pending', 'Start Pending', 'Pending', 'Warning',
+                 'AttentionRequired', 'Rejected', 'Incomplete', 'CompletedWithErrors', 'Interrupted', 'CancellationRequested', 'Cancelling',
+                 'SucceededWithWarnings', 'Disconnected', 'Paused', 'NoResponse', 'Cancelled')
+        Bad  = @('Failed', 'Critical', 'Error', 'Stopped', 'NotFound', 'AccessDenied', 'TimedOut', 'Offline', 'False')
+    }
+    $getStatusTone = {
+        param([AllowNull()][string]$Word)
+        foreach ($toneName in @('Ok', 'Warn', 'Bad')) {
+            if ($statusToneWords[$toneName] -contains $Word) { return $toneName }
+        }
+        return ''
+    }
+    $newGauge = {
+        param([string]$Label, [string]$Value, [string]$Tone, [int]$Series, [double]$Fraction)
+        $bounded = [Math]::Max(0.0, [Math]::Min(1.0, $Fraction))
+        # The ring is an ellipse 48 wide with a 5 px stroke: 27.018 stroke widths around.
+        [pscustomobject]@{
+            Label  = $Label
+            Value  = $Value
+            Tone   = $Tone
+            Series = $Series
+            Dash   = ('{0} 100' -f (27.018 * $bounded).ToString('0.###', [Globalization.CultureInfo]::InvariantCulture))
+            HasArc = ($bounded -gt 0)
+        }
+    }
+    # The column a result is grouped and counted by: the first of these that the rows have with
+    # 2 to 8 different values. A column where every row has the same value says nothing, so it
+    # is skipped (services all have Status OK; their State is what differs).
+    $getStatusColumn = {
+        param([AllowNull()][object[]]$Rows)
+        $rowList = @($Rows | Where-Object { $null -ne $_ })
+        if ($rowList.Count -lt 2) { return $null }
+        foreach ($candidate in @('Status', 'State', 'Severity', 'IsMember', 'Result')) {
+            if ($null -eq $rowList[0].PSObject.Properties[$candidate]) { continue }
+            $values = @($rowList | ForEach-Object { [string]$_.$candidate } | Select-Object -Unique)
+            if ($values.Count -ge 2 -and $values.Count -le 8) { return $candidate }
+        }
+        return $null
+    }
+    $updateGauges = {
+        $gauges = New-Object 'System.Collections.Generic.List[object]'
+        $overview = $state.EndpointOverview
+        $onEndpointTab = [object]::ReferenceEquals($controls.WorkspaceTabControl.SelectedItem, $ui.EndpointWorkspaceTabItem)
+        if ($onEndpointTab -and $null -ne $overview) {
+            $uptimeDays = 0.0
+            if ($overview.Uptime -is [timespan]) { $uptimeDays = $overview.Uptime.TotalDays }
+            $uptimeTone = if ($uptimeDays -ge 14) { 'Warn' } else { 'Accent' }
+            $uptimeText = [string]$overview.UptimeText
+            if ([string]::IsNullOrWhiteSpace($uptimeText)) { $uptimeText = 'Unknown' }
+            $gauges.Add((& $newGauge 'Uptime' $uptimeText $uptimeTone 1 ($uptimeDays / 30.0)))
+            $signedIn = [int]$overview.SignedInCount
+            $signedInTone = if ($signedIn -gt 0) { 'Ok' } else { '' }
+            $gauges.Add((& $newGauge 'Signed in' ([string]$signedIn) $signedInTone 2 $(if ($signedIn -gt 0) { 1.0 } else { 0.0 })))
+        }
+        $rows = @($state.LastDisplayRows)
+        if ($rows.Count -gt 0) {
+            $gauges.Add((& $newGauge 'Rows' ([string]$rows.Count) 'Accent' 1 1.0))
+            $statusColumn = [string]$state.LastStatusColumn
+            if (-not [string]::IsNullOrEmpty($statusColumn)) {
+                $series = 2
+                $room = 5 - $gauges.Count
+                foreach ($group in @($rows | Group-Object -Property { [string]$_.$statusColumn } | Sort-Object -Property Count -Descending | Select-Object -First ([Math]::Max(0, $room)))) {
+                    $word = [string]$group.Name
+                    if ([string]::IsNullOrEmpty($word)) { $word = '(blank)' }
+                    $gauges.Add((& $newGauge $word ([string]$group.Count) (& $getStatusTone $word) $series ($group.Count / [double]$rows.Count)))
+                    $series = if ($series -ge 4) { 2 } else { $series + 1 }
+                }
+            }
+        }
+        $ui.GaugeItemsControl.ItemsSource = $gauges.ToArray()
+    }
+    $controls.WorkspaceTabControl.Add_SelectionChanged({
+        if ([object]::ReferenceEquals($args[1].OriginalSource, $controls.WorkspaceTabControl)) { & $updateGauges }
+    })
+
+    # Shows what Connect found: state, who is signed in (with the Active Directory name), the
+    # system, and the uptime gauge. A failed Connect shows the computer as not reached.
+    $describeSession = {
+        param([Parameter(Mandatory)][object]$Session)
+        # Each value is read through PSObject.Properties: a session row may lack one of them.
+        $read = {
+            param([string]$Name)
+            $property = $Session.PSObject.Properties[$Name]
+            if ($null -eq $property -or $null -eq $property.Value) { return '' }
+            return ([string]$property.Value).Trim()
+        }
+        $userName = & $read 'UserName'
+        $directoryName = & $read 'DisplayName'
+        $title = & $read 'Title'
+        # The Active Directory display name, then the title when the name does not already say it.
+        if ($title -ne '' -and $directoryName.IndexOf($title, [StringComparison]::OrdinalIgnoreCase) -lt 0) {
+            $directoryName = if ($directoryName -eq '') { $title } else { '{0}, {1}' -f $directoryName, $title }
+        }
+        $label = if ($directoryName -eq '') { $userName } else { '{0} ({1})' -f $userName, $directoryName }
+        $sessionState = & $read 'State'
+        if (-not [string]::IsNullOrWhiteSpace($sessionState)) { $label = '{0} - {1}' -f $label, $sessionState }
+        return $label
+    }
+    $applySessions = {
+        param([AllowNull()][object[]]$Sessions)
+        $sessionItems = @(foreach ($session in @($Sessions | Where-Object { $null -ne $_ })) {
+            [pscustomobject]@{ Label = (& $describeSession $session); SessionId = $session.SessionId; UserName = [string]$session.UserName }
+        })
+        $controls.EndpointSessionComboBox.ItemsSource = $sessionItems
+        if ($sessionItems.Count -gt 0) { $controls.EndpointSessionComboBox.SelectedIndex = 0 }
+        & $refreshEndpointControls
+        return $sessionItems
+    }
+    $setEndpointState = {
+        param([string]$Text, [string]$Tone)
+        $ui.EndpointStateText.Text = $Text
+        $brushKey = switch ($Tone) { 'Ok' { 'OkBrush' } 'Warn' { 'WarnBrush' } 'Bad' { 'BadBrush' } default { 'FaintBrush' } }
+        $ui.EndpointStateDot.SetResourceReference([Windows.Shapes.Shape]::FillProperty, $brushKey)
+    }
+    $applyEndpointOverview = {
+        param([Parameter(Mandatory)][object]$Outcome, [AllowNull()][hashtable]$Context)
+        $targetName = if ($null -ne $Context) { [string]$Context['Target'] } else { '' }
+        $overview = $null
+        if ([string]$Outcome.Status -eq 'Completed') {
+            foreach ($rawResult in @($Outcome.RawResults)) {
+                if ($null -eq $rawResult) { continue }
+                $dataProperty = $rawResult.PSObject.Properties['Data']
+                $succeededProperty = $rawResult.PSObject.Properties['Succeeded']
+                if ($null -ne $dataProperty -and $null -ne $dataProperty.Value -and ($null -eq $succeededProperty -or [bool]$succeededProperty.Value)) {
+                    $overview = $dataProperty.Value
+                    break
+                }
+            }
+        }
+        $reachable = ($null -ne $overview -and ($null -eq $overview.PSObject.Properties['Reachable'] -or [bool]$overview.Reachable))
+        if (-not $reachable) {
+            $state.EndpointOverview = $null
+            & $setEndpointState ('{0} was not reached' -f $targetName) 'Bad'
+            $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network.'
+            $ui.EndpointSystemText.Text = ''
+            $null = & $applySessions @()
+            & $updateGauges
+            return
+        }
+        $state.EndpointOverview = $overview
+        $computerName = [string]$overview.ComputerName
+        if ([string]::IsNullOrWhiteSpace($computerName)) { $computerName = $targetName }
+        & $setEndpointState ('{0} is online' -f $computerName) 'Ok'
+        $sessionItems = @(& $applySessions @($overview.SignedInUsers))
+        $ui.EndpointUserText.Text = if ($sessionItems.Count -eq 0) {
+            'Nobody is signed in.'
+        }
+        elseif ($sessionItems.Count -eq 1) {
+            'Signed in: {0}' -f $sessionItems[0].Label
+        }
+        else {
+            'Signed in: {0} and {1} more' -f $sessionItems[0].Label, ($sessionItems.Count - 1)
+        }
+        $ui.EndpointUserText.ToolTip = (@($sessionItems | ForEach-Object { $_.Label }) -join "`n")
+        $systemParts = New-Object 'System.Collections.Generic.List[string]'
+        foreach ($systemValue in @([string]$overview.OperatingSystem, [string]$overview.Model)) {
+            if (-not [string]::IsNullOrWhiteSpace($systemValue)) { $systemParts.Add($systemValue.Trim()) }
+        }
+        if ($overview.PendingRestart -is [bool] -and $overview.PendingRestart) { $systemParts.Add('restart pending') }
+        $ui.EndpointSystemText.Text = $systemParts.ToArray() -join $separator
+        & $updateGauges
+    }
+    $controls.EndpointConnectButton.Add_Click({
+        $target = & $prepareInput 'Connect' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $setEndpointState ('Connecting to {0}...' -f $target) ''
+        & $runAction 'Connect' {
+            @(Get-KNATEndpointOverview -InputObject @($target))
+        } -Variables @{ target = $target } -Context @{ Target = $target } -OnComplete {
+            param($Outcome, $Context)
+            & $applyEndpointOverview $Outcome $Context
+        }
+    })
+    # A changed target is a different computer: what Connect showed no longer applies.
+    $controls.TargetTextBox.Add_TextChanged({
+        if ($null -eq $state.EndpointOverview -and [string]$ui.EndpointStateText.Text -eq 'Not connected') { return }
+        $state.EndpointOverview = $null
+        & $setEndpointState 'Not connected' ''
+        $ui.EndpointUserText.Text = 'Press Enter or Connect to see who is signed in.'
+        $ui.EndpointUserText.ToolTip = $null
+        $ui.EndpointSystemText.Text = ''
+        $null = & $applySessions @()
+        & $updateGauges
+    })
+    $controls.EndpointSessionsRefreshButton.Add_Click({
+        $target = & $prepareInput 'Signed-in users' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $runAction 'Signed-in users' {
+            $report = Get-KNATSignedInUser -ComputerName $target
+            $ActionPayload['Sessions'] = @($report.Sessions)
+            @($report.Sessions)
+        } -Variables @{ target = $target } -OnComplete {
+            param($Outcome, $Context)
+            if ([string]$Outcome.Status -ne 'Completed') { return }
+            $payloadProperty = $Outcome.PSObject.Properties['Payload']
+            $sessions = @()
+            if ($null -ne $payloadProperty -and $payloadProperty.Value -is [hashtable] -and $payloadProperty.Value.ContainsKey('Sessions')) {
+                $sessions = @($payloadProperty.Value['Sessions'])
+            }
+            $null = & $applySessions $sessions
+        }
+    })
+
+    # Read-only shortcuts on the tile pages run the existing inventory and assessment actions
+    # with the view chosen for the operator.
+    $selectComboTag = {
+        param([Parameter(Mandatory)][object]$ComboBox, [Parameter(Mandatory)][string]$Tag)
+        foreach ($comboItem in $ComboBox.Items) {
+            if ([string]$comboItem.Tag -eq $Tag) { $ComboBox.SelectedItem = $comboItem; return $true }
+        }
+        return $false
+    }
+    $pressButton = {
+        param([Parameter(Mandatory)][object]$Button)
+        if ($Button.IsEnabled) { $Button.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent))) }
+    }
+    $runInventoryKind = {
+        param([Parameter(Mandatory)][string]$Kind, [AllowNull()][string]$Filter)
+        if ($state.ActionRunning) { return }
+        if (-not (& $selectComboTag $controls.EndpointInventoryKindComboBox $Kind)) { return }
+        if ($null -ne $Filter) { $controls.EndpointFilterTextBox.Text = $Filter }
+        & $pressButton $controls.EndpointInventoryButton
+    }
+    $controls.EndpointSoftwareListButton.Add_Click({ & $runInventoryKind 'InstalledSoftware' $null })
+    $controls.EndpointPendingRestartButton.Add_Click({ & $runInventoryKind 'PendingRestart' $null })
+    $controls.EndpointUpdateEventsButton.Add_Click({ & $runInventoryKind 'WindowsUpdateEvent' '' })
+    $controls.EndpointUpdateStatusButton.Add_Click({
+        if ($state.ActionRunning) { return }
+        if (& $selectComboTag $controls.HealthAssessmentKindComboBox 'WindowsUpdate') { & $pressButton $controls.HealthAssessmentButton }
+    })
+    $controls.EndpointServiceListButton.Add_Click({ & $runInventoryKind 'Service' ([string]$controls.EndpointServiceNameTextBox.Text).Trim() })
+    $controls.EndpointPrinterListButton.Add_Click({ & $runInventoryKind 'PrintJob' '' })
+    $controls.EndpointProcessListButton.Add_Click({
+        # A number is a process ID, which the inventory filter does not take, so list every process.
+        $processText = ([string]$controls.EndpointProcessTextBox.Text).Trim()
+        $processId = 0
+        if ([int]::TryParse($processText, [ref]$processId)) { $processText = '' }
+        & $runInventoryKind 'Process' $processText
+    })
+
+    # Fixes. Every fix runs Invoke-KNATEndpointAction in the worker and cannot be cancelled.
+    # A disruptive fix (restart, shut down, log off, end process) first reads who is signed in:
+    # with nobody signed in it goes ahead; otherwise the operator sees the users and decides.
+    $endpointActionCatalog = @{}
+    foreach ($definition in @(Get-KNATEndpointActionDefinition)) { $endpointActionCatalog[[string]$definition.Name] = $definition }
+    $startEndpointAction = {
+        param([Parameter(Mandatory)][hashtable]$Request)
+        $actionLabel = [string]$Request['Label']
+        & $runAction $actionLabel {
+            $parameters = @{
+                ComputerName = $request['Target']
+                Action       = $request['Action']
+                Force        = $true
+                Confirm      = $false
+            }
+            foreach ($optional in @('Name', 'SessionId', 'ProcessId')) {
+                if ($request.ContainsKey($optional) -and $null -ne $request[$optional]) { $parameters[$optional] = $request[$optional] }
+            }
+            @(Invoke-KNATEndpointAction @parameters)
+        } -Variables @{ request = $Request } -NotCancellable
+    }
+    $startPendingEndpointAction = {
+        $pendingRequest = $state.EndpointPendingRequest
+        $state.EndpointPendingRequest = $null
+        if ($null -ne $pendingRequest) { & $startEndpointAction $pendingRequest }
+    }
+    $getEndpointConfirmationText = {
+        param([Parameter(Mandatory)][hashtable]$Request, [AllowNull()][object[]]$Sessions, [bool]$CheckFailed)
+        $lines = New-Object 'System.Collections.Generic.List[string]'
+        $lines.Add(('{0} on {1}?' -f [string]$Request['Label'], [string]$Request['Target']))
+        $lines.Add('')
+        if ($CheckFailed) {
+            $lines.Add('KNAT could not tell whether anyone is signed in, so someone may be.')
+        }
+        elseif (@($Sessions).Count -eq 0) {
+            $lines.Add('Nobody else was found signed in.')
+        }
+        else {
+            $lines.Add('Signed in on this computer:')
+            foreach ($session in @($Sessions)) { $lines.Add(('  {0}' -f (& $describeSession $session))) }
+        }
+        $lines.Add('')
+        $lines.Add('They may lose unsaved work. This cannot be cancelled once it starts.')
+        return ($lines.ToArray() -join [Environment]::NewLine)
+    }
+    # The question shown before a disruptive fix. Its default answer is No.
+    $askEndpointConfirmation = {
+        param([Parameter(Mandatory)][string]$Text, [Parameter(Mandatory)][string]$Title)
+        $answer = [Windows.MessageBox]::Show(
+            $window, $Text, $Title, [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Warning, [Windows.MessageBoxResult]::No)
+        return ($answer -eq [Windows.MessageBoxResult]::Yes)
+    }
+    # Runs when the signed-in check of a disruptive fix has finished. Nobody signed in: the fix
+    # is queued without a question. Somebody signed in, a check that could not tell, or a log
+    # off: the operator is asked first. A cancelled check starts nothing.
+    $continueEndpointFix = {
+        param([Parameter(Mandatory)][object]$Outcome, [Parameter(Mandatory)][hashtable]$Context)
+        $pendingRequest = $Context['Request']
+        if ([string]$Outcome.Status -eq 'Cancelled') { return }
+        $sessions = @()
+        $checkFailed = ([string]$Outcome.Status -ne 'Completed')
+        $payloadProperty = $Outcome.PSObject.Properties['Payload']
+        if (-not $checkFailed -and $null -ne $payloadProperty -and $payloadProperty.Value -is [hashtable]) {
+            if ($payloadProperty.Value.ContainsKey('Sessions')) { $sessions = @($payloadProperty.Value['Sessions'] | Where-Object { $null -ne $_ }) }
+            if ($payloadProperty.Value.ContainsKey('Reachable') -and -not [bool]$payloadProperty.Value['Reachable']) { $checkFailed = $true }
+        }
+        if (-not $checkFailed) { $null = & $applySessions $sessions }
+        if ($checkFailed -or $sessions.Count -gt 0 -or [bool]$Context['AlwaysConfirm']) {
+            $question = & $getEndpointConfirmationText $pendingRequest $sessions $checkFailed
+            if (-not (& $askEndpointConfirmation $question ([string]$pendingRequest['Label']))) {
+                & $writeStatus ('{0} was not started.' -f [string]$pendingRequest['Label']) -Lead ([string]$pendingRequest['Label'])
+                return
+            }
+        }
+        # The fix starts after the busy state is left (see $completeAction).
+        $state.EndpointPendingRequest = $pendingRequest
+        $state.ChainedAction = $startPendingEndpointAction
+    }
+    $runEndpointFix = {
+        param([Parameter(Mandatory)][string]$Action, [Parameter(Mandatory)][string]$Label, [hashtable]$Extra, [switch]$AlwaysConfirm)
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput $Label { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        $request = @{ Target = $target; Action = $Action; Label = $Label }
+        if ($null -ne $Extra) { foreach ($extraKey in $Extra.Keys) { $request[$extraKey] = $Extra[$extraKey] } }
+        $definition = $endpointActionCatalog[$Action]
+        $disruptive = ($null -ne $definition -and [bool]$definition.Disruptive)
+        if (-not $disruptive) {
+            & $startEndpointAction $request
+            return
+        }
+        & $runAction ('Check who is signed in on {0}' -f $target) {
+            $report = Get-KNATSignedInUser -ComputerName $target
+            $ActionPayload['Sessions'] = @($report.Sessions)
+            $ActionPayload['Reachable'] = ($null -eq $report.PSObject.Properties['Reachable'] -or [bool]$report.Reachable)
+            @($report.Sessions)
+        } -Variables @{ target = $target } -Context @{ Request = $request; AlwaysConfirm = [bool]$AlwaysConfirm } -OnComplete {
+            param($Outcome, $Context)
+            & $continueEndpointFix $Outcome $Context
+        }
+    }
+    $getServiceName = {
+        $serviceName = ([string]$controls.EndpointServiceNameTextBox.Text).Trim()
+        if ([string]::IsNullOrWhiteSpace($serviceName)) { & $failInput $controls.EndpointServiceNameTextBox 'Enter the service name, for example Spooler.' }
+        if ($serviceName.Length -gt 256 -or $serviceName -match '[\\/\[\]:;|=,+*?<>"]') {
+            & $failInput $controls.EndpointServiceNameTextBox 'Enter the short service name, such as Spooler, without wildcards.'
+        }
+        return $serviceName
+    }
+    $runServiceFix = {
+        param([Parameter(Mandatory)][string]$Action, [Parameter(Mandatory)][string]$Verb)
+        $serviceName = & $prepareInput "$Verb service" { & $getServiceName }
+        if ($null -eq $serviceName) { return }
+        & $runEndpointFix -Action $Action -Label ('{0} service {1}' -f $Verb, $serviceName) -Extra @{ Name = $serviceName }
+    }
+    $controls.EndpointServiceStartButton.Add_Click({ & $runServiceFix 'StartService' 'Start' })
+    $controls.EndpointServiceStopButton.Add_Click({ & $runServiceFix 'StopService' 'Stop' })
+    $controls.EndpointServiceRestartButton.Add_Click({ & $runServiceFix 'RestartService' 'Restart' })
+    $controls.EndpointRestartButton.Add_Click({ & $runEndpointFix -Action 'RestartComputer' -Label 'Restart computer' })
+    $controls.EndpointShutdownButton.Add_Click({ & $runEndpointFix -Action 'ShutDownComputer' -Label 'Shut down computer' })
+    $controls.EndpointLogOffButton.Add_Click({
+        $sessionRequest = & $prepareInput 'Log off user' {
+            $selectedSession = $controls.EndpointSessionComboBox.SelectedItem
+            if ($null -eq $selectedSession) {
+                & $failInput $controls.EndpointSessionComboBox 'Refresh the users and choose who to log off.'
+            }
+            $sessionId = 0
+            if ($null -eq $selectedSession.SessionId -or -not [int]::TryParse([string]$selectedSession.SessionId, [ref]$sessionId) -or $sessionId -lt 1) {
+                & $failInput $controls.EndpointSessionComboBox 'This session has no ID that can be logged off. Refresh the users and choose again.'
+            }
+            [pscustomobject]@{ SessionId = $sessionId; UserName = [string]$selectedSession.UserName }
+        }
+        if ($null -eq $sessionRequest) { return }
+        & $runEndpointFix -Action 'LogOffSession' -Label ('Log off {0}' -f $sessionRequest.UserName) -Extra @{ SessionId = [int]$sessionRequest.SessionId } -AlwaysConfirm
+    })
+    $controls.EndpointProcessEndButton.Add_Click({
+        $processText = & $prepareInput 'End process' {
+            $typed = ([string]$controls.EndpointProcessTextBox.Text).Trim()
+            if ([string]::IsNullOrWhiteSpace($typed)) { & $failInput $controls.EndpointProcessTextBox 'Enter a process name such as notepad.exe, or a process ID.' }
+            if ($typed.Length -gt 260 -or $typed -match '[\\/:*?"<>|]') { & $failInput $controls.EndpointProcessTextBox 'Enter an image name such as notepad.exe, or a process ID.' }
+            $typed
+        }
+        if ($null -eq $processText) { return }
+        $processId = 0
+        if ([int]::TryParse($processText, [ref]$processId)) {
+            & $runEndpointFix -Action 'StopProcess' -Label ('End process {0}' -f $processId) -Extra @{ ProcessId = $processId }
+        }
+        else {
+            & $runEndpointFix -Action 'StopProcess' -Label ('End process {0}' -f $processText) -Extra @{ Name = $processText }
+        }
+    })
+    $controls.EndpointPrintClearButton.Add_Click({ & $runEndpointFix -Action 'ClearPrintQueue' -Label 'Clear print queue' })
+    $controls.EndpointDnsFlushButton.Add_Click({ & $runEndpointFix -Action 'ClearDnsCache' -Label 'Flush DNS cache' })
+    $controls.EndpointGroupPolicyButton.Add_Click({ & $runEndpointFix -Action 'UpdateGroupPolicy' -Label 'Update Group Policy' })
+    $controls.EndpointCcmMachinePolicyButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrMachinePolicy' -Label 'ConfigMgr machine policy' })
+    $controls.EndpointCcmHardwareInventoryButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrHardwareInventory' -Label 'ConfigMgr hardware inventory' })
+    $controls.EndpointCcmSoftwareInventoryButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrSoftwareInventory' -Label 'ConfigMgr software inventory' })
+    $controls.EndpointCcmUpdateScanButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrSoftwareUpdateScan' -Label 'ConfigMgr update scan' })
+    $controls.EndpointCcmUpdateEvaluationButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrSoftwareUpdateEvaluation' -Label 'ConfigMgr update deployment evaluation' })
+    $controls.EndpointCcmApplicationEvaluationButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrApplicationEvaluation' -Label 'ConfigMgr application evaluation' })
+    $controls.EndpointTaniumRestartButton.Add_Click({ & $runEndpointFix -Action 'RestartTaniumClient' -Label 'Restart Tanium client' })
+
+    # Remote PowerShell opens a separate console window connected to the computer. It starts on
+    # the window thread: nothing is queried, so there is no wait.
+    $controls.EndpointConsoleTileButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput 'Remote PowerShell' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        try {
+            $console = Start-KNATRemoteConsole -ComputerName $target -Configuration $Configuration -PassThru -Confirm:$false
+            $state.ActionCount++
+            $state.LastAction = 'Remote PowerShell'
+            & $addHistory -Action 'Remote PowerShell' -Status 'Started' -RecordCount 1 -Message ('Opened a PowerShell window for {0}.' -f $target)
+            & $writeStatus ('Remote PowerShell opened a console window for {0}.' -f $target) -Tone Ok -Lead 'Remote PowerShell'
+            $null = $console
+        }
+        catch {
+            & $addHistory -Action 'Remote PowerShell' -Status 'Failed' -RecordCount 0 -Message $_.Exception.Message
+            & $writeStatus ('Remote PowerShell failed: {0}' -f $_.Exception.Message) -Tone Bad -Lead 'Remote PowerShell'
+        }
+    })
+
+    # Relaunch elevated: offered on an admin account that is not elevated. The new process is
+    # started through the same launcher; this window closes only when it started.
+    $relaunchElevated = {
+        if ($state.ActionRunning) { return }
+        try {
+            $null = Start-KNATElevatedRelaunch
+            $window.Close()
+        }
+        catch {
+            & $writeStatus ('KNAT was not relaunched as administrator: {0}' -f $_.Exception.Message) -Tone Warn
+        }
+    }
+    $controls.EndpointElevateButton.Add_Click({ & $relaunchElevated })
+    & $showEndpointView 'Home' -NoFocus
+    & $refreshEndpointControls
+
     $controls.SummaryButton.Add_Click({
         $target = & $prepareInput 'Computer Summary' { & $getTarget }
         if ($null -eq $target) { return }
@@ -1293,36 +1896,6 @@ function Show-KNATMainWindowCore {
         & $runAction 'Computer Summary' {
             @(Get-KNATComputerSummary -InputObject @($target) -MaximumTargets 1)
         } -Variables @{ target = $target }
-    })
-    $controls.HealthButton.Add_Click({
-        $target = & $prepareInput 'Health Assessment' { & $getTarget }
-        if ($null -eq $target) { return }
-        & $rememberTarget $target
-        $state.LastHealthResults = @()
-        & $runAction 'Health Assessment' {
-            $parameters = @{
-                InputObject    = @($target)
-                MaximumTargets = 1
-            }
-            if ($includeTaniumServerNames) {
-                $parameters.IncludeTaniumServerNames = $true
-            }
-            if ($includeSecurityManagementServerNames) {
-                $parameters.IncludeSecurityManagementServerNames = $true
-            }
-            @(Get-KNATHealthAssessment @parameters)
-        } -Variables @{
-            target                               = $target
-            includeTaniumServerNames             = [bool]$controls.TaniumServerCheckBox.IsChecked
-            includeSecurityManagementServerNames = [bool]$controls.SecurityServerCheckBox.IsChecked
-        } -OnComplete {
-            param($Outcome, $Context)
-            if ($Outcome.Status -eq 'Completed') {
-                $state.LastHealthResults = @($Outcome.RawResults | Where-Object {
-                    $null -eq $_.PSObject.Properties['Succeeded'] -or [bool]$_.Succeeded
-                })
-            }
-        }
     })
     $controls.HealthAssessmentButton.Add_Click({
         $request = & $prepareInput 'Health Assessment' { & $getHealthRequest }
@@ -1394,7 +1967,9 @@ function Show-KNATMainWindowCore {
         $target = & $prepareInput 'Endpoint Inventory' { & $getTarget }
         if ($null -eq $target) { return }
         & $rememberTarget $target
-        & $runAction 'Endpoint Inventory' {
+        $inventoryLabel = [string]$controls.EndpointInventoryKindComboBox.SelectedItem.Content
+        if ([string]::IsNullOrWhiteSpace($inventoryLabel)) { $inventoryLabel = 'Endpoint Inventory' }
+        & $runAction $inventoryLabel {
             $baseParameters = @{ InputObject=@($target); MaximumTargets=1 }
             switch ($request.Kind) {
                 'OperatingSystem' { @(Get-KNATOperatingSystemInventory @baseParameters) }
@@ -2615,8 +3190,6 @@ function Show-KNATMainWindowCore {
         $controls.HealthReportButton.IsEnabled = $false
         & $writeStatus 'Results cleared. Session history and the Operations list were kept.'
     })
-    $controls.CloseButton.Add_Click({ $window.Close() })
-
     # Shared Table: generated columns are capped in width; long text is trimmed with the full
     # value in a tooltip. Status, State and Severity columns (and names ending in State) show
     # their words as pills; names and identifiers use the monospace face.
@@ -2640,10 +3213,11 @@ function Show-KNATMainWindowCore {
     # Keyboard: Enter in a field runs that field's read-only action. Actions that write or
     # submit (health report, support bundle, DRA handoff, group moves) are never mapped.
     $enterActions = @{
-        TargetTextBox                      = 'SummaryButton'
+        TargetTextBox                      = 'EndpointConnectButton'
+        EndpointServiceNameTextBox         = 'EndpointServiceListButton'
+        EndpointProcessTextBox             = 'EndpointProcessListButton'
         EndpointFilterTextBox              = 'EndpointInventoryButton'
         EndpointLookbackDaysTextBox        = 'EndpointInventoryButton'
-        HealthTargetTextBox                = 'HealthAssessmentButton'
         HealthDiskWarningTextBox           = 'HealthAssessmentButton'
         HealthDiskCriticalTextBox          = 'HealthAssessmentButton'
         HealthMaximumHotFixesTextBox       = 'HealthAssessmentButton'
@@ -2854,7 +3428,7 @@ function Show-KNATMainWindowCore {
         }
     })
 
-    # Recent targets menu: the Recent button beside Target, or Alt+Down in either target field.
+    # Recent computers menu: the Recent button beside Target, or Alt+Down in the target field.
     $recentMenu = New-Object Windows.Controls.ContextMenu
     $recentMenu.Placement = [Windows.Controls.Primitives.PlacementMode]::Bottom
     $ui.TargetRecentButton.ContextMenu = $recentMenu
@@ -2906,7 +3480,7 @@ function Show-KNATMainWindowCore {
         & $fillRecentMenu $controls.TargetTextBox
         $recentMenu.IsOpen = $true
     })
-    foreach ($recentBox in @($controls.TargetTextBox, $controls.HealthTargetTextBox)) {
+    foreach ($recentBox in @($controls.TargetTextBox)) {
         $recentBox.Add_PreviewKeyDown({
             $keyArgs = $args[1]
             if ($keyArgs.Key -eq [Windows.Input.Key]::System -and $keyArgs.SystemKey -eq [Windows.Input.Key]::Down) {
@@ -2938,6 +3512,9 @@ function Show-KNATMainWindowCore {
         $state.OpenOverlay = $null
         $state.OverlayReturnFocus = $null
         & $hideLayer $openLayer
+        # The command bar is emptied when its list closes.
+        if ([object]::ReferenceEquals($openLayer, $ui.CommandPaletteOverlay)) { $ui.CommandPaletteTextBox.Text = '' }
+        if ([object]::ReferenceEquals($returnFocus, $ui.CommandPaletteTextBox)) { $returnFocus = $null }
         if ($returnFocus -is [Windows.UIElement] -and $returnFocus.IsVisible -and $returnFocus.IsEnabled) {
             $null = $returnFocus.Focus()
         }
@@ -2973,15 +3550,30 @@ function Show-KNATMainWindowCore {
         if ($accessMatch.Success) { $accessKey = 'Alt+' + $accessMatch.Groups[1].Value.ToUpperInvariant() }
         return [pscustomobject]@{ Label = ($buttonText -replace '_(.)', '$1'); Key = $accessKey; Icon = $buttonIcon }
     }
+    # The workspace tab an element is on. The Active Directory tab holds its own inner tabs, so
+    # the walk continues until the tab's parent is the workspace TabControl.
     $getOwningTab = {
         param([Parameter(Mandatory)][object]$Element)
         $node = $Element
-        while ($null -ne $node -and -not ($node -is [Windows.Controls.TabItem])) { $node = [Windows.LogicalTreeHelper]::GetParent($node) }
-        return $node
+        while ($null -ne $node) {
+            if ($node -is [Windows.Controls.TabItem] -and
+                [object]::ReferenceEquals([Windows.LogicalTreeHelper]::GetParent($node), $controls.WorkspaceTabControl)) {
+                return $node
+            }
+            $node = [Windows.LogicalTreeHelper]::GetParent($node)
+        }
+        return $null
+    }
+    # Ctrl+1 to Ctrl+9 count the tabs that are shown; a collapsed tab (Diagnostics) has no number.
+    $getNumberedTabs = {
+        @($controls.WorkspaceTabControl.Items | Where-Object { $_.Visibility -eq [Windows.Visibility]::Visible })
     }
     # The palette lists read-only actions only; write actions stay on their tabs.
     $paletteActions = foreach ($actionName in @(
-            'SummaryButton', 'HealthButton', 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton',
+            'EndpointConnectButton', 'SummaryButton', 'EndpointInventoryButton', 'HealthAssessmentButton',
+            'EndpointSessionsRefreshButton', 'EndpointSoftwareListButton', 'EndpointUpdateStatusButton',
+            'EndpointPendingRestartButton', 'EndpointUpdateEventsButton', 'EndpointServiceListButton',
+            'EndpointProcessListButton', 'EndpointPrinterListButton', 'DirectorySearchButton',
             'DirectoryDetailButton', 'DirectoryMembershipButton', 'DirectoryCompareButton', 'DirectoryReportButton',
             'DiagnosticSnapshotButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'OperationsProgressButton',
             'OperationsProgressHistoryButton', 'OperationsResultsButton', 'DRAQueryButton',
@@ -3027,12 +3619,12 @@ function Show-KNATMainWindowCore {
                 Target = $action.Button
             })
         }
-        $tabNumber = 0
+        $numberedTabs = @(& $getNumberedTabs)
         foreach ($tab in $controls.WorkspaceTabControl.Items) {
-            $tabNumber++
             if (-not $tab.IsEnabled) { continue }
             $tabKeys = $null
-            if ($tabNumber -le 9) { $tabKeys = 'Ctrl+{0}' -f $tabNumber }
+            $tabNumber = [array]::IndexOf($numberedTabs, $tab) + 1
+            if ($tabNumber -ge 1 -and $tabNumber -le 9) { $tabKeys = 'Ctrl+{0}' -f $tabNumber }
             $paletteEntries.Add([pscustomobject]@{
                 Group  = 'Go to'
                 Kind   = 'Tab'
@@ -3061,6 +3653,23 @@ function Show-KNATMainWindowCore {
             }
             if ($isMatch) { $matching.Add($paletteEntry) }
         }
+        # A typed computer name offers Connect. It comes first when the text looks like a
+        # computer name (it has a digit, a hyphen or a dot) or nothing else matches; otherwise
+        # the matching commands come first.
+        $typedText = ([string]$ui.CommandPaletteTextBox.Text).Trim()
+        if ($typedText -match '^(\.|[A-Za-z0-9][A-Za-z0-9._-]{0,254})$') {
+            $connectEntry = [pscustomobject]@{
+                Group  = 'Computer'
+                Kind   = 'Connect'
+                Icon   = [Windows.Media.Geometry]$window.Resources['IconMonitor']
+                Title  = ('Connect to {0}' -f $typedText)
+                Detail = 'Shows who is signed in, then the actions for this computer'
+                Keys   = 'Enter'
+                Mono   = $false
+                Target = $typedText
+            }
+            if ($matching.Count -eq 0 -or $typedText -match '[\d.\-]') { $matching.Insert(0, $connectEntry) } else { $matching.Add($connectEntry) }
+        }
         $paletteView = New-Object Windows.Data.ListCollectionView -ArgumentList (,$matching)
         $paletteView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription 'Group'))
         $ui.CommandPaletteListBox.ItemsSource = $paletteView
@@ -3078,10 +3687,15 @@ function Show-KNATMainWindowCore {
         if ($null -eq $Entry) { return }
         & $closeOverlay
         $entryKind = [string]$Entry.Kind
-        if ($entryKind -eq 'Recent') {
-            $controls.WorkspaceTabControl.SelectedItem = (& $getOwningTab $controls.TargetTextBox)
+        if ($entryKind -eq 'Recent' -or $entryKind -eq 'Connect') {
+            # Both open the computer's page and connect to it.
+            $controls.WorkspaceTabControl.SelectedItem = $ui.EndpointWorkspaceTabItem
             $controls.TargetTextBox.Text = [string]$Entry.Target
+            & $showEndpointView 'Home' -NoFocus
             & $focusLater $controls.TargetTextBox
+            if ($controls.EndpointConnectButton.IsEnabled) {
+                $controls.EndpointConnectButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+            }
         }
         elseif ($entryKind -eq 'Action') {
             if ($Entry.Target.IsEnabled) {
@@ -3093,14 +3707,21 @@ function Show-KNATMainWindowCore {
             & $focusLater $Entry.Target
         }
     }
+    # The list opens under the command bar when the bar gets keyboard focus (a click, Tab, or
+    # Ctrl+K). -ReturnFocus is where focus goes back to when the list closes.
     $openPalette = {
+        param([AllowNull()][object]$ReturnFocus)
+        if ([object]::ReferenceEquals($state.OpenOverlay, $ui.CommandPaletteOverlay)) { return }
         $state.PaletteItems = & $buildPaletteItems
         & $openOverlay $ui.CommandPaletteOverlay
-        $ui.CommandPaletteTextBox.Text = ''
+        if ($null -ne $ReturnFocus) { $state.OverlayReturnFocus = $ReturnFocus }
         & $refreshPalette
-        $null = $ui.CommandPaletteTextBox.Focus()
+        if (-not $ui.CommandPaletteTextBox.IsKeyboardFocused) { $null = $ui.CommandPaletteTextBox.Focus() }
     }
-    $ui.CommandPaletteButton.Add_Click({ & $openPalette })
+    $ui.CommandPaletteTextBox.Add_GotKeyboardFocus({ & $openPalette $args[1].OldFocus })
+    $ui.CommandBar.Add_MouseLeftButtonDown({
+        if (-not $ui.CommandPaletteTextBox.IsKeyboardFocused) { $null = $ui.CommandPaletteTextBox.Focus() }
+    })
     $ui.CommandPaletteScrim.Add_MouseLeftButtonDown({ & $closeOverlay })
     $ui.CommandPaletteTextBox.Add_TextChanged({ & $refreshPalette })
     $ui.CommandPaletteTextBox.Add_PreviewKeyDown({
@@ -3119,6 +3740,11 @@ function Show-KNATMainWindowCore {
             & $runPaletteItem $paletteList.SelectedItem
             $keyArgs.Handled = $true
         }
+        elseif ($keyArgs.Key -eq [Windows.Input.Key]::Tab) {
+            # Tab leaves the command bar: the list closes and focus goes back where it was.
+            & $closeOverlay
+            $keyArgs.Handled = $true
+        }
     })
     $ui.CommandPaletteListBox.Add_PreviewMouseLeftButtonUp({
         $container = [Windows.Controls.ItemsControl]::ContainerFromElement($ui.CommandPaletteListBox, $args[1].OriginalSource)
@@ -3135,12 +3761,13 @@ function Show-KNATMainWindowCore {
         $selectedTab = $controls.WorkspaceTabControl.SelectedItem
         $lastTabNumber = 0
         $tabNumber = 0
-        foreach ($tab in $controls.WorkspaceTabControl.Items) {
+        foreach ($tab in @(& $getNumberedTabs)) {
             $tabNumber++
             if ($tabNumber -le 9 -and $tab.IsEnabled) { $lastTabNumber = $tabNumber }
         }
         $ui.ShortcutEverywhereItemsControl.ItemsSource = @(
-            (& $newShortcut 'Commands' 'Ctrl+K' $true),
+            (& $newShortcut 'Connect or find a command' 'Ctrl+K' $true),
+            (& $newShortcut 'Back to the endpoint actions' ('Alt+{0}' -f [char]0x2190) $true),
             (& $newShortcut 'This list' 'F1' $true),
             (& $newShortcut ('Go to tab 1{0}{1}' -f [char]0x2013, $lastTabNumber) ('Ctrl+1 {0} {1}' -f [char]0x2026, $lastTabNumber) $true),
             (& $newShortcut 'Stop a read-only run' 'Esc'),
@@ -3168,7 +3795,7 @@ function Show-KNATMainWindowCore {
                     if ($null -ne $fieldParts -and $null -ne $fieldParts.Label) { $fieldLabel = [string]$fieldParts.Label.Text }
                     $enterFields[$buttonName].Add($fieldLabel)
                 }
-                if ([object]::ReferenceEquals($node, $controls.TargetTextBox) -or [object]::ReferenceEquals($node, $controls.HealthTargetTextBox)) {
+                if ([object]::ReferenceEquals($node, $controls.TargetTextBox)) {
                     $hasRecent = $true
                 }
             }
@@ -3184,7 +3811,7 @@ function Show-KNATMainWindowCore {
             elseif ($fieldLabels.Count -gt 2) { $fromText = '{0} and {1} more' -f $fieldLabels[0], ($fieldLabels.Count - 1) }
             $tabRows.Add((& $newShortcut ('{0} from {1}' -f (& $describeButton $controls[$buttonName]).Label, $fromText) 'Enter'))
         }
-        if ($hasRecent) { $tabRows.Add((& $newShortcut 'Recent targets' ('Alt+{0}' -f [char]0x2193) $true)) }
+        if ($hasRecent) { $tabRows.Add((& $newShortcut 'Recent computers' ('Alt+{0}' -f [char]0x2193) $true)) }
         $ui.ShortcutTabTitleText.Text = 'This tab{0}{1}' -f $separator, [string]$selectedTab.Header
         $ui.ShortcutTabItemsControl.ItemsSource = $tabRows.ToArray()
         $exportDescription = & $describeButton $controls.ExportButton
@@ -3203,7 +3830,8 @@ function Show-KNATMainWindowCore {
     $ui.ShortcutSheetCloseButton.Add_Click({ & $closeOverlay })
     $ui.ShortcutSheetScrim.Add_MouseLeftButtonDown({ & $closeOverlay })
 
-    # Window keys: F1 and Ctrl+K toggle their overlays; Ctrl+1 to Ctrl+8 select a workspace tab.
+    # Window keys: F1 toggles the shortcut sheet; Ctrl+K moves to the command bar (or closes its
+    # list); Ctrl+1 to Ctrl+9 select a workspace tab; Alt+Left goes back to the endpoint tiles.
     # Esc closes an open overlay here, in the tunneling (Preview) pass. Esc-to-cancel below is a
     # bubbling KeyDown handler, so an overlay closes first and a control that uses Esc itself
     # (an open drop-down) gets the key before a run is cancelled.
@@ -3216,7 +3844,7 @@ function Show-KNATMainWindowCore {
             return
         }
         if ($keyArgs.Key -eq [Windows.Input.Key]::K -and $modifiers -eq [Windows.Input.ModifierKeys]::Control) {
-            if ([object]::ReferenceEquals($state.OpenOverlay, $ui.CommandPaletteOverlay)) { & $closeOverlay } else { & $openPalette }
+            if ([object]::ReferenceEquals($state.OpenOverlay, $ui.CommandPaletteOverlay)) { & $closeOverlay } else { & $openPalette $null }
             $keyArgs.Handled = $true
             return
         }
@@ -3231,13 +3859,21 @@ function Show-KNATMainWindowCore {
             }
             return
         }
+        if ($keyArgs.Key -eq [Windows.Input.Key]::System -and $keyArgs.SystemKey -eq [Windows.Input.Key]::Left -and
+            $modifiers -eq [Windows.Input.ModifierKeys]::Alt -and [string]$state.EndpointView -ne 'Home' -and
+            [object]::ReferenceEquals($controls.WorkspaceTabControl.SelectedItem, $ui.EndpointWorkspaceTabItem)) {
+            & $showEndpointView 'Home'
+            $keyArgs.Handled = $true
+            return
+        }
         if ($modifiers -eq [Windows.Input.ModifierKeys]::Control) {
             $keyCode = [int]$keyArgs.Key
             $tabNumber = 0
             if ($keyCode -ge [int][Windows.Input.Key]::D1 -and $keyCode -le [int][Windows.Input.Key]::D9) { $tabNumber = $keyCode - [int][Windows.Input.Key]::D0 }
             elseif ($keyCode -ge [int][Windows.Input.Key]::NumPad1 -and $keyCode -le [int][Windows.Input.Key]::NumPad9) { $tabNumber = $keyCode - [int][Windows.Input.Key]::NumPad0 }
-            if ($tabNumber -gt 0 -and $tabNumber -le $controls.WorkspaceTabControl.Items.Count) {
-                $tab = $controls.WorkspaceTabControl.Items[$tabNumber - 1]
+            $numberedTabs = @(& $getNumberedTabs)
+            if ($tabNumber -gt 0 -and $tabNumber -le $numberedTabs.Count) {
+                $tab = $numberedTabs[$tabNumber - 1]
                 if ($tab.IsEnabled) {
                     $tab.IsSelected = $true
                     $null = $tab.Focus()
@@ -3282,6 +3918,20 @@ function Show-KNATMainWindowCore {
         & $addHistory -Action ([string]$state.ActionName) -Status 'Cancelled' -RecordCount 0 -Message 'The window was closed while the action was running.'
     })
     $window.Add_ContentRendered({
+        if ($state.ElevationRecommended -and -not $state.ElevationPromptShown) {
+            $state.ElevationPromptShown = $true
+            $elevate = [Windows.MessageBox]::Show(
+                $window,
+                'This is an admin account, but KNAT is not running as administrator. Remote PowerShell and the fixes stay greyed out until it is. Relaunch KNAT as administrator now?',
+                'Run as administrator',
+                [Windows.MessageBoxButton]::YesNo,
+                [Windows.MessageBoxImage]::Question
+            )
+            if ($elevate -eq [Windows.MessageBoxResult]::Yes) {
+                & $relaunchElevated
+                return
+            }
+        }
         if (-not $state.DRAPromptShown -and
             $draEnabled -and
             $draInstallPromptAllowed -and

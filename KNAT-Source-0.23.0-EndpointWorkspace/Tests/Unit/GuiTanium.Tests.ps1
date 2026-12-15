@@ -59,17 +59,17 @@ Describe 'KNAT GUI Tanium workspace' {
     }
 
     Context 'Tab markup' {
-        It 'ships the Tanium tab parked, disabled and last, with the pause icon and no TabItem margin' {
+        It 'ships the Tanium tab parked, disabled and third, with the pause icon and no TabItem margin' {
             $tabs = @($script:Xaml.SelectNodes("//p:TabControl[@x:Name='WorkspaceTabControl']/p:TabItem", $script:Ns))
-            $tabs.Count | Should Be 9
-            $tanium = $tabs[8]
+            $tabs.Count | Should Be 6
+            $tanium = $tabs[2]
             $tanium.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') | Should BeExactly 'TaniumWorkspaceTabItem'
             $tanium.GetAttribute('Header') | Should BeExactly 'Tanium (Parked)'
             $tanium.GetAttribute('IsEnabled') | Should BeExactly 'False'
             $tanium.GetAttribute('Tag') | Should BeExactly '{StaticResource IconPause}'
             $tanium.GetAttribute('AutomationProperties.HelpText') | Should BeExactly 'Tanium Gateway: cached endpoint data, groups and live questions'
             $tanium.HasAttribute('Margin') | Should Be $false
-            $tabs[7].GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') | Should BeExactly 'DRAWorkspaceTabItem'
+            $tabs[4].GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') | Should BeExactly 'DRAWorkspaceTabItem'
             $viewer = $tanium.SelectSingleNode('p:ScrollViewer', $script:Ns)
             $viewer.SelectSingleNode('p:Grid', $script:Ns).GetAttribute('MinWidth') | Should Be '700'
         }
@@ -228,11 +228,13 @@ Describe 'KNAT GUI Tanium workspace' {
             $questionLine[0] | Should Not Match '\$taniumTokenPersistenceEnabled|\$taniumSmartCardMode'
         }
 
-        It 'selects the ninth tab with Ctrl+9 and shows Ctrl+9 in the palette and shortcut sheet' {
+        It 'maps Ctrl+1 to Ctrl+9 to the tabs that are shown, in the palette and shortcut sheet too' {
             $script:CoreText.Contains('$keyCode -le [int][Windows.Input.Key]::D9)') | Should Be $true
             $script:CoreText.Contains('$keyCode -le [int][Windows.Input.Key]::NumPad9)') | Should Be $true
-            $script:CoreText.Contains("if (`$tabNumber -le 9) { `$tabKeys = 'Ctrl+{0}' -f `$tabNumber }") | Should Be $true
+            $script:CoreText.Contains("if (`$tabNumber -ge 1 -and `$tabNumber -le 9) { `$tabKeys = 'Ctrl+{0}' -f `$tabNumber }") | Should Be $true
             $script:CoreText.Contains('if ($tabNumber -le 9 -and $tab.IsEnabled) { $lastTabNumber = $tabNumber }') | Should Be $true
+            # A collapsed tab (Diagnostics) has no number.
+            $script:CoreText.Contains('@($controls.WorkspaceTabControl.Items | Where-Object { $_.Visibility -eq [Windows.Visibility]::Visible })') | Should Be $true
             $script:CoreText | Should Not Match 'Key\]::D8\)|NumPad8\)|tabNumber -le 8'
         }
 

@@ -1,3 +1,60 @@
+## 0.23.0 - 2026-12-14
+
+Endpoint workspace. KNAT becomes an endpoint-first remote management tool, and the window gets
+the "Indigo Beacon" look.
+
+### Added
+
+- Commands (the module exports 73, up from 69): `Get-KNATEndpointOverview`, `Get-KNATSignedInUser`,
+  `Invoke-KNATEndpointAction`, `Start-KNATRemoteConsole`.
+- `Invoke-KNATEndpointAction` actions: RestartComputer, ShutDownComputer, LogOffSession,
+  StartService, StopService, RestartService, StopProcess, ClearPrintQueue, ClearDnsCache,
+  UpdateGroupPolicy, six ConfigMgr client schedule triggers, and RestartTaniumClient. All run
+  through CIM; every one is recorded in category `EndpointAction` as state-changing.
+- Signed-in rule: RestartComputer, ShutDownComputer, LogOffSession and StopProcess read who is
+  signed in first. With nobody signed in they proceed; otherwise KNAT names each user (user name,
+  Active Directory display name and title, session state) and asks. `-Force` skips the question.
+- Admin accounts: `Identity.administrativeAccountSuffixes` (shipped `.adw` and `.adf`).
+  `Get-KNATIdentityContext` gains `IsAdministrativeAccount`, `MatchedAdministrativeSuffix`,
+  `AdministrativeFeaturesAvailable` and `ElevationRecommended`. Remote PowerShell and the fixes
+  need an admin account that is elevated, in the commands as well as in the window.
+- Refusals: KNAT does not restart or shut down the computer it runs on, log off its own session,
+  or end protected Windows processes.
+- GUI: a command bar at the top (type a computer name and press Enter to connect, or pick a
+  command; Ctrl+K), a Connect action with an overview line, eight action tiles with one page each,
+  ring gauges, results grouped by status, and a "Relaunch as administrator" offer on an admin
+  account that is not elevated.
+
+### Changed
+
+- GUI look: "Indigo Beacon" replaces "Ember". Corbel text, Segoe UI Black headings, a magenta to
+  violet to indigo accent, 28 px controls, slightly rounded corners, a colour mesh and contour
+  lines in the background, switches in place of check chips.
+- GUI tabs: Endpoint, Active Directory, Tanium, Operations, DRA. The three Directory tabs are
+  sections of Active Directory (Search AD, AD Tools, AD Reports). The Health tab's controls are
+  the Health checks tile on the Endpoint page and use the page's Target. Diagnostics is reached
+  from the command bar.
+- GUI: the status bar is gone. The status line, the busy bar and Cancel are in the results
+  header, and the Close button is the title bar's.
+- GUI: an inventory run is named after its view (for example "Services") in the status line and
+  Session History, in place of "Endpoint Inventory".
+- GUI: Enter in the Target box connects (it ran Computer Summary before). Computer Summary is on
+  the Inventory page.
+- Status words: Stopped, NotFound, AccessDenied, TimedOut and Offline are red; Disconnected,
+  Paused, NoResponse, Cancelled and SucceededWithWarnings are amber, in pills, group headers and
+  gauges alike.
+
+### Removed
+
+- GUI: the quick "Health Assessment" button and its two "Include ... server names" switches on
+  the Endpoint tab (the Health checks page has both), and the status bar's Close button.
+
+### Notes
+
+- Not verified against real remote computers; see `Documentation\ENDPOINT-ACTIONS.md`.
+- Deployment, uninstall, KB install, profile clean-up, a storage map, script plugins and the
+  Tanium serial search and question builder are planned for later releases.
+
 ## 0.22.0 - 2026-12-09
 
 Tanium Gateway client. Adds read-only access to Tanium Gateway (Tanium's GraphQL API) from the

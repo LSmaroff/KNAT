@@ -19,9 +19,29 @@ Describe 'KNAT WPF GUI workspace' {
         $manager = New-Object System.Xml.XmlNamespaceManager $xaml.NameTable
         $manager.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
         foreach ($name in @(
-            'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton', 'HealthButton',
-            'TaniumServerCheckBox', 'SecurityServerCheckBox', 'EndpointInventoryKindComboBox',
-            'HealthTargetTextBox', 'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
+            'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton',
+            'EndpointWorkspaceTabItem', 'DirectoryWorkspaceTabItem', 'DiagnosticsWorkspaceTabItem', 'DirectoryViewTabControl',
+            'CommandBar', 'CommandPaletteTextBox', 'GaugeItemsControl',
+            'EndpointConnectButton', 'EndpointElevateButton', 'EndpointBackButton', 'EndpointStateText', 'EndpointUserText',
+            'EndpointSystemText', 'EndpointAdminNotice', 'EndpointViewHeader', 'EndpointHomeView', 'EndpointPowerView',
+            'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView', 'EndpointHealthView', 'EndpointServiceView',
+            'EndpointProcessView',
+            'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
+            'EndpointSoftwareTileButton', 'EndpointInventoryTileButton', 'EndpointHealthTileButton',
+            'EndpointProcessTileButton', 'EndpointServiceTileButton',
+            'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
+            'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
+            'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
+            'EndpointCcmSoftwareInventoryButton', 'EndpointCcmUpdateScanButton', 'EndpointCcmUpdateEvaluationButton',
+            'EndpointCcmApplicationEvaluationButton', 'EndpointTaniumRestartButton',
+            'EndpointSoftwareListButton', 'EndpointUpdateStatusButton', 'EndpointPendingRestartButton',
+            'EndpointUpdateEventsButton',
+            'EndpointServiceNameTextBox', 'EndpointServiceListButton', 'EndpointServiceStartButton',
+            'EndpointServiceStopButton', 'EndpointServiceRestartButton',
+            'EndpointProcessTextBox', 'EndpointProcessListButton', 'EndpointProcessEndButton',
+            'EndpointPrinterListButton', 'EndpointPrintClearButton', 'EndpointDnsFlushButton',
+            'EndpointInventoryKindComboBox',
+            'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
             'HealthDiskCriticalTextBox', 'HealthMaximumHotFixesTextBox', 'HealthAssessmentButton',
             'HealthIncludeTaniumServerCheckBox', 'HealthIncludeSecurityServerCheckBox',
             'HealthReportPathTextBox', 'HealthReportFormatComboBox', 'HealthCreateDirectoryCheckBox',
@@ -65,7 +85,7 @@ Describe 'KNAT WPF GUI workspace' {
             'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
             'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
             'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
-            'ExportButton', 'ClearButton', 'CloseButton', 'StatusText'
+            'ExportButton', 'ClearButton', 'StatusText'
         )) {
             ($null -ne $xaml.SelectSingleNode("//*[@x:Name='$name']", $manager)) | Should Be $true
         }
@@ -117,12 +137,17 @@ Describe 'KNAT WPF GUI workspace' {
     It 'provides workspace navigation and structured table JSON and history views' {
         [xml]$xaml = [IO.File]::ReadAllText($xamlPath)
         $text = $xaml.OuterXml
+        # 0.23.0: Endpoint, Active Directory (Search AD, AD Tools, AD Reports), Tanium, Operations, DRA.
+        # Health is a tile on the Endpoint page; Diagnostics is reached from the command bar.
         $text.Contains('Header="Endpoint"') | Should Be $true
-        $text.Contains('Header="Health"') | Should Be $true
-        $text.Contains('Header="Directory Search"') | Should Be $true
-        $text.Contains('Header="Directory Tools"') | Should Be $true
-        $text.Contains('Header="Directory Reports"') | Should Be $true
-        $text.Contains('Header="Diagnostics"') | Should Be $true
+        $text.Contains('Header="Active Directory"') | Should Be $true
+        $text.Contains('Header="Search AD"') | Should Be $true
+        $text.Contains('Header="AD Tools"') | Should Be $true
+        $text.Contains('Header="AD Reports"') | Should Be $true
+        $text.Contains('Header="Operations"') | Should Be $true
+        $text.Contains('Header="Health"') | Should Be $false
+        $text.Contains('Header="Directory Search"') | Should Be $false
+        $text.Contains('x:Name="DiagnosticsWorkspaceTabItem" Visibility="Collapsed" Header="Diagnostics"') | Should Be $true
         $text.Contains('Header="DRA (Parked)"') | Should Be $true
         $text.Contains('Header="Tanium (Parked)"') | Should Be $true
         $text.Contains('Header="Table"') | Should Be $true
@@ -130,7 +155,7 @@ Describe 'KNAT WPF GUI workspace' {
         $text.Contains('Header="Session History"') | Should Be $true
     }
 
-    It 'keeps tab spacing inside the TabItem template so TabPanel does not clip the selected chip' {
+    It 'keeps tab spacing inside the TabItem template so TabPanel does not clip the selected tab' {
         # TabPanel takes a TabItem's Margin off its arrange slot twice, so a TabItem margin clips
         # the right edge of the selected tab's highlight by that amount.
         [xml]$xaml = [IO.File]::ReadAllText($xamlPath)
@@ -144,7 +169,10 @@ Describe 'KNAT WPF GUI workspace' {
         $workspaceStyle.Count | Should Be 1
         $chip = @($workspaceStyle[0].SelectNodes(".//*[local-name()='Border'][@*[local-name()='Name']='Chip']"))
         $chip.Count | Should Be 1
-        $chip[0].GetAttribute('Margin') | Should Be '0,0,3,0'
+        # The gap between tabs is the chip's padding, and the group separator is a column of the template.
+        $chip[0].GetAttribute('Padding') | Should Be '11,0'
+        $chip[0].HasAttribute('Margin') | Should Be $false
+        @($workspaceStyle[0].SelectNodes(".//*[local-name()='Border'][@*[local-name()='Name']='Marker']")).Count | Should Be 1
         $focusSetter = @($workspaceStyle[0].SelectNodes("*[local-name()='Setter'][@Property='FocusVisualStyle']"))
         $focusSetter[0].GetAttribute('Value') | Should Be '{StaticResource FocusRingWorkspaceTab}'
     }

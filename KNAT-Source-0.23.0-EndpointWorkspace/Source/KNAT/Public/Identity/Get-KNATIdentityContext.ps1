@@ -9,6 +9,15 @@ function Get-KNATIdentityContext {
         sessions can be identified immediately. Mapping an elevated adw account
         to a different standard-user identity remains unavailable until an
         organization-approved mapping rule is configured.
+
+        Since 0.23.0 the result also reports the administrative-account state used by the
+        endpoint commands. IsAdministrativeAccount is true when the process account name
+        ends with a suffix in Identity.administrativeAccountSuffixes (or the older single
+        Identity.administrativeAccountSuffix), and MatchedAdministrativeSuffix names it.
+        AdministrativeFeaturesAvailable is true only for an elevated administrative account.
+        ElevationRecommended is true for an administrative account that is not elevated.
+        AdministrativeSuffixMatch and PrivilegedOperationsAllowed keep their earlier meaning
+        and use only the single Identity.administrativeAccountSuffix.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -16,24 +25,11 @@ function Get-KNATIdentityContext {
         [AllowNull()][object]$Configuration
     )
 
-    $isWindows = ([Environment]::OSVersion.Platform -eq [PlatformID]::Win32NT)
     $processSessionId = [Diagnostics.Process]::GetCurrentProcess().SessionId
-    $processIdentity = [Environment]::UserName
-    $isElevated = $false
-
-    if ($isWindows) {
-        try {
-            $windowsIdentity = [Security.Principal.WindowsIdentity]::GetCurrent()
-            $processIdentity = $windowsIdentity.Name
-            $principal = New-Object -TypeName Security.Principal.WindowsPrincipal -ArgumentList $windowsIdentity
-            $isElevated = $principal.IsInRole(
-                [Security.Principal.WindowsBuiltInRole]::Administrator
-            )
-        }
-        catch {
-            $isElevated = $false
-        }
-    }
+    $processState = Get-KNATProcessIdentity
+    $isWindows = [bool]$processState.IsWindows
+    $processIdentity = [string]$processState.Name
+    $isElevated = [bool]$processState.IsElevated
 
     if ($null -eq $Configuration) {
         $Configuration = Get-KNATConfiguration
@@ -47,6 +43,8 @@ function Get-KNATIdentityContext {
 
     $mappingMode = [string]$effectiveConfiguration.Identity.mappingMode
     $administrativeSuffix = [string]$effectiveConfiguration.Identity.administrativeAccountSuffix
+    $administrativeMatch = Get-KNATAdministrativeAccountMatch -AccountName $processIdentity -Configuration $effectiveConfiguration
+    $isAdministrativeAccount = [bool]$administrativeMatch.IsAdministrativeAccount
     $allowDirect = [bool]$effectiveConfiguration.Identity.allowDirectAdministrativeSession
     $requireVerified = [bool]$effectiveConfiguration.Identity.requireVerifiedAssociationForPrivilegedActions
 
@@ -115,6 +113,11 @@ function Get-KNATIdentityContext {
         AssociationState            = $associationState
         SmartCardEvidenceState      = 'NotEvaluated'
         PrivilegedOperationsAllowed = $privilegedOperationsAllowed
+        AdministrativeAccountSuffixes = [string[]]@($administrativeMatch.Suffixes)
+        IsAdministrativeAccount     = $isAdministrativeAccount
+        MatchedAdministrativeSuffix = $administrativeMatch.MatchedSuffix
+        AdministrativeFeaturesAvailable = ($isAdministrativeAccount -and $isElevated)
+        ElevationRecommended        = ($isAdministrativeAccount -and -not $isElevated)
         Reason                      = $reason
         DetectionWarnings           = @($interactive.Errors)
         CollectedAt                 = [datetimeoffset]::Now

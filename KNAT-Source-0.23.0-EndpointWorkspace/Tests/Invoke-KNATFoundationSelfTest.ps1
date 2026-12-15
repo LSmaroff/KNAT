@@ -22,7 +22,11 @@ $expectedFunctions = @(
     'Get-KNATComputerSummary'
     'Get-KNATConfigMgrClientHealth'
     'Get-KNATEndpointHealth'
+    'Get-KNATEndpointOverview'
     'Get-KNATEndpointSecurityHealth'
+    'Get-KNATSignedInUser'
+    'Invoke-KNATEndpointAction'
+    'Start-KNATRemoteConsole'
     'Get-KNATHealthAssessment'
     'Get-KNATBitLockerStatus'
     'Get-KNATConfiguration'
@@ -246,6 +250,24 @@ $requiredFiles = @(
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Directory\Get-KNATADGroupMembership.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Directory\Get-KNATADProvider.ps1')
     (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Directory\Get-KNATADUserDetail.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Identity\Get-KNATProcessIdentity.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Identity\Get-KNATAdministrativeAccountMatch.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Identity\Assert-KNATAdministrativeSession.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Invoke-KNATEndpointCimMethod.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Start-KNATConsoleProcess.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Get-KNATEndpointActionDefinition.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Invoke-KNATEndpointActionCore.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Invoke-KNATEndpointServiceAction.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Invoke-KNATEndpointProcessCommand.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Get-KNATSignedInUserReport.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Resolve-KNATSignedInUserDirectoryInfo.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Get-KNATEndpointOverviewTarget.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Private\Endpoint\Request-KNATEndpointActionConfirmation.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Endpoint\Get-KNATSignedInUser.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Endpoint\Get-KNATEndpointOverview.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Endpoint\Invoke-KNATEndpointAction.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Source\KNAT\Public\Endpoint\Start-KNATRemoteConsole.ps1')
+    (Join-Path -Path $sourceRoot -ChildPath 'Documentation\ENDPOINT-ACTIONS.md')
 )
 
 foreach ($path in $requiredFiles) {
@@ -733,6 +755,20 @@ try {
         throw 'Local session inventory did not return a successful typed result.'
     }
 
+    # 0.23.0: the read-only endpoint commands, against the local computer only.
+    $signedInReport = Get-KNATSignedInUser -ComputerName '.' -SkipDirectoryLookup -TimeoutSeconds 120
+    if ($null -eq $signedInReport -or $signedInReport.PSObject.TypeNames -notcontains 'KNAT.SignedInUserReport' -or
+        -not $signedInReport.Reachable -or $signedInReport.DirectoryLookup -ne 'Skipped' -or $null -eq $signedInReport.Sessions) {
+        throw 'The local signed-in user report did not return a reachable typed result.'
+    }
+    $overviewResult = @(Get-KNATEndpointOverview -InputObject '.' -SkipDirectoryLookup -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
+    if ($null -eq $overviewResult -or -not $overviewResult.Succeeded -or -not $overviewResult.ReadOnly -or
+        $overviewResult.Data.PSObject.TypeNames -notcontains 'KNAT.EndpointOverview' -or
+        [string]::IsNullOrWhiteSpace([string]$overviewResult.Data.OperatingSystem) -or
+        $overviewResult.Data.Uptime -isnot [timespan] -or [string]::IsNullOrWhiteSpace([string]$overviewResult.Data.UptimeText)) {
+        throw 'The local endpoint overview did not return a successful typed result.'
+    }
+
     $restartResult = @(Test-KNATPendingRestart -InputObject '.' -ThrottleLimit 1 -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
     if ($null -eq $restartResult -or -not $restartResult.Succeeded -or
         $restartResult.Data.PSObject.TypeNames -notcontains 'KNAT.PendingRestart' -or
@@ -1207,9 +1243,18 @@ try {
     $guiNamespace = New-Object System.Xml.XmlNamespaceManager $guiXaml.NameTable
     $guiNamespace.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
     foreach ($requiredControlName in @(
-        'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton', 'HealthButton',
-        'TaniumServerCheckBox', 'SecurityServerCheckBox', 'EndpointInventoryKindComboBox',
-        'HealthTargetTextBox', 'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
+        'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton',
+        'EndpointWorkspaceTabItem', 'DirectoryWorkspaceTabItem', 'DiagnosticsWorkspaceTabItem', 'DirectoryViewTabControl',
+        'CommandBar', 'CommandPaletteTextBox', 'GaugeItemsControl', 'EndpointConnectButton', 'EndpointElevateButton',
+        'EndpointBackButton', 'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
+        'EndpointSoftwareTileButton', 'EndpointInventoryTileButton', 'EndpointHealthTileButton',
+        'EndpointProcessTileButton', 'EndpointServiceTileButton', 'EndpointRestartButton', 'EndpointShutdownButton',
+        'EndpointSessionComboBox', 'EndpointSessionsRefreshButton', 'EndpointLogOffButton', 'EndpointGroupPolicyButton',
+        'EndpointTaniumRestartButton', 'EndpointServiceNameTextBox', 'EndpointServiceListButton',
+        'EndpointServiceStartButton', 'EndpointServiceStopButton', 'EndpointServiceRestartButton',
+        'EndpointProcessTextBox', 'EndpointProcessListButton', 'EndpointProcessEndButton', 'EndpointPrintClearButton',
+        'EndpointDnsFlushButton', 'EndpointInventoryKindComboBox',
+        'HealthAssessmentKindComboBox', 'HealthDiskWarningTextBox',
         'HealthDiskCriticalTextBox', 'HealthMaximumHotFixesTextBox', 'HealthAssessmentButton',
         'HealthIncludeTaniumServerCheckBox', 'HealthIncludeSecurityServerCheckBox',
         'HealthReportPathTextBox', 'HealthReportFormatComboBox', 'HealthCreateDirectoryCheckBox',
@@ -1247,7 +1292,7 @@ try {
         'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
         'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
-        'ExportButton', 'ClearButton', 'CloseButton', 'StatusText'
+        'ExportButton', 'ClearButton', 'StatusText'
     )) {
         if ($null -eq $guiXaml.SelectSingleNode("//*[@x:Name='$requiredControlName']", $guiNamespace)) {
             throw "The GUI XAML is missing required control: $requiredControlName"
@@ -1413,7 +1458,8 @@ if (-not $guiCoreSource.Contains('MaximumTargets=1') -or
     throw 'GUI endpoint inventory bounds or opt-in process detail controls were not found.'
 }
 
-if (-not $guiXaml.OuterXml.Contains('Header="Health"') -or
+# Since 0.23.0 the health controls are the Health checks page of the Endpoint tab.
+if (-not $guiXaml.OuterXml.Contains('x:Name="EndpointHealthView"') -or
     -not $guiXaml.OuterXml.Contains('Tag="Consolidated"') -or
     -not $guiXaml.OuterXml.Contains('Tag="EndpointSecurity"') -or
     -not $guiXaml.OuterXml.Contains('HealthReportButton')) {
@@ -1438,6 +1484,22 @@ foreach ($prohibitedHealthCommand in @('Repair-WindowsImage','Start-MpScan','Inv
     if ($guiCoreSource.Contains($prohibitedHealthCommand)) {
         throw "The GUI health workspace contains prohibited remediation command: $prohibitedHealthCommand"
     }
+}
+
+# Endpoint fixes (0.23.0): the window never changes a computer itself. Every fix goes through
+# Invoke-KNATEndpointAction in the worker, forced after the window's own signed-in question,
+# not cancellable, and only on an elevated admin account; the tabs are the 0.23.0 set.
+if (-not $guiCoreSource.Contains('@(Invoke-KNATEndpointAction @parameters)') -or
+    -not $guiCoreSource.Contains('} -Variables @{ request = $Request } -NotCancellable') -or
+    -not $guiCoreSource.Contains('if ($state.ActionRunning -or -not $state.AdminAvailable) { return }') -or
+    -not $guiCoreSource.Contains("`$state.AdminAvailable = [bool](& `$readIdentityFlag `$identityContext 'AdministrativeFeaturesAvailable')") -or
+    -not $guiCoreSource.Contains('$report = Get-KNATSignedInUser -ComputerName $target') -or
+    $guiCoreSource.Contains('Invoke-CimMethod') -or
+    -not $guiXaml.OuterXml.Contains('Header="Active Directory"') -or
+    -not $guiXaml.OuterXml.Contains('Header="Search AD"') -or
+    $guiXaml.OuterXml.Contains('Header="Health"') -or
+    $null -ne $guiXaml.SelectSingleNode("//*[@x:Name='CloseButton']", $guiNamespace)) {
+    throw 'The GUI endpoint workspace boundary is incomplete.'
 }
 
 foreach ($prohibitedEndpointCommand in @('Stop-Process', 'Stop-Service', 'Start-Service', 'Restart-Service', 'Remove-Printer', 'Remove-PrintJob', 'Disable-NetAdapter', 'Enable-NetAdapter', 'Restart-Computer', 'Install-WindowsUpdate', 'Start-WUScan')) {
@@ -1566,6 +1628,44 @@ foreach ($prohibitedGuiCommand in @('Set-ADUser', 'Set-ADComputer', 'Set-ADGroup
         [string]::IsNullOrWhiteSpace([string]$identityContext.ProcessIdentity) -or
         [string]::IsNullOrWhiteSpace([string]$identityContext.AssociationState)) {
         throw 'Identity context did not return the required typed identity data.'
+    }
+
+    # 0.23.0: administrative accounts and the gate of the state-changing endpoint commands.
+    foreach ($identityProperty in @('IsAdministrativeAccount', 'MatchedAdministrativeSuffix', 'AdministrativeFeaturesAvailable', 'ElevationRecommended')) {
+        if ($null -eq $identityContext.PSObject.Properties[$identityProperty]) {
+            throw "Identity context is missing the property $identityProperty."
+        }
+    }
+    if ([bool]$identityContext.AdministrativeFeaturesAvailable -ne ([bool]$identityContext.IsAdministrativeAccount -and [bool]$identityContext.IsElevated) -or
+        [bool]$identityContext.ElevationRecommended -ne ([bool]$identityContext.IsAdministrativeAccount -and -not [bool]$identityContext.IsElevated)) {
+        throw 'Identity context reported an inconsistent administrative-account state.'
+    }
+    if ((@($defaultConfiguration.EffectiveConfiguration.Identity.administrativeAccountSuffixes) -join ',') -ne '.adw,.adf') {
+        throw 'The shipped administrative-account suffixes are not .adw and .adf.'
+    }
+    # A -WhatIf request changes nothing and contacts no computer. Without an elevated
+    # administrative account the gate refuses it; with one it returns a WhatIf result.
+    $endpointActionOutcome = $null
+    try {
+        $endpointActionResult = Invoke-KNATEndpointAction -ComputerName '.' -Action ClearDnsCache -WhatIf -Configuration $defaultConfiguration -OperationRoot $operationTestRoot
+        $endpointActionOutcome = [string]$endpointActionResult.Status
+    }
+    catch {
+        $endpointActionOutcome = [string]$_.FullyQualifiedErrorId
+    }
+    $expectedEndpointActionOutcome = if ($identityContext.AdministrativeFeaturesAvailable) { 'WhatIf' }
+    elseif ($identityContext.IsAdministrativeAccount) { 'KNAT_ELEVATION_REQUIRED' }
+    else { 'KNAT_ADMIN_ACCOUNT_REQUIRED' }
+    if ($endpointActionOutcome -ne $expectedEndpointActionOutcome) {
+        throw "The endpoint-action gate returned '$endpointActionOutcome'; expected '$expectedEndpointActionOutcome'."
+    }
+    foreach ($privateEndpointFunction in @(
+        'Assert-KNATAdministrativeSession', 'Get-KNATEndpointActionDefinition', 'Invoke-KNATEndpointCimMethod',
+        'Start-KNATConsoleProcess', 'Get-KNATSignedInUserReport', 'Get-KNATEndpointOverviewTarget'
+    )) {
+        if ($null -ne (Get-Command -Name $privateEndpointFunction -ErrorAction SilentlyContinue)) {
+            throw "Private endpoint function was unexpectedly exported: $privateEndpointFunction"
+        }
     }
 
     $targets = @(

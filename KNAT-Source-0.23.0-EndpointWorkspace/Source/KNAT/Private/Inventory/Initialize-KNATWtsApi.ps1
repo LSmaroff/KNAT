@@ -12,6 +12,7 @@ using System.Collections.Generic;
 using System.ComponentModel;
 using System.Net;
 using System.Runtime.InteropServices;
+using System.Threading.Tasks;
 
 namespace KNAT.Native
 {
@@ -28,7 +29,7 @@ namespace KNAT.Native
         DomainName = 7, ConnectState = 8, ClientBuildNumber = 9,
         ClientName = 10, ClientDirectory = 11, ClientProductId = 12,
         ClientHardwareId = 13, ClientAddress = 14, ClientDisplay = 15,
-        ClientProtocolType = 16
+        ClientProtocolType = 16, SessionInfo = 24
     }
 
     [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
@@ -47,6 +48,31 @@ namespace KNAT.Native
         public byte[] Address;
     }
 
+    // WTSINFOW. The times are FILETIME values in UTC; zero means the time is not known.
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    public struct WTS_INFO
+    {
+        public WTS_CONNECTSTATE_CLASS State;
+        public Int32 SessionId;
+        public Int32 IncomingBytes;
+        public Int32 OutgoingBytes;
+        public Int32 IncomingFrames;
+        public Int32 OutgoingFrames;
+        public Int32 IncomingCompressedBytes;
+        public Int32 OutgoingCompressedBytes;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 32)]
+        public string WinStationName;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 17)]
+        public string Domain;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 21)]
+        public string UserName;
+        public Int64 ConnectTime;
+        public Int64 DisconnectTime;
+        public Int64 LastInputTime;
+        public Int64 LogonTime;
+        public Int64 CurrentTime;
+    }
+
     public sealed class WtsSessionRecord
     {
         public Int32 SessionId { get; set; }
@@ -57,6 +83,8 @@ namespace KNAT.Native
         public string ClientName { get; set; }
         public string ClientAddress { get; set; }
         public UInt16 ProtocolType { get; set; }
+        public DateTime? LogonTime { get; set; }
+        public TimeSpan? IdleTime { get; set; }
     }
 
     public static class WtsApi
@@ -131,6 +159,67 @@ namespace KNAT.Native
             }
         }
 
+        private static DateTime? ToLocalTime(Int64 fileTime)
+        {
+            if (fileTime <= 0) return null;
+            try { return DateTime.FromFileTimeUtc(fileTime).ToLocalTime(); }
+            catch (ArgumentOutOfRangeException) { return null; }
+        }
+
+        // Fills LogonTime and IdleTime when the server returns WTSSessionInfo. Idle time is
+        // measured from the last input, or from the disconnect when no input time is known.
+        private static void QueryTimes(IntPtr server, WtsSessionRecord record)
+        {
+            IntPtr buffer = IntPtr.Zero;
+            Int32 bytes = 0;
+            try
+            {
+                if (!WTSQuerySessionInformation(server, record.SessionId, WTS_INFO_CLASS.SessionInfo, out buffer, out bytes) ||
+                    buffer == IntPtr.Zero || bytes < Marshal.SizeOf(typeof(WTS_INFO)))
+                    return;
+                WTS_INFO info = (WTS_INFO)Marshal.PtrToStructure(buffer, typeof(WTS_INFO));
+                record.LogonTime = ToLocalTime(info.LogonTime);
+                Int64 idleStart = info.LastInputTime > 0 ? info.LastInputTime : info.DisconnectTime;
+                if (info.State != WTS_CONNECTSTATE_CLASS.Disconnected && info.LastInputTime <= 0) idleStart = 0;
+                if (idleStart > 0 && info.CurrentTime >= idleStart)
+                    record.IdleTime = TimeSpan.FromTicks(info.CurrentTime - idleStart);
+            }
+            finally
+            {
+                if (buffer != IntPtr.Zero) WTSFreeMemory(buffer);
+            }
+        }
+
+        // Runs the enumeration on a worker thread and gives up after the timeout, so a blocked
+        // RPC call to an unreachable computer cannot hold the caller. The abandoned call ends
+        // on its own when the RPC runtime returns.
+        public static WtsSessionRecord[] Enumerate(string computerName, bool localComputer, Int32 timeoutMilliseconds)
+        {
+            if (timeoutMilliseconds <= 0) return Enumerate(computerName, localComputer);
+            Task<WtsSessionRecord[]> task = Task.Factory.StartNew<WtsSessionRecord[]>(
+                delegate { return Enumerate(computerName, localComputer); }, TaskCreationOptions.LongRunning);
+            bool completed;
+            try
+            {
+                completed = task.Wait(timeoutMilliseconds);
+            }
+            catch (AggregateException failure)
+            {
+                Exception inner = failure.InnerException ?? failure;
+                throw new InvalidOperationException(inner.Message, inner);
+            }
+            if (!completed)
+            {
+                // Observe a later failure of the abandoned call so it is never unobserved.
+                task.ContinueWith(delegate(Task<WtsSessionRecord[]> finished) { Exception ignored = finished.Exception; },
+                    TaskContinuationOptions.OnlyOnFaulted);
+                throw new TimeoutException(String.Format(
+                    "Session enumeration on {0} did not answer within {1} seconds.",
+                    computerName, Math.Max(1, timeoutMilliseconds / 1000)));
+            }
+            return task.Result;
+        }
+
         public static WtsSessionRecord[] Enumerate(string computerName, bool localComputer)
         {
             IntPtr server = IntPtr.Zero;
@@ -154,7 +243,7 @@ namespace KNAT.Native
                 for (Int32 index = 0; index < count; index++)
                 {
                     WTS_SESSION_INFO item = (WTS_SESSION_INFO)Marshal.PtrToStructure(new IntPtr(current), typeof(WTS_SESSION_INFO));
-                    records.Add(new WtsSessionRecord
+                    WtsSessionRecord record = new WtsSessionRecord
                     {
                         SessionId = item.SessionID,
                         SessionName = item.pWinStationName == IntPtr.Zero ? null : Marshal.PtrToStringUni(item.pWinStationName),
@@ -164,7 +253,9 @@ namespace KNAT.Native
                         ClientName = QueryString(server, item.SessionID, WTS_INFO_CLASS.ClientName),
                         ClientAddress = QueryAddress(server, item.SessionID),
                         ProtocolType = QueryUInt16(server, item.SessionID, WTS_INFO_CLASS.ClientProtocolType)
-                    });
+                    };
+                    if (!String.IsNullOrEmpty(record.UserName)) QueryTimes(server, record);
+                    records.Add(record);
                     current += size;
                 }
                 return records.ToArray();

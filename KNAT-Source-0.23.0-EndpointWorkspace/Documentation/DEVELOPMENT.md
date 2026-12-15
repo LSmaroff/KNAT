@@ -1,3 +1,61 @@
+## 0.23.0 Endpoint workspace (window)
+
+`Documentation\UI-DESIGN-GUIDE.md` describes the window. Rules for changing its controller
+(`Private\UI\Show-KNATMainWindowCore.ps1`); the commands it calls are in the next section:
+
+- The controller holds no state-changing cmdlet. A fix button calls `$runEndpointFix`, is listed
+  in `$adminOnlyControls` and `$actionButtons`, and never appears in the command list
+  (`$paletteActions`) or the Enter-key map (`$enterActions`).
+- Whether a fix asks first comes from `Disruptive` in `Get-KNATEndpointActionDefinition`; the
+  window has no list of its own. It reads who is signed in, asks when it must
+  (`$continueEndpointFix`), and then calls `Invoke-KNATEndpointAction -Force`.
+- The window greys out admin-only controls from `Get-KNATIdentityContext`, but the commands are
+  the control: `Invoke-KNATEndpointAction` checks the identity again in the worker runspace.
+- A value that may be one object or several is wrapped in `@()` before `.Count` is read: under
+  strict mode a single PSCustomObject has no Count.
+- Status words have one tone everywhere. A new word goes into `$statusToneWords`, the
+  `StatusCell` triggers and the `ResultGroupItem` triggers together; a test compares the three.
+
+## 0.23.0 Endpoint overview and quick fixes
+
+`Documentation\ENDPOINT-ACTIONS.md` is the design of record. Rules for changing the endpoint code
+(`Public\Endpoint`, `Private\Endpoint`, and the gate in `Private\Identity`):
+
+- Every CIM call that changes an endpoint goes through `Invoke-KNATEndpointCimMethod`
+  (Private\Endpoint), the only function that calls `Invoke-CimMethod` for an action. Unit tests
+  mock it. A static test lists every file that calls `Invoke-CimMethod` and fails when another
+  one appears; the earlier callers only read (registry, process owner, BitLocker status, the
+  ConfigMgr restart flag).
+- The endpoint code uses no `Invoke-Command`, `Restart-Computer`, `Stop-Computer`, `Stop-Process`,
+  `Restart-Service`, `Stop-Service`, or `Start-Service`, and opens no CIM session of its own: the
+  transport is `New-KNATCimQueryContext`, as for inventory. A static test enforces this.
+- `Start-KNATConsoleProcess` is the only `Start-Process` caller in the endpoint code, and
+  `Request-KNATEndpointActionConfirmation` the only `ShouldContinue` caller. Tests mock both.
+- `Invoke-KNATEndpointAction` and `Start-KNATRemoteConsole` call `Assert-KNATAdministrativeSession`
+  first, before any network activity or record. Tests pass the gate by mocking
+  `Get-KNATIdentityContext`; never weaken the gate. `Get-KNATProcessIdentity` is the one place
+  that reads the process account and elevation, so identity tests mock it.
+- `-WhatIf` must stay free of network activity: nothing that contacts the endpoint, the
+  signed-in check included, may run before `ShouldProcess`.
+- Tests never restart, shut down, or sign out anything, never stop a process or a service, and
+  never open a window, on any computer. The only real calls are read-only queries of the local
+  computer.
+- `Win32_Process.Create` command lines are constants plus a validated number. A name that
+  reaches a WQL filter goes through `ConvertTo-KNATWqlStringLiteral`.
+- `Invoke-KNATEndpointAction` runs in the calling runspace and writes its own operation record
+  (as `Invoke-KNATDRAGroupMove` does), not through `Invoke-KNATExecutionPlan`: a state change
+  must not be cut off by a worker timeout or retried. `Get-KNATEndpointOverview` uses the
+  inventory worker.
+- With Pester 3.4.0 under PowerShell 7, a bare `Should Throw` (no message) reports "not thrown"
+  for an error that was thrown. Give `Should Throw` a message, or catch the error and assert on
+  its `FullyQualifiedErrorId`.
+
+Private contract additions: the session collector (`Get-KNATSessionInventoryTarget`) gives up
+on the Terminal Services API call after `TimeoutSeconds` and no longer falls back to `quser.exe`
+after such a timeout; `KNAT.SessionRecord` gained `LogonTime` and `IdleTime` (`$null` in
+`quser.exe` fallback rows); `Get-KNATIdentityContext` reads the process identity through
+`Get-KNATProcessIdentity`.
+
 ## 0.22.0 Tanium Gateway
 
 `Documentation\TANIUM-GATEWAY.md` is the design of record. Rules for changing the Tanium code:

@@ -339,6 +339,34 @@ function Test-KNATConfigurationData {
                 $errors.Add("$($textCheck[0]) cannot be empty.")
             }
         }
+        # Administrative account suffixes (0.23.0). A hand-built configuration may omit the list;
+        # a configuration loaded from files always has it, because the shipped defaults do.
+        if ($Configuration.Identity.Contains('administrativeAccountSuffixes')) {
+            $suffixList = $Configuration.Identity['administrativeAccountSuffixes']
+            if ($suffixList -is [string] -or $suffixList -isnot [System.Collections.IList]) {
+                $errors.Add('Identity.administrativeAccountSuffixes must be an array.')
+            }
+            else {
+                if ($suffixList.Count -lt 1 -or $suffixList.Count -gt 8) {
+                    $errors.Add('Identity.administrativeAccountSuffixes must contain 1 through 8 suffixes.')
+                }
+                $suffixNames = @{}
+                foreach ($suffixEntry in $suffixList) {
+                    if ($suffixEntry -isnot [string] -or $suffixEntry.Length -lt 2 -or $suffixEntry.Length -gt 32 -or
+                        -not $suffixEntry.StartsWith('.', [StringComparison]::Ordinal) -or $suffixEntry -match '\s') {
+                        $errors.Add('Each Identity.administrativeAccountSuffixes entry must be text of 2 through 32 characters that starts with a dot and contains no whitespace.')
+                        continue
+                    }
+                    $suffixKey = $suffixEntry.ToLowerInvariant()
+                    if ($suffixNames.ContainsKey($suffixKey)) {
+                        $errors.Add("Identity.administrativeAccountSuffixes contains '$suffixEntry' more than once.")
+                    }
+                    else {
+                        $suffixNames[$suffixKey] = $true
+                    }
+                }
+            }
+        }
         if (-not [bool]$Configuration.Identity.requireVerifiedAssociationForPrivilegedActions) {
             $errors.Add('Identity.requireVerifiedAssociationForPrivilegedActions cannot be disabled.')
         }

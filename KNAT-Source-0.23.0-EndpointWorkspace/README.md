@@ -1,6 +1,6 @@
 # Kirtland NIPR Admin Tool (KNAT)
 
-This cumulative 0.22.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0 and a disabled-by-default, read-only Tanium Gateway client added in 0.22.0.
+This cumulative 0.23.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0, a disabled-by-default, read-only Tanium Gateway client added in 0.22.0, and an endpoint-first workspace with remote fixes added in 0.23.0.
 
 Current capabilities include:
 
@@ -12,12 +12,74 @@ Current capabilities include:
 - Parked optional DRA source plus disabled-by-default CSV group-move planning and execution controls
 - Endpoint disk/restart health assessment
 - ConfigMgr and Tanium client health evidence
+- Endpoint overview with signed-in users, a remote PowerShell window, and remote fixes (restart, log off, services, processes, print queue, DNS, Group Policy, ConfigMgr and Tanium client actions) for admin accounts
 - Disabled-by-default Tanium Gateway lookups (endpoints, installed applications, computer groups) and separately gated live questions
 - Bounded Windows Update operational status without initiating a scan
 - A Windows WPF workspace for selectable health evidence, endpoint inventory, bounded directory workflows, local diagnostics, protected support-bundle creation, read-only local operation history, structured result views, session history, and local export
 
 The local self-test does not contact another endpoint. Remote inventory is available
 through CIM over WSMan but requires operational validation on authorized systems.
+
+## 0.23.0 Endpoint workspace
+
+This release turns KNAT into an endpoint-first remote management tool and gives the window a new
+look ("Indigo Beacon"). You type a computer name in the bar at the top, KNAT connects and shows
+who is signed in, and the page offers that computer's actions as tiles.
+
+What is new:
+
+- **Connect.** Type a computer name in the command bar (Ctrl+K) and press Enter, or use the
+  Target box on the Endpoint tab. KNAT shows whether the computer answered, who is signed in
+  (with the name and title from Active Directory), the operating system, the model, the uptime,
+  and whether a restart is pending. `Get-KNATEndpointOverview` and `Get-KNATSignedInUser` do the
+  same from the command line.
+- **Action tiles.** Remote PowerShell, Restart / log off, Policy and client refresh, Software and
+  updates, Inventory, Health checks, Processes and printing, and Services. Health checks are now
+  a tile on the Endpoint page; there is no separate Health tab.
+- **Remote PowerShell.** Opens a separate PowerShell window connected to the computer
+  (`Start-KNATRemoteConsole`).
+- **Fixes** (`Invoke-KNATEndpointAction`): restart or shut down the computer, log off a user,
+  start, stop or restart a service, end a process, clear the print queue, flush the DNS cache,
+  update Group Policy, trigger six ConfigMgr client actions, and restart the Tanium client.
+  Every fix is recorded in Operations as a state-changing operation.
+- **Signed-in check.** Before a restart, shut down, log off or end process, KNAT reads who is
+  signed in. With nobody signed in it goes ahead. Otherwise it names each user and asks first.
+  A log off always asks. The other fixes run straight away.
+- **Admin accounts.** Remote PowerShell and the fixes need an admin account, which is an account
+  whose name ends in one of `Identity.administrativeAccountSuffixes` (shipped `.adw` and `.adf`),
+  running KNAT as administrator. On any other account those controls are greyed out with the
+  reason, and the read-only views still work. On an admin account that is not elevated, KNAT
+  offers to relaunch as administrator. KNAT never asks for another account's credentials.
+- **Tabs.** Endpoint, Active Directory (Search AD, AD Tools and AD Reports in one tab), Tanium,
+  Operations and DRA. Diagnostics opens from the command bar. There is no status bar; the status
+  line is in the results header.
+- **Results.** Rows that share a status are grouped under a header per status. The gauges above
+  the page show uptime and signed-in users for the connected computer, then counts for the result
+  on show.
+
+KNAT never restarts or shuts down the computer it runs on, and never logs off its own session.
+`Documentation\ENDPOINT-ACTIONS.md` describes every action and what it runs on the computer;
+`Documentation\UI-DESIGN-GUIDE.md` describes the new look.
+
+The module now exports 73 commands (4 new: `Get-KNATEndpointOverview`,
+`Get-KNATSignedInUser`, `Invoke-KNATEndpointAction`, `Start-KNATRemoteConsole`).
+
+Not yet verified against real remote computers. On the development PC the fixes were run only
+against that PC itself (a DNS cache flush and a print spooler restart); restart, shut down, log
+off and end process were exercised with simulated calls only. Test each fix on an authorized
+computer before relying on it. The Windows PIN prompt for an admin account and the elevation
+prompt were not tested either.
+
+Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
+
+- Pester: `Invoke-Pester -Path .\Tests\Unit` runs 904 tests. All pass in both hosts except the live
+  BitLocker inventory test, which times out on the development PC because Windows' own BitLocker
+  query hangs there. It passes on a workstation with BitLocker turned on.
+- Self-tests: `Tests\Invoke-KNATAllSelfTests.ps1` prints 171 PASS messages (159 foundation and
+  12 runtime) in both hosts, with the BitLocker check skipped on the development PC for the same
+  reason.
+- The window was opened on the development PC and driven through Connect, the tiles and the
+  read-only views, and compared with the chosen design at 1200 x 760.
 
 ## 0.22.0 Tanium Gateway
 

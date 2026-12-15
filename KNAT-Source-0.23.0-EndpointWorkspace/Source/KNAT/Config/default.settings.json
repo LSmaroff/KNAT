@@ -21,6 +21,10 @@
   "Identity": {
     "mappingMode": "NotConfigured",
     "administrativeAccountSuffix": ".adw",
+    "administrativeAccountSuffixes": [
+      ".adw",
+      ".adf"
+    ],
     "allowDirectAdministrativeSession": true,
     "requireVerifiedAssociationForPrivilegedActions": true
   },

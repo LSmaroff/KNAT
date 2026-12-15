@@ -36,6 +36,27 @@ the operator may save it encrypted with Windows DPAPI for the current user under
   show them (command-line mode, GUI unavailable, or `-NoGuiShow`), `Start-KNAT` writes each
   one to the warning stream; the session output is unchanged.
 
+## Administrative accounts (0.23.0)
+
+`Identity.administrativeAccountSuffixes` lists the endings of administrative account names.
+It ships as `[".adw", ".adf"]`: a workstation administrator signs in as the DoD ID followed by
+`.adw`, a server administrator as the DoD ID followed by `.adf`.
+
+- The list must hold 1 through 8 entries. Each entry is text of 2 through 32 characters that
+  starts with a dot and contains no whitespace. The same suffix may not appear twice; the
+  comparison ignores case.
+- The older single key `Identity.administrativeAccountSuffix` (shipped `.adw`) still works. An
+  account is administrative when its name ends with any entry of the list or with the single
+  value. `Find-KNATADAdministrativeAccount` and the `AdministrativeSuffixMatch` and
+  `PrivilegedOperationsAllowed` properties of `Get-KNATIdentityContext` keep using the single
+  value only.
+- `Get-KNATIdentityContext` reports `IsAdministrativeAccount`, `MatchedAdministrativeSuffix`,
+  `AdministrativeFeaturesAvailable` (administrative account and elevated), and
+  `ElevationRecommended` (administrative account, not elevated).
+- `Invoke-KNATEndpointAction` and `Start-KNATRemoteConsole` run only in an elevated session of
+  an administrative account. KNAT never asks for other credentials. See
+  `Documentation\ENDPOINT-ACTIONS.md`.
+
 ## Active Directory domain profiles
 
 Each entry in `ActiveDirectory.domainProfiles` requires `name`, `domain`, `searchBase`, and
