@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 86 commands, up from 73.
+tool), built in batches. The module exports 88 commands, up from 73.
 
 ### Added
 
@@ -33,9 +33,38 @@ tool), built in batches. The module exports 86 commands, up from 73.
   (`Copy-KNATFileToComputer`).
 - **RSAT on this PC** (Diagnostics tab): `Get-KNATRsatStatus` and `Install-KNATRsat` (Features
   on Demand; `RSAT.featureSource` for an offline source; refused when `RSAT.allowInstall` is false).
+- **Profile cleanup** (Remote tools): `Remove-KNATUserProfile` runs the operator's own cleanup
+  script, shipped unchanged as `Tools\Remove-InactiveUserProfiles.ps1`, on the computer.
+  Preview cleanup runs it with `-WhatIf`; KNAT reads the script's log back into one row per
+  profile (Removed, Would remove, Skipped with the reason, Failed). Exclusions come from the
+  `Profiles` settings.
+- **Package deployment** (Software and updates): `Invoke-KNATPackageDeployment` copies a
+  PSAppDeployToolkit package folder to the computer, runs `Deploy-Application.ps1` (toolkit 3) or
+  `Invoke-AppDeployToolkit.ps1` (toolkit 4) as SYSTEM through a temporary scheduled task
+  (Install, Uninstall, or Repair; NonInteractive), returns the exit code and the end of the
+  toolkit log, and keeps the staged copy after a failure. Built from the operator's
+  deployment script, without its credential prompt.
+
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's
   `Windows\Temp\KNAT-<id>` and removes them.
+
+### Changed
+
+- **Results pane.** One result (Computer Summary, an object detail) shows as a Name / Value list.
+  Several results show only the key columns, and a details panel on the right lists every field
+  of the selected row; "All columns" in the results header brings back every column. Column
+  headers read as words ("Total physical memory").
+- **Readable values.** Sizes show as GB, MB, or TB instead of bytes, dates as local
+  `yyyy-MM-dd HH:mm`, True and False as Yes and No, and time spans as "2 d 1 h 10 min". JSON,
+  Copy, and Export keep the original values.
+- **Speed.** The module loads its 360 source files as one script block (about 2.5 times faster
+  here, more with antivirus scanning); the per-file load remains as a fallback that names a file
+  that fails. Without graphics acceleration or in a Remote Desktop session, the blur glow and
+  drop shadows are left out (`KNAT_VISUAL_EFFECTS=Full` keeps them). The results divider moves
+  on release instead of on every pixel, and the table virtualizes its columns.
+- Uninstall, update install, script runs, file copy, profile cleanup, and deployments cannot be
+  cancelled halfway (Esc), so a computer is never left in between.
 
 ## 0.23.1 - 2026-12-16
 

@@ -299,9 +299,9 @@ Describe 'KNAT endpoint action catalog and static source checks' {
             }
             (@($callers | Sort-Object -Unique) -join ',') | Should BeExactly 'Invoke-KNATEndpointRemoteCommand.ps1,Invoke-KNATRemoteSessionOperation.ps1'
             $sessionCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATRemoteSessionOperation' } | ForEach-Object Name | Sort-Object)
-            ($sessionCallers -join ',') | Should BeExactly 'Copy-KNATFileToComputer.ps1,Install-KNATUpdatePackage.ps1,Invoke-KNATScript.ps1,Uninstall-KNATSoftware.ps1'
+            ($sessionCallers -join ',') | Should BeExactly 'Copy-KNATFileToComputer.ps1,Install-KNATUpdatePackage.ps1,Invoke-KNATPackageDeployment.ps1,Invoke-KNATScript.ps1,Remove-KNATUserProfile.ps1,Uninstall-KNATSoftware.ps1'
             $sessionSeam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1'))
-            $sessionSeam | Should Match "ValidateSet\('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile'\)"
+            $sessionSeam | Should Match "ValidateSet\('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile', 'RemoveUserProfiles', 'DeployPackage'\)"
             $sessionSeam | Should Not Match '(?i)Invoke-Expression|\[scriptblock\]::Create|Win32Shutdown|Restart-Computer'
             $remoteCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATEndpointRemoteCommand' } | ForEach-Object Name)
             ($remoteCallers -join ',') | Should BeExactly 'Invoke-KNATEndpointActionCore.ps1'
@@ -2100,5 +2100,86 @@ Describe 'KNAT 0.24.0 software, updates, scripts and file copy (mocked remoting)
             { Copy-KNATFileToComputer -ComputerName 'KNAT-TEST-01' -Path $file -Destination '\\server\share' -Configuration $script:Configuration } | Should Throw 'folder path on the computer'
             { Copy-KNATFileToComputer -ComputerName 'KNAT-TEST-01' -Path $file -Destination 'C:\Users\..\Windows' -Configuration $script:Configuration } | Should Throw 'folder path on the computer'
         }
+    }
+}
+
+Describe 'KNAT 0.24.0 profile cleanup and package deployment (mocked remoting)' {
+    BeforeAll {
+        Import-Module -Name $moduleManifest -Force
+        $script:Configuration = New-KNATEndpointActionTestConfiguration
+    }
+    AfterAll {
+        Remove-Module -Name KNAT -Force -ErrorAction SilentlyContinue
+    }
+
+    Mock -ModuleName KNAT Invoke-Command { throw 'Invoke-Command tripwire.' }
+    Mock -ModuleName KNAT New-PSSession { throw 'New-PSSession tripwire.' }
+    Mock -ModuleName KNAT Get-KNATIdentityContext { $script:KNATEndpointActionTest.Identity }
+    Mock -ModuleName KNAT Invoke-KNATRemoteSessionOperation {
+        $state = $script:KNATEndpointActionTest
+        $null = $state.RemoteCalls.Add([pscustomobject]@{ Operation = $Operation; Arguments = $Arguments; LocalFile = $LocalFile; LocalFolder = $LocalFolder; ComputerName = $ComputerName })
+        if ($Operation -eq 'RemoveUserProfiles') {
+            $log = @(
+                '[2026-12-16 10:00:00] [INFO] Skipping operator1 (S-1-5-21-1-2-3-1001): profile is loaded.',
+                '[2026-12-16 10:00:00] [INFO] Profile meets removal criteria: Profile: jdoe; Path: C:\Users\jdoe; SID: S-1-5-21-1-2-3-1002',
+                '[2026-12-16 10:00:01] [INFO] Successfully removed profile: jdoe (S-1-5-21-1-2-3-1002)',
+                '[2026-12-16 10:00:01] [INFO] Profile meets removal criteria: Profile: asmith; Path: C:\Users\asmith; SID: S-1-5-21-1-2-3-1003',
+                '[2026-12-16 10:00:02] [ERROR] Failed to remove profile asmith (S-1-5-21-1-2-3-1003). Access is denied.'
+            ) -join "`r`n"
+            if ($Arguments['Parameters'].ContainsKey('WhatIf')) { $log = ($log -split "`r`n")[0..1] + ($log -split "`r`n")[3] -join "`r`n" }
+            return [pscustomobject]@{ ExitCode = 0; Output = 'Cleanup completed.'; Details = [pscustomobject]@{ LogPath = 'C:\Windows\Logs\UserProfileCleanup\x.log'; LogText = $log }; StagedPath = $null }
+        }
+        [pscustomobject]@{ ExitCode = [int]$state.ReturnCodes['Deploy']; Output = 'toolkit log tail'; Details = [pscustomobject]@{ DeploymentScript = 'Deploy-Application.ps1'; TimedOut = $false; ToolkitLogPath = 'C:\Windows\Logs\Software\x.log'; DurationSeconds = 42 }; StagedPath = 'C:\Windows\Temp\KNAT-1' }
+    }
+
+    It 'previews and runs the shipped profile cleanup script with the configured exclusions' {
+        $state = New-KNATEndpointActionTestState
+        $preview = Remove-KNATUserProfile -ComputerName 'KNAT-TEST-01' -InactiveDays 45 -Preview -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'p.jsonl')
+        $preview.Mode | Should BeExactly 'Preview'
+        $preview.WouldRemove | Should Be 2
+        $preview.Skipped | Should Be 1
+        $call = $state.RemoteCalls[0]
+        $call.Operation | Should BeExactly 'RemoveUserProfiles'
+        [IO.Path]::GetFileName($call.LocalFile) | Should BeExactly 'Remove-InactiveUserProfiles.ps1'
+        (Test-Path -LiteralPath $call.LocalFile) | Should Be $true
+        $call.Arguments['Parameters']['InactiveForDays'] | Should Be 45
+        $call.Arguments['Parameters']['WhatIf'] | Should Be $true
+        (@($call.Arguments['Parameters']['ExcludedProfiles']) -contains 'SDC_Admin') | Should Be $true
+        $live = Remove-KNATUserProfile -ComputerName 'KNAT-TEST-01' -InactiveDays 45 -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'p.jsonl') -Confirm:$false
+        $live.Removed | Should Be 1
+        $live.Failed | Should Be 1
+        $live.Succeeded | Should Be $false
+        (@($live.Profiles | Where-Object { $_.Action -eq 'Failed' })[0].Reason) | Should BeExactly 'Access is denied.'
+        $state.RemoteCalls[1].Arguments['Parameters'].ContainsKey('WhatIf') | Should Be $false
+    }
+    It 'refuses a bad exclusion and does nothing on a normal account' {
+        $state = New-KNATEndpointActionTestState
+        { Remove-KNATUserProfile -ComputerName 'KNAT-TEST-01' -InactiveDays 45 -ExcludedProfiles @('a;b') -Configuration $script:Configuration -Confirm:$false } | Should Throw 'not a folder name'
+        $state.Identity = [pscustomobject]@{ ProcessIdentity = 'CORP\1234567890'; IsElevated = $true; IsAdministrativeAccount = $false }
+        $failure = Get-KNATEndpointActionTestError { Remove-KNATUserProfile -ComputerName 'KNAT-TEST-01' -InactiveDays 45 -Preview -Configuration $script:Configuration }
+        $failure.FullyQualifiedErrorId | Should Be 'KNAT_ADMIN_ACCOUNT_REQUIRED'
+        $state.RemoteCalls.Count | Should Be 0
+    }
+    It 'deploys a PSAppDeployToolkit package folder and reads the exit code' {
+        $state = New-KNATEndpointActionTestState
+        $package = Join-Path $TestDrive '7-Zip'
+        $null = New-Item -Path $package -ItemType Directory
+        Set-Content -LiteralPath (Join-Path $package 'Deploy-Application.ps1') -Value '# toolkit'
+        $state.ReturnCodes['Deploy'] = 3010
+        $result = Invoke-KNATPackageDeployment -ComputerName 'KNAT-TEST-01' -PackagePath $package -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'd.jsonl') -Confirm:$false
+        $result.Succeeded | Should Be $true
+        $result.RestartRequired | Should Be $true
+        $result.Package | Should BeExactly '7-Zip'
+        $state.RemoteCalls[0].Operation | Should BeExactly 'DeployPackage'
+        $state.RemoteCalls[0].LocalFolder | Should BeExactly $package
+        $state.RemoteCalls[0].Arguments['DeploymentType'] | Should BeExactly 'Install'
+        $state.RemoteCalls[0].Arguments['DeployMode'] | Should BeExactly 'NonInteractive'
+        $state.ReturnCodes['Deploy'] = 1603
+        $failed = Invoke-KNATPackageDeployment -ComputerName 'KNAT-TEST-01' -PackagePath $package -DeploymentType Uninstall -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'd.jsonl') -Confirm:$false
+        $failed.Succeeded | Should Be $false
+        $failed.StagedPath | Should BeExactly 'C:\Windows\Temp\KNAT-1'
+        $empty = Join-Path $TestDrive 'NotAPackage'
+        $null = New-Item -Path $empty -ItemType Directory
+        { Invoke-KNATPackageDeployment -ComputerName 'KNAT-TEST-01' -PackagePath $empty -Configuration $script:Configuration -Confirm:$false } | Should Throw 'Deploy-Application.ps1'
     }
 }

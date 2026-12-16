@@ -16,6 +16,21 @@ function Show-KNATMainWindowCore {
     $reader = New-Object System.Xml.XmlNodeReader $xaml
     try {
         $window = [Windows.Markup.XamlReader]::Load($reader)
+        # Without graphics acceleration (render tier below 2) or in a Remote Desktop session,
+        # Windows draws blur and drop shadows on the CPU, and every repaint near them redraws
+        # them. Those effects are removed then; colours and layout stay the same.
+        # KNAT_VISUAL_EFFECTS=Full or Reduced overrides the choice.
+        $renderTier = [Windows.Media.RenderCapability]::Tier -shr 16
+        $effectsMode = [string]$env:KNAT_VISUAL_EFFECTS
+        $reduceEffects = if ($effectsMode -eq 'Full') { $false }
+        elseif ($effectsMode -eq 'Reduced') { $true }
+        else { ($renderTier -lt 2) -or [Windows.SystemParameters]::IsRemoteSession }
+        if ($reduceEffects) {
+            foreach ($effectKey in @('PanelShadowEffect', 'DeepShadowEffect', 'PrimaryGlowEffect')) {
+                if ($window.Resources.Contains($effectKey)) { $window.Resources[$effectKey] = $null }
+            }
+            $window.Resources['PrimaryGlowBrush'] = [Windows.Media.Brushes]::Transparent
+        }
     }
     finally {
         $reader.Close()
@@ -38,7 +53,9 @@ function Show-KNATMainWindowCore {
         'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton', 'EndpointScriptFolderTextBox',
         'EndpointScriptBrowseButton', 'EndpointScriptListButton', 'EndpointScriptComboBox', 'EndpointScriptRunOnComboBox',
         'EndpointScriptRunButton', 'EndpointCopyDestinationTextBox', 'EndpointCopyFileButton',
-        'RsatStatusButton', 'RsatInstallButton',
+        'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox',
+        'EndpointPackagePathTextBox', 'EndpointPackageBrowseButton', 'EndpointPackageTypeComboBox', 'EndpointPackageDeployButton',
+        'EndpointProfileDaysTextBox', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
         'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
         'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
         'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
@@ -103,6 +120,7 @@ function Show-KNATMainWindowCore {
         'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
         'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
+        'ResultDetailPanel', 'ResultDetailList', 'ResultDetailTitleText', 'ResultTableColumn', 'ResultDetailColumn',
         'ExportButton', 'ClearButton', 'StatusText',
         'ResultSplitter', 'ResultSummaryText', 'ActionProgressBar', 'CancelActionButton'
     )
@@ -296,6 +314,7 @@ function Show-KNATMainWindowCore {
         ElevationRecommended = $false
         ElevationPromptShown = $false
         LastDisplayRows   = @()
+        ResultKeyColumns  = $null
         LastStatusColumn  = $null
         OperationRows     = @()
         History           = (New-Object 'System.Collections.Generic.List[object]')
@@ -447,17 +466,7 @@ function Show-KNATMainWindowCore {
         # Rows that share a status column are grouped by it (a tree with one header per status).
         $state.LastDisplayRows = @($DisplayRows | Where-Object { $null -ne $_ })
         $state.LastStatusColumn = & $getStatusColumn $state.LastDisplayRows
-        $controls.ResultDataGrid.ItemsSource = $null
-        if ([string]::IsNullOrEmpty([string]$state.LastStatusColumn)) {
-            $controls.ResultDataGrid.ItemsSource = @($DisplayRows)
-        }
-        else {
-            $rowList = New-Object 'System.Collections.Generic.List[object]'
-            foreach ($displayRow in $state.LastDisplayRows) { $rowList.Add($displayRow) }
-            $resultView = New-Object Windows.Data.ListCollectionView -ArgumentList (,$rowList)
-            $resultView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription ([string]$state.LastStatusColumn)))
-            $controls.ResultDataGrid.ItemsSource = $resultView
-        }
+        & $bindResultRows
         & $updateGauges
         if ([string]::IsNullOrEmpty($JsonText)) {
             # -InputObject keeps one result a JSON array; piping would unroll it.
@@ -482,6 +491,80 @@ function Show-KNATMainWindowCore {
             $ui.ResultEmptyTips.Visibility = [Windows.Visibility]::Collapsed
         }
     }
+    # 0.24.0 results layout. One row: only the details list, at full width. Several rows: the
+    # key columns (or every column with "All columns") and the details of the selected row.
+    $showResultDetails = {
+        param([AllowNull()][object]$Row)
+        if ($null -eq $Row -or $null -eq $Row.PSObject -or $Row -isnot [pscustomobject]) {
+            $controls.ResultDetailList.ItemsSource = $null
+            $controls.ResultDetailTitleText.Text = 'Details'
+            return
+        }
+        $items = New-Object 'System.Collections.Generic.List[object]'
+        foreach ($property in @($Row.PSObject.Properties)) {
+            $text = if ($null -eq $property.Value) { '' } else { [string]$property.Value }
+            if ([string]::IsNullOrWhiteSpace($text)) { continue }
+            $items.Add([pscustomobject]@{ Label = (ConvertTo-KNATGuiFriendlyLabel -Name $property.Name); Value = $text })
+        }
+        $controls.ResultDetailList.ItemsSource = $items.ToArray()
+        $title = 'Details'
+        foreach ($titleName in @('DisplayName', 'Name', 'ComputerName', 'Title', 'UserName', 'Action')) {
+            $titleProperty = $Row.PSObject.Properties[$titleName]
+            if ($null -ne $titleProperty -and -not [string]::IsNullOrWhiteSpace([string]$titleProperty.Value)) { $title = [string]$titleProperty.Value; break }
+        }
+        $controls.ResultDetailTitleText.Text = $title
+    }
+    $bindResultRows = {
+        $rows = @($state.LastDisplayRows)
+        $state.ResultKeyColumns = $null
+        if ($rows.Count -gt 1 -and -not [bool]$controls.ResultAllColumnsCheckBox.IsChecked) {
+            $keyColumns = @(Get-KNATGuiKeyColumn -Rows $rows -StatusColumn ([string]$state.LastStatusColumn))
+            if ($keyColumns.Count -gt 0) {
+                $state.ResultKeyColumns = New-Object 'System.Collections.Generic.HashSet[string]' ([StringComparer]::OrdinalIgnoreCase)
+                foreach ($keyColumn in $keyColumns) { $null = $state.ResultKeyColumns.Add($keyColumn) }
+            }
+        }
+        $controls.ResultDataGrid.ItemsSource = $null
+        if ([string]::IsNullOrEmpty([string]$state.LastStatusColumn)) {
+            $controls.ResultDataGrid.ItemsSource = $rows
+        }
+        else {
+            $rowList = New-Object 'System.Collections.Generic.List[object]'
+            foreach ($displayRow in $rows) { $rowList.Add($displayRow) }
+            $resultView = New-Object Windows.Data.ListCollectionView -ArgumentList (,$rowList)
+            $resultView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription ([string]$state.LastStatusColumn)))
+            $controls.ResultDataGrid.ItemsSource = $resultView
+        }
+        if ($rows.Count -eq 0) {
+            $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
+            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 0
+            & $showResultDetails $null
+        }
+        elseif ($rows.Count -eq 1) {
+            $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Collapsed
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 0
+            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 0
+            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+            & $showResultDetails $rows[0]
+        }
+        else {
+            $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 10, 0, 0, 0
+            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 380
+            $controls.ResultDataGrid.SelectedIndex = 0
+            & $showResultDetails $controls.ResultDataGrid.SelectedItem
+        }
+    }
+    $controls.ResultDataGrid.Add_SelectionChanged({
+        if ($controls.ResultDataGrid.Visibility -ne [Windows.Visibility]::Visible) { return }
+        & $showResultDetails $controls.ResultDataGrid.SelectedItem
+    })
+    $controls.ResultAllColumnsCheckBox.Add_Click({ & $bindResultRows })
     $resetEmptyState = {
         $ui.ResultEmptyTitleText.Text = 'Run an action to see results here'
         $ui.ResultEmptyDetailText.Text = 'Table and JSON show the latest run. Session History lists every action in this session.'
@@ -1159,6 +1242,8 @@ function Show-KNATMainWindowCore {
         $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
         $controls.EndpointKbSearchButton, $controls.EndpointScriptBrowseButton, $controls.EndpointScriptListButton,
         $controls.RsatStatusButton, $controls.RsatInstallButton,
+        $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
+        $controls.EndpointPackageBrowseButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
         $controls.EndpointEventViewerButton, $controls.EndpointServicesConsoleButton, $controls.EndpointAdminShareButton,
         $controls.EndpointGpResultButton, $controls.EndpointBitLockerKeyButton,
@@ -1450,6 +1535,7 @@ function Show-KNATMainWindowCore {
     if ($configuredSuffixes.Count -gt 0) { $adminSuffixText = $configuredSuffixes -join ' or ' }
 
     $adminOnlyControls = @(
+        $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
         $controls.EndpointUninstallButton, $controls.EndpointKbInstallSelectedButton, $controls.EndpointKbInstallFileButton,
         $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
@@ -2052,7 +2138,7 @@ function Show-KNATMainWindowCore {
         & $runAction ('Uninstall {0}' -f $request.Program) {
             if ($request.IsProductCode) { @(Uninstall-KNATSoftware -ComputerName $request.Target -ProductCode $request.Program -Configuration $Configuration -Confirm:$false) }
             else { @(Uninstall-KNATSoftware -ComputerName $request.Target -DisplayName $request.Program -Configuration $Configuration -Confirm:$false) }
-        } -Variables @{ request = $request; Configuration = $Configuration }
+        } -Variables @{ request = $request; Configuration = $Configuration } -NotCancellable
     })
     $controls.EndpointKbSearchButton.Add_Click({
         $kb = & $prepareInput 'Find update' {
@@ -2076,7 +2162,7 @@ function Show-KNATMainWindowCore {
             foreach ($package in $packages) {
                 Install-KNATUpdatePackage -ComputerName $target -Path $package -Configuration $Configuration -Confirm:$false
             }
-        } -Variables @{ target = $Target; packagePath = $PackagePath; updateId = $UpdateId; Configuration = $Configuration }
+        } -Variables @{ target = $Target; packagePath = $PackagePath; updateId = $UpdateId; Configuration = $Configuration } -NotCancellable
     }
     $controls.EndpointKbInstallSelectedButton.Add_Click({
         if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
@@ -2176,7 +2262,7 @@ function Show-KNATMainWindowCore {
         & $rememberTarget $request.Target
         & $runAction ('Run {0}' -f $request.Name) {
             @(Invoke-KNATScript -ComputerName $request.Target -Path $request.Path -RunOn $request.RunOn -Configuration $Configuration -Confirm:$false)
-        } -Variables @{ request = $request; Configuration = $Configuration }
+        } -Variables @{ request = $request; Configuration = $Configuration } -NotCancellable
     })
     $controls.EndpointCopyFileButton.Add_Click({
         if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
@@ -2195,8 +2281,66 @@ function Show-KNATMainWindowCore {
         & $rememberTarget $request.Target
         & $runAction ('Copy {0}' -f [IO.Path]::GetFileName($file)) {
             @(Copy-KNATFileToComputer -ComputerName $request.Target -Path $file -Destination $request.Destination -Configuration $Configuration -Confirm:$false)
-        } -Variables @{ request = $request; file = $file; Configuration = $Configuration }
+        } -Variables @{ request = $request; file = $file; Configuration = $Configuration } -NotCancellable
     })
+
+    # Package deployment (PSAppDeployToolkit) and profile cleanup (the operator's script).
+    $controls.EndpointPackageBrowseButton.Add_Click({
+        Add-Type -AssemblyName System.Windows.Forms
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = 'Select the PSAppDeployToolkit package folder'
+        $dialog.ShowNewFolderButton = $false
+        $current = ([string]$controls.EndpointPackagePathTextBox.Text).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($current) -and (Test-Path -LiteralPath $current -PathType Container)) { $dialog.SelectedPath = $current }
+        if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) { $controls.EndpointPackagePathTextBox.Text = $dialog.SelectedPath }
+    })
+    $controls.EndpointPackageDeployButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Deploy package' {
+            $target = & $getTarget
+            $folder = ([string]$controls.EndpointPackagePathTextBox.Text).Trim()
+            if ([string]::IsNullOrWhiteSpace($folder)) { & $failInput $controls.EndpointPackagePathTextBox 'Enter or browse to the package folder.' }
+            if (-not (Test-Path -LiteralPath $folder -PathType Container)) { & $failInput $controls.EndpointPackagePathTextBox 'The package folder was not found or cannot be opened.' }
+            $hasScript = (Test-Path -LiteralPath (Join-Path $folder 'Deploy-Application.ps1') -PathType Leaf) -or (Test-Path -LiteralPath (Join-Path $folder 'Invoke-AppDeployToolkit.ps1') -PathType Leaf)
+            if (-not $hasScript) { & $failInput $controls.EndpointPackagePathTextBox 'This folder has no Deploy-Application.ps1 or Invoke-AppDeployToolkit.ps1.' }
+            [pscustomobject]@{ Target = $target; Folder = $folder; Type = [string]$controls.EndpointPackageTypeComboBox.SelectedItem.Tag }
+        }
+        if ($null -eq $request) { return }
+        $question = '{0} {1} on {2}?{3}{3}The package is copied to the computer and runs as SYSTEM without showing anything to the user. The computer is not restarted.' -f $request.Type, (Split-Path -Path $request.Folder -Leaf), $request.Target, [Environment]::NewLine
+        if (-not (& $askEndpointConfirmation $question 'Deploy package')) { return }
+        & $rememberTarget $request.Target
+        & $runAction ('{0} {1}' -f $request.Type, (Split-Path -Path $request.Folder -Leaf)) {
+            @(Invoke-KNATPackageDeployment -ComputerName $request.Target -PackagePath $request.Folder -DeploymentType $request.Type -Configuration $Configuration -Confirm:$false)
+        } -Variables @{ request = $request; Configuration = $Configuration } -NotCancellable
+    })
+    $getProfileDays = {
+        $daysText = ([string]$controls.EndpointProfileDaysTextBox.Text).Trim()
+        $days = 0
+        if (-not [int]::TryParse($daysText, [ref]$days) -or $days -lt 1 -or $days -gt 3650) {
+            & $failInput $controls.EndpointProfileDaysTextBox 'Days unused must be a whole number from 1 through 3650.'
+        }
+        return $days
+    }
+    $runProfileCleanup = {
+        param([switch]$Live)
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Profile cleanup' {
+            [pscustomobject]@{ Target = (& $getTarget); Days = (& $getProfileDays) }
+        }
+        if ($null -eq $request) { return }
+        if ($Live) {
+            $question = 'Remove the user profiles on {0} that have not been used for {1} days?{2}{2}Loaded, special, roaming and excluded profiles are never removed. Removed profiles cannot be restored. Run Preview cleanup first to see the list.' -f $request.Target, $request.Days, [Environment]::NewLine
+            if (-not (& $askEndpointConfirmation $question 'Remove old profiles')) { return }
+        }
+        & $rememberTarget $request.Target
+        $label = if ($Live) { 'Remove old profiles' } else { 'Preview profile cleanup' }
+        & $runAction $label {
+            if ($live) { @(Remove-KNATUserProfile -ComputerName $request.Target -InactiveDays $request.Days -Configuration $Configuration -Confirm:$false) }
+            else { @(Remove-KNATUserProfile -ComputerName $request.Target -InactiveDays $request.Days -Preview -Configuration $Configuration) }
+        } -Variables @{ request = $request; live = [bool]$Live; Configuration = $Configuration } -NotCancellable:([bool]$Live)
+    }
+    $controls.EndpointProfilePreviewButton.Add_Click({ & $runProfileCleanup })
+    $controls.EndpointProfileRemoveButton.Add_Click({ & $runProfileCleanup -Live })
 
     # Relaunch elevated: offered on an admin account that is not elevated. The new process is
     # started through the same launcher; this window closes only when it started.
@@ -3548,7 +3692,14 @@ function Show-KNATMainWindowCore {
     $monoColumnNames = @('Name', 'ComputerName', 'SamAccountName', 'DistinguishedName', 'DNSHostName', 'UserPrincipalName',
                          'OperationId', 'ObjectGUID', 'ObjectSid', 'SID')
     $controls.ResultDataGrid.Add_AutoGeneratingColumn({
+        $generatedName = [string]$args[1].PropertyName
+        # Several rows: only the key columns, unless "All columns" is checked.
+        if ($null -ne $state.ResultKeyColumns -and -not $state.ResultKeyColumns.Contains($generatedName)) {
+            $args[1].Cancel = $true
+            return
+        }
         $column = $args[1].Column
+        $column.Header = ConvertTo-KNATGuiFriendlyLabel -Name $generatedName
         $column.MaxWidth = 480
         if ($column -is [Windows.Controls.DataGridTextColumn]) {
             $column.ElementStyle = $window.Resources['TrimmedCellText']

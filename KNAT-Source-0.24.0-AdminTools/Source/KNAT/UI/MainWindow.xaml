@@ -117,6 +117,9 @@
       <GradientStop Color="#007180FE" Offset="0.7"/>
     </RadialGradientBrush>
     <DropShadowEffect x:Key="PanelShadowEffect" BlurRadius="40" ShadowDepth="12" Direction="270" Opacity="0.6" Color="#000000"/>
+    <!-- The glow under a primary button. KNAT removes it, the shadows, and this glow brush when
+         Windows draws without graphics acceleration or in a Remote Desktop session (0.24.0). -->
+    <BlurEffect x:Key="PrimaryGlowEffect" Radius="30"/>
 
     <FontFamily x:Key="DisplayFont">Segoe UI Black, Segoe UI</FontFamily>
     <FontFamily x:Key="MonoFont">Cascadia Mono, Consolas</FontFamily>
@@ -389,11 +392,8 @@
         <Setter.Value>
           <ControlTemplate TargetType="Button">
             <Grid>
-              <Border x:Name="Glow" Margin="10,18,10,2" CornerRadius="4" Background="{DynamicResource PrimaryGlowBrush}" IsHitTestVisible="False">
-                <Border.Effect>
-                  <BlurEffect Radius="30"/>
-                </Border.Effect>
-              </Border>
+              <Border x:Name="Glow" Margin="10,18,10,2" CornerRadius="4" Background="{DynamicResource PrimaryGlowBrush}" IsHitTestVisible="False"
+                      Effect="{DynamicResource PrimaryGlowEffect}"/>
               <Border x:Name="Chrome" Background="{TemplateBinding Background}" CornerRadius="4" SnapsToDevicePixels="True">
                 <Border x:Name="Sheen" Background="Transparent" CornerRadius="4">
                   <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
@@ -1360,6 +1360,9 @@
       <Setter Property="SnapsToDevicePixels" Value="True"/>
       <Setter Property="VirtualizingPanel.IsVirtualizingWhenGrouping" Value="True"/>
       <Setter Property="VirtualizingPanel.ScrollUnit" Value="Pixel"/>
+      <Setter Property="VirtualizingPanel.VirtualizationMode" Value="Recycling"/>
+      <Setter Property="EnableColumnVirtualization" Value="True"/>
+      <Setter Property="EnableRowVirtualization" Value="True"/>
       <Setter Property="Template">
         <Setter.Value>
           <ControlTemplate TargetType="DataGrid">
@@ -2267,6 +2270,17 @@
                       <Button x:Name="EndpointCopyFileButton" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Content="Copy _a file here..." Margin="0,0,8,0"
                               ToolTip="Copies a file from this PC to the folder on the computer and checks it."/>
                     </Grid>
+                    <TextBlock Text="Profile cleanup" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                    <WrapPanel>
+                      <TextBlock Text="Unused for" VerticalAlignment="Center" Margin="0,0,8,8" Foreground="{DynamicResource MutedBrush}"/>
+                      <TextBox x:Name="EndpointProfileDaysTextBox" Width="64" Text="90" Margin="0,0,8,8" AutomationProperties.Name="Days unused"
+                               ToolTip="Profiles not used for this many days (1 to 3650) can be removed."/>
+                      <TextBlock Text="days" VerticalAlignment="Center" Margin="0,0,16,8" Foreground="{DynamicResource MutedBrush}"/>
+                      <Button x:Name="EndpointProfilePreviewButton" Content="Previe_w cleanup" Margin="0,0,8,8"
+                              ToolTip="Runs your profile cleanup script with -WhatIf: lists what would be removed and why others are kept. Removes nothing."/>
+                      <Button x:Name="EndpointProfileRemoveButton" Content="Remove old _profiles" Margin="0,0,8,8"
+                              ToolTip="Removes the profiles that meet the rules. Loaded, special, roaming and excluded profiles are never removed. Asks first."/>
+                    </WrapPanel>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
                                Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept."/>
                   </StackPanel>
@@ -2353,6 +2367,8 @@
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                       </Grid.RowDefinitions>
                       <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="*" MinWidth="220"/>
@@ -2375,7 +2391,20 @@
                               ToolTip="Downloads the catalog update selected in the results to Documents\KNAT\Updates and installs it on the computer."/>
                       <Button x:Name="EndpointKbInstallFileButton" Grid.Row="3" Grid.Column="3" Content="Install _package file..." Margin="0"
                               ToolTip="Installs an .msu or .cab file that is already on this PC."/>
-                      <ContentControl Grid.Row="4" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                      <TextBlock Grid.Row="4" Grid.Column="0" Text="PSAppDeployToolkit package folder" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                      <TextBox x:Name="EndpointPackagePathTextBox" Grid.Row="5" Grid.Column="0" Margin="0,0,8,0"
+                               AutomationProperties.Name="Package folder"
+                               ToolTip="The package folder with Deploy-Application.ps1 or Invoke-AppDeployToolkit.ps1, for example on the share drive."/>
+                      <Button x:Name="EndpointPackageBrowseButton" Grid.Row="5" Grid.Column="1" Content="Bro_wse..." Margin="0,0,8,0"/>
+                      <ComboBox x:Name="EndpointPackageTypeComboBox" Grid.Row="5" Grid.Column="2" SelectedIndex="0" Margin="0,0,8,0"
+                                AutomationProperties.Name="Deployment type">
+                        <ComboBoxItem Content="Install" Tag="Install"/>
+                        <ComboBoxItem Content="Uninstall" Tag="Uninstall"/>
+                        <ComboBoxItem Content="Repair" Tag="Repair"/>
+                      </ComboBox>
+                      <Button x:Name="EndpointPackageDeployButton" Grid.Row="5" Grid.Column="3" Content="Deplo_y package" Margin="0"
+                              ToolTip="Copies the package to the computer and runs it as SYSTEM, non-interactive. Asks first."/>
+                      <ContentControl Grid.Row="6" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
                     </Grid>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
                                Text="Uninstall and update installs run silently and never restart the computer; the result says when a restart is needed. Each one asks first and is written to the KNAT log."/>
@@ -3553,9 +3582,22 @@
         <!-- The grip: the 8 px gap between the workspace and the results. Drag it, or focus it and use the arrow keys. -->
         <GridSplitter x:Name="ResultSplitter" Grid.Row="1" Height="8" VerticalAlignment="Top" HorizontalAlignment="Stretch"
                       Panel.ZIndex="1" ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Background="Transparent" Cursor="SizeNS"
-                      Focusable="True" KeyboardIncrement="20"
+                      Focusable="True" KeyboardIncrement="20" ShowsPreview="True"
                       AutomationProperties.Name="Resize workspace and results"
                       ToolTip="Drag, or focus and use the arrow keys, to give the workspace or the results more room.">
+          <!-- 0.24.0: the divider shows where it will go while dragging and moves on release, so
+               the window is laid out once instead of on every pixel. -->
+          <GridSplitter.PreviewStyle>
+            <Style TargetType="Control">
+              <Setter Property="Template">
+                <Setter.Value>
+                  <ControlTemplate>
+                    <Border Height="4" VerticalAlignment="Top" Margin="0,2,0,0" CornerRadius="2" Background="{DynamicResource AccentBrush}" Opacity="0.7"/>
+                  </ControlTemplate>
+                </Setter.Value>
+              </Setter>
+            </Style>
+          </GridSplitter.PreviewStyle>
           <GridSplitter.FocusVisualStyle>
             <Style>
               <Setter Property="Control.Template">
@@ -3599,6 +3641,7 @@
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="*"/>
+                  <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
@@ -3647,6 +3690,10 @@
                     </Border>
                   </StackPanel>
                 </Button>
+                <CheckBox x:Name="ResultAllColumnsCheckBox" Grid.Column="6" Content="All columns" Margin="8,0,0,0" VerticalAlignment="Center"
+                          FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                          ToolTip="Shows every column in the table instead of the key columns. The details panel always shows every field."
+                          AutomationProperties.Name="Show all columns"/>
                 <Button x:Name="ExportButton" Grid.Column="4" Style="{StaticResource GhostButton}" IsEnabled="False" Margin="0,0,4,0"
                         Foreground="{DynamicResource MutedBrush}"
                         ToolTip="Export writes only to an operator-selected local JSON or CSV file."
@@ -3670,6 +3717,50 @@
             </TabControl.Tag>
             <TabItem Header="Table" Style="{StaticResource SegmentTab}">
               <Grid>
+                <!-- 0.24.0: several rows show the key columns, and the details panel on the right lists every
+                     field of the selected row. One row shows only the details list, at full width. -->
+                <Grid.ColumnDefinitions>
+                  <ColumnDefinition x:Name="ResultTableColumn" Width="*"/>
+                  <ColumnDefinition x:Name="ResultDetailColumn" Width="0"/>
+                </Grid.ColumnDefinitions>
+                <Border x:Name="ResultDetailPanel" Grid.Column="1" Margin="10,0,0,0" Padding="12,8,6,8" CornerRadius="4"
+                        Background="{DynamicResource BaseBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                        Visibility="Collapsed">
+                  <DockPanel>
+                    <TextBlock x:Name="ResultDetailTitleText" DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="SemiBold"
+                               Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" Text="Details"/>
+                    <ItemsControl x:Name="ResultDetailList" AutomationProperties.Name="Details of the selected row"
+                                  VirtualizingPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True">
+                      <ItemsControl.Template>
+                        <ControlTemplate TargetType="ItemsControl">
+                          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
+                            <ItemsPresenter/>
+                          </ScrollViewer>
+                        </ControlTemplate>
+                      </ItemsControl.Template>
+                      <ItemsControl.ItemsPanel>
+                        <ItemsPanelTemplate>
+                          <VirtualizingStackPanel/>
+                        </ItemsPanelTemplate>
+                      </ItemsControl.ItemsPanel>
+                      <ItemsControl.ItemTemplate>
+                        <DataTemplate>
+                          <Grid Margin="0,2,0,2">
+                            <Grid.ColumnDefinitions>
+                              <ColumnDefinition Width="190"/>
+                              <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
+                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,1,10,0"/>
+                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                     BorderThickness="0" Background="Transparent" Padding="0" FontSize="13"
+                                     Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="{Binding Label}"/>
+                          </Grid>
+                        </DataTemplate>
+                      </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                  </DockPanel>
+                </Border>
                 <DataGrid x:Name="ResultDataGrid" IsReadOnly="True" AutoGenerateColumns="True"
                           CanUserAddRows="False" CanUserDeleteRows="False" SelectionMode="Extended"
                           AutomationProperties.Name="Result table">

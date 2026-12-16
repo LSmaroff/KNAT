@@ -14,3 +14,5 @@ KnatFieldTest*/
 # Local reference files from the user (contain names and domain details)
 FIDI.ps1
 HandBack2PC.txt
+Invoke-RemoteDeployment.ps1
+ProfileCleanupScript.ps1

@@ -1,5 +1,12 @@
 ## 0.24.0 Admin tools (in progress)
 
+- `KNAT.psm1` loads every Private and Public file as one script block. Every source file must
+  therefore only define functions (no `using` statements, no code at file level). A load error
+  falls back to the per-file load, which names the file.
+- `Source\KNAT\Tools` holds scripts that KNAT copies to a computer and runs there (the
+  operator's `Remove-InactiveUserProfiles.ps1`). They are not loaded into the module.
+- Results display: `ConvertTo-KNATGuiFriendlyValue`, `ConvertTo-KNATGuiFriendlyLabel`, and
+  `Get-KNATGuiKeyColumn`; only the display rows change, never the objects behind JSON and Export.
 - New remoting seam `Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1`: the only code
   that opens a PowerShell session for the 0.24.0 commands. Add an operation there as a fixed
   script block and list it in its `ValidateSet`; the static tests in

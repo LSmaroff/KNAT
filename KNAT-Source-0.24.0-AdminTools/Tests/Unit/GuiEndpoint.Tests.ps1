@@ -40,6 +40,7 @@ Describe 'KNAT GUI endpoint workspace' {
             'EndpointServicesConsoleButton', 'EndpointAdminShareButton', 'EndpointGpResultButton', 'EndpointBitLockerKeyButton',
             'EndpointUninstallButton', 'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton',
             'EndpointScriptRunButton', 'EndpointCopyFileButton',
+            'EndpointPackageDeployButton', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
             'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
             'EndpointQuickFixTileButton', 'EndpointQuickDnsButton', 'EndpointQuickGroupPolicyButton',
             'EndpointQuickPrintClearButton', 'EndpointQuickSpoolerButton', 'EndpointQuickMachinePolicyButton',

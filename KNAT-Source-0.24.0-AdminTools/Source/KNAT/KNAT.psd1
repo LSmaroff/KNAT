@@ -95,6 +95,8 @@
         'Save-KNATUpdateCatalogFile'
         'Get-KNATRsatStatus'
         'Install-KNATRsat'
+        'Remove-KNATUserProfile'
+        'Invoke-KNATPackageDeployment'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
@@ -179,6 +181,7 @@
         'Private\Directory\Resolve-KNATADGroupSecurityIdentifier.ps1'
         'Private\Directory\Resolve-KNATComputerIPAddress.ps1'
         'Private\Directory\Select-KNATADProvider.ps1'
+        'Private\Endpoint\ConvertFrom-KNATProfileCleanupLog.ps1'
         'Private\Endpoint\ConvertTo-KNATEndpointReturnCodeText.ps1'
         'Private\Endpoint\ConvertTo-KNATInstallerExitText.ps1'
         'Private\Endpoint\ConvertTo-KNATUptimeText.ps1'
@@ -354,6 +357,8 @@
         'Private\UI\ConvertFrom-KNATGuiTaniumInput.ps1'
         'Private\UI\ConvertTo-KNATGuiDRAGroupMovePlanRow.ps1'
         'Private\UI\ConvertTo-KNATGuiDisplayRow.ps1'
+        'Private\UI\ConvertTo-KNATGuiFriendlyLabel.ps1'
+        'Private\UI\ConvertTo-KNATGuiFriendlyValue.ps1'
         'Private\UI\ConvertTo-KNATGuiJsonValue.ps1'
         'Private\UI\ConvertTo-KNATGuiOperationRow.ps1'
         'Private\UI\ConvertTo-KNATGuiResultCollection.ps1'
@@ -363,6 +368,7 @@
         'Private\UI\Get-KNATGuiConfigurationNotice.ps1'
         'Private\UI\Get-KNATGuiDRAGroupMoveConfirmationText.ps1'
         'Private\UI\Get-KNATGuiDriveType.ps1'
+        'Private\UI\Get-KNATGuiKeyColumn.ps1'
         'Private\UI\Get-KNATGuiOperationDetail.ps1'
         'Private\UI\Get-KNATGuiOperationList.ps1'
         'Private\UI\Get-KNATGuiOperationProgress.ps1'
@@ -414,7 +420,9 @@
         'Public\Endpoint\Get-KNATSignedInUser.ps1'
         'Public\Endpoint\Install-KNATUpdatePackage.ps1'
         'Public\Endpoint\Invoke-KNATEndpointAction.ps1'
+        'Public\Endpoint\Invoke-KNATPackageDeployment.ps1'
         'Public\Endpoint\Invoke-KNATScript.ps1'
+        'Public\Endpoint\Remove-KNATUserProfile.ps1'
         'Public\Endpoint\Save-KNATUpdateCatalogFile.ps1'
         'Public\Endpoint\Start-KNATRemoteConsole.ps1'
         'Public\Endpoint\Start-KNATRemoteTool.ps1'
@@ -467,6 +475,7 @@
         'Public\Targets\Import-KNATTarget.ps1'
         'Public\Targets\Resolve-KNATTarget.ps1'
         'Public\Targets\Test-KNATTarget.ps1'
+        'Tools\Remove-InactiveUserProfiles.ps1'
         'UI\MainWindow.xaml'
         'UI\README.md'
     )

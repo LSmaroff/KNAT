@@ -21,12 +21,35 @@ if (Test-Path -LiteralPath $publicRoot -PathType Container) {
     )
 }
 
-foreach ($scriptFile in @($privateScripts + $publicScripts)) {
+# 0.24.0: every source file only defines functions, so the files are read and loaded as one
+# script block. That is several times faster than dot-sourcing 360 files, mostly because
+# antivirus and script scanning then run once instead of once per file. If the combined load
+# fails, the files are loaded one at a time, which names the file that failed. Set
+# KNAT_MODULE_LOAD=PerFile to always load file by file, so error messages name the source file
+# and line (useful when troubleshooting).
+$allScripts = @($privateScripts + $publicScripts)
+$combinedLoaded = $false
+if ([string]$env:KNAT_MODULE_LOAD -ne 'PerFile') {
     try {
-        . $scriptFile.FullName
+        $builder = New-Object System.Text.StringBuilder
+        foreach ($scriptFile in $allScripts) {
+            $null = $builder.AppendLine([IO.File]::ReadAllText($scriptFile.FullName))
+        }
+        . ([scriptblock]::Create($builder.ToString()))
+        $combinedLoaded = $true
     }
     catch {
-        throw "Failed to load KNAT module source file '$($scriptFile.FullName)'. $($_.Exception.Message)"
+        $combinedLoaded = $false
+    }
+}
+if (-not $combinedLoaded) {
+    foreach ($scriptFile in $allScripts) {
+        try {
+            . $scriptFile.FullName
+        }
+        catch {
+            throw "Failed to load KNAT module source file '$($scriptFile.FullName)'. $($_.Exception.Message)"
+        }
     }
 }
 
@@ -117,6 +140,8 @@ $script:KNATPublicFunctions = @(
     'Save-KNATUpdateCatalogFile'
     'Get-KNATRsatStatus'
     'Install-KNATRsat'
+    'Remove-KNATUserProfile'
+    'Invoke-KNATPackageDeployment'
 )
 foreach ($functionName in $script:KNATPublicFunctions) {
     if (-not (Test-Path -LiteralPath "Function:\$functionName")) {

@@ -103,7 +103,7 @@ Version 0.23.0 adds the endpoint workspace: 4 new commands (73 exported), the `I
 
 Version 0.23.1 fixes what the first NIPR field test found (ConfigMgr over PowerShell remoting, the Tanium token on a normal account, automatic Active Directory domain) and adds the Quick fixes tile. It exports the same 73 commands. Validate cumulative self-tests (171 PASS messages), the 925-test Pester suite elevated and once more from a normal (not elevated) token, `Start-KNAT -Mode Gui -NoGuiShow` in both hosts, and the field test on NIPR. The manifest `FileList` gained `Private\Directory\Get-KNATAutomaticADDomain.ps1` and `Private\Endpoint\Invoke-KNATEndpointRemoteCommand.ps1`.
 
-Version 0.24.0 (in progress) adds the admin tools from the original feature plan and exports 86
+Version 0.24.0 (in progress) adds the admin tools from the original feature plan and exports 88
 commands. Validate the self-tests, the Pester suite in both hosts (elevated and with a normal
 token), `Start-KNAT -Mode Gui -NoGuiShow`, and on NIPR: uninstall, update install from the
 catalog, a script run on the target and locally, file copy, GPResult, and recovery keys.

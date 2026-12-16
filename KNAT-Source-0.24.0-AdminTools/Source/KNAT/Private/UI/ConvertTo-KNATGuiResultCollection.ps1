@@ -8,7 +8,7 @@ function ConvertTo-KNATGuiResultCollection {
     $collectionProperties = @(
         'Items', 'Memberships', 'Members', 'Comparisons',
         'Applications', 'Connections', 'Adapters', 'Sessions', 'Processes',
-        'Services', 'Printers', 'Jobs', 'Volumes', 'Events'
+        'Services', 'Printers', 'Jobs', 'Volumes', 'Events', 'Profiles'
     )
     foreach ($item in @($InputObject)) {
         if ($null -eq $item) {

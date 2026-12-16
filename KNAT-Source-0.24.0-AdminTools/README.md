@@ -32,7 +32,11 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
   the computer or on this PC), and copy a file to the computer.
 - **Endpoint > Software and updates**: uninstall a program silently; find an update in the
   Microsoft Update Catalog and install it, or install an .msu or .cab you already have.
-- **Endpoint > Inventory**: User profiles.
+- **Endpoint > Inventory**: User profiles. **Remote tools**: profile cleanup with your own
+  script (preview first). **Software and updates**: deploy a PSAppDeployToolkit package.
+- **Results**: one result shows as a list, several show key columns with a details panel;
+  sizes in GB, readable dates, Yes/No.
+- **Speed**: faster module load, and no blur or shadows without graphics acceleration.
 
 Everything that changes a computer needs an elevated admin account, asks first in the GUI,
 never restarts the computer, and writes one event to the KNAT log. Recovery keys and script

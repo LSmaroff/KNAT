@@ -136,7 +136,8 @@ Describe 'KNAT GUI responsive workspace' {
             $rows.Count | Should Be 1
             $rows[0].Name | Should Be 'PC01'
             $rows[0].Total | Should Be 3
-            ($rows[0].When -is [datetime]) | Should Be $true
+            # 0.24.0: dates are shown as local yyyy-MM-dd HH:mm text.
+            $rows[0].When | Should BeExactly '2026-12-01 00:00'
             $rows[0].PSObject.TypeNames[0] | Should Be 'KNAT.GuiDisplayRow'
 
             [object[]]$rows = & $script:RwModule { @(ConvertTo-KNATGuiDisplayRow -InputObject @('alpha', 'beta')) }
@@ -942,7 +943,45 @@ Describe 'KNAT GUI responsive workspace' {
                 $found = & $script:RwModule { param($n) [bool](Get-Command -Name $n -ErrorAction SilentlyContinue) } $name
                 $found | Should Be $true
             }
-            $exported.Count | Should Be 86
+            $exported.Count | Should Be 88
+        }
+    }
+}
+
+Describe 'KNAT 0.24.0 friendly result values and key columns' {
+    BeforeAll { $script:FvModule = Import-Module (Join-Path (Split-Path (Split-Path $PSScriptRoot -Parent) -Parent) 'Source\KNAT\KNAT.psd1') -Force -PassThru }
+    AfterAll { Remove-Module KNAT -Force -ErrorAction SilentlyContinue }
+
+    It 'shows sizes, dates, Yes/No and time spans in a readable form' {
+        & $script:FvModule {
+            (ConvertTo-KNATGuiFriendlyValue -Name 'TotalPhysicalMemoryBytes' -Value ([uint64]17179869184)) | Should BeExactly '16 GB'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'SizeBytes' -Value ([uint64]2000398934016)) | Should BeExactly '1.82 TB'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'EstimatedSizeKB' -Value 5120) | Should BeExactly '5 MB'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'FreeBytes' -Value 512) | Should BeExactly '512 bytes'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Count' -Value 17179869184) | Should Be 17179869184
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Enabled' -Value $true) | Should BeExactly 'Yes'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Loaded' -Value $false) | Should BeExactly 'No'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Uptime' -Value ([timespan]::FromMinutes(2950))) | Should BeExactly '2 d 1 h 10 min'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'TimeCreated' -Value ([datetime]'2026-12-01 08:02:09')) | Should BeExactly '2026-12-01 08:02:09'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Name' -Value 'Spooler') | Should BeExactly 'Spooler'
+        }
+    }
+    It 'turns property names into short labels' {
+        & $script:FvModule {
+            (ConvertTo-KNATGuiFriendlyLabel -Name 'TotalPhysicalMemoryBytes') | Should BeExactly 'Total physical memory'
+            (ConvertTo-KNATGuiFriendlyLabel -Name 'IPAddress') | Should BeExactly 'IP address'
+            (ConvertTo-KNATGuiFriendlyLabel -Name 'lastLogon') | Should BeExactly 'Last logon'
+            (ConvertTo-KNATGuiFriendlyLabel -Name 'OSVersion') | Should BeExactly 'OS version'
+        }
+    }
+    It 'picks the key columns: status first, no bookkeeping, no column that is the same everywhere' {
+        & $script:FvModule {
+            $rows = @(
+                [pscustomobject]@{ SchemaVersion = '1.0'; ComputerName = 'PC01'; Name = 'A'; Version = '1'; Description = 'long'; Status = 'OK'; Sid = 'S-1'; Empty = $null; Publisher = 'X' },
+                [pscustomobject]@{ SchemaVersion = '1.0'; ComputerName = 'PC01'; Name = 'B'; Version = '2'; Description = 'long'; Status = 'Failed'; Sid = 'S-2'; Empty = $null; Publisher = 'Y' }
+            )
+            (@(Get-KNATGuiKeyColumn -Rows $rows -StatusColumn 'Status') -join ',') | Should BeExactly 'Status,Name,Version,Publisher'
+            (@(Get-KNATGuiKeyColumn -Rows $rows -MaximumColumns 2) -join ',') | Should BeExactly 'Name,Version'
         }
     }
 }

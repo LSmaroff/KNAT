@@ -154,3 +154,28 @@ Describe 'KNAT application lifecycle' {
         }
     }
 }
+
+Describe 'KNAT 0.24.0 module loading' {
+    AfterAll {
+        $env:KNAT_MODULE_LOAD = $null
+        Remove-Module KNAT -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'loads the same commands combined and file by file, and keeps every source file to function definitions' {
+        $env:KNAT_MODULE_LOAD = $null
+        $combined = @((Import-Module $moduleManifest -Force -PassThru).ExportedFunctions.Keys | Sort-Object)
+        $env:KNAT_MODULE_LOAD = 'PerFile'
+        $perFile = @((Import-Module $moduleManifest -Force -PassThru).ExportedFunctions.Keys | Sort-Object)
+        $env:KNAT_MODULE_LOAD = $null
+        $combined.Count | Should Be 88
+        ($combined -join ',') | Should BeExactly ($perFile -join ',')
+        $moduleRoot = Join-Path $sourceRoot 'Source\KNAT'
+        foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $moduleRoot 'Private'), (Join-Path $moduleRoot 'Public') -Filter '*.ps1' -File -Recurse)) {
+            $tokens = $null; $errors = $null
+            $ast = [System.Management.Automation.Language.Parser]::ParseFile($file.FullName, [ref]$tokens, [ref]$errors)
+            @($ast.UsingStatements).Count | Should Be 0
+            $topLevel = @($ast.EndBlock.Statements | Where-Object { $_ -isnot [System.Management.Automation.Language.FunctionDefinitionAst] })
+            if ($topLevel.Count -gt 0) { throw "$($file.Name) has code outside a function." }
+        }
+    }
+}

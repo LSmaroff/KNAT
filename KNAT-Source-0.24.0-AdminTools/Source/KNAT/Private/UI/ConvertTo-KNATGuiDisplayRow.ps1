@@ -45,8 +45,14 @@ function ConvertTo-KNATGuiDisplayRow {
         }
     }
     $formatValue = {
-        param([AllowNull()][object]$Value)
+        param([AllowNull()][object]$Value, [AllowNull()][string]$Name)
         if ($null -eq $Value) { return $null }
+        # 0.24.0: sizes, dates, Yes/No, and time spans are shown in a readable form. Only
+        # single values are converted (a returned array would be unrolled).
+        if ($Value -isnot [string] -and (& $isScalar $Value)) {
+            $Value = ConvertTo-KNATGuiFriendlyValue -Name $Name -Value $Value
+            if ($null -eq $Value) { return $null }
+        }
         if ($Value -is [string]) { return (& $shorten $Value $MaximumTextLength) }
         if (& $isScalar $Value) { return $Value }
         if ($Value -is [byte[]]) { return ('byte[{0}]' -f $Value.Length) }
@@ -116,7 +122,7 @@ function ConvertTo-KNATGuiDisplayRow {
     foreach ($values in $sourceRows) {
         $row = [ordered]@{}
         foreach ($name in $columns) {
-            $row[$name] = if ($values.Contains($name)) { & $formatValue $values[$name] } else { $null }
+            $row[$name] = if ($values.Contains($name)) { & $formatValue $values[$name] $name } else { $null }
         }
         $displayRow = [pscustomobject]$row
         $displayRow.PSObject.TypeNames.Insert(0, 'KNAT.GuiDisplayRow')

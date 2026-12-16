@@ -130,3 +130,11 @@ The Tanium tab ships as "Tanium (Parked)", disabled, with the pause icon. When `
 - **Live question**: computers (at most 25) and a sensor from `Tanium.api.liveQuestion.sensorAllowList`. Disabled unless `Tanium.api.allowLiveQuestions` is true.
 
 The token leaves the password box only as a SecureString copy for one background action, which disposes it. It is never logged, shown, put in Session History, recent targets, the command list, or the configuration, and a token that Tanium rejects is cleared from the box. Reads and the answer wait can be cancelled; Ask Live Question, saving, and forgetting the token cannot. Cancelling the wait stops KNAT from reading answers; the question continues on the Tanium Server until it expires. Enter runs Look Up Endpoints, Installed Applications, or List Groups from their fields; the command list holds the read actions only. `Documentation\TANIUM-GATEWAY.md` is the design of record and the operator guide.
+
+- **Results (0.24.0).** One result: the details list only (`ResultDetailPanel`, full width).
+  Several: the key columns from `Get-KNATGuiKeyColumn` (status first, no bookkeeping or repeated
+  columns, at most six) and the details of the selected row; **All columns** shows every column.
+  Values are formatted for reading by `ConvertTo-KNATGuiFriendlyValue`.
+- **Reduced effects (0.24.0).** With render tier below 2 or in a Remote Desktop session the
+  window drops `PanelShadowEffect`, `DeepShadowEffect`, `PrimaryGlowEffect`, and the glow brush.
+  `KNAT_VISUAL_EFFECTS=Full` or `Reduced` overrides.

@@ -297,11 +297,13 @@ log.
 | `Install-KNATUpdatePackage` | Copies an .msu or .cab and runs wusa or dism | PowerShell remoting |
 | `Find-KNATUpdateCatalog`, `Save-KNATUpdateCatalogFile` | Search and download from the Microsoft Update Catalog | HTTPS from this PC (`Invoke-KNATUpdateCatalogRequest`, `Save-KNATDownload`) |
 | `Get-KNATScriptCatalog`, `Invoke-KNATScript` | Lists a script folder (parsed, never run); runs a script on the computer or on this PC | PowerShell remoting, or a local process (`Invoke-KNATLocalScript`) |
+| `Remove-KNATUserProfile` | Runs the shipped `Tools\Remove-InactiveUserProfiles.ps1` (`-WhatIf` with `-Preview`) and reads its log back | PowerShell remoting |
+| `Invoke-KNATPackageDeployment` | Copies a PSAppDeployToolkit folder and runs it as SYSTEM through a temporary scheduled task | PowerShell remoting |
 | `Copy-KNATFileToComputer` | Copies a file into a folder on one or more computers and compares SHA-256 | PowerShell remoting |
 
 `Invoke-KNATRemoteSessionOperation` is the only code that opens a remoting session for these
 commands. Its operations are fixed script blocks (UninstallSoftware, InstallUpdatePackage,
-RunScript, CopyFile); values arrive as arguments. Staged files go to a new
+RunScript, CopyFile, RemoveUserProfiles, DeployPackage); values arrive as arguments. Staged files go to a new
 `Windows\Temp\KNAT-<id>` folder on the target, which is removed afterwards. A script run on the
 target cannot reach network shares with your credentials (the second hop).
 
