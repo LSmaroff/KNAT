@@ -2179,7 +2179,9 @@
                       <Button x:Name="EndpointSoftwareTileButton" Style="{StaticResource Tile}" Tag="{StaticResource IconCube}"
                               Content="Soft_ware and updates" AutomationProperties.HelpText="Software, updates, restarts"/>
                     </UniformGrid>
-                    <UniformGrid Columns="4">
+                    <UniformGrid Columns="5">
+                      <Button x:Name="EndpointToolsTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconTerminal}"
+                              Content="Re_mote tools" AutomationProperties.HelpText="RDP, consoles, C$, GPResult, BitLocker"/>
                       <Button x:Name="EndpointInventoryTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconList}"
                               Content="_Inventory" AutomationProperties.HelpText="Hardware, network, sessions, events"/>
                       <Button x:Name="EndpointHealthTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconHeart}"
@@ -2209,6 +2211,64 @@
                     </WrapPanel>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
                                Text="These run straight away and do not interrupt the user. Each one is recorded in Operations. More fixes are under Policy and client refresh, Services, and Processes and printing."/>
+                  </StackPanel>
+
+                  <!-- Remote tools: Windows tools pointed at the computer, the GPResult report and BitLocker recovery keys -->
+                  <StackPanel x:Name="EndpointToolsView" Visibility="Collapsed">
+                    <WrapPanel>
+                      <Button x:Name="EndpointRdpButton" Content="Remote _Desktop" Margin="0,0,8,8"
+                              ToolTip="Opens Remote Desktop (mstsc) to the computer."/>
+                      <Button x:Name="EndpointCompMgmtButton" Content="Computer _Management" Margin="0,0,8,8"
+                              ToolTip="Opens Computer Management connected to the computer."/>
+                      <Button x:Name="EndpointEventViewerButton" Content="Event _Viewer" Margin="0,0,8,8"
+                              ToolTip="Opens Event Viewer connected to the computer."/>
+                      <Button x:Name="EndpointServicesConsoleButton" Content="Services c_onsole" Margin="0,0,8,8"
+                              ToolTip="Opens the Services console connected to the computer."/>
+                      <Button x:Name="EndpointAdminShareButton" Content="Open C$ _share" Margin="0,0,8,8"
+                              ToolTip="Opens the computer's C$ administrative share in File Explorer."/>
+                    </WrapPanel>
+                    <WrapPanel>
+                      <Button x:Name="EndpointGpResultButton" Content="Group Policy _report" Margin="0,0,8,8"
+                              ToolTip="Saves a GPResult HTML report of the computer's policy under Documents\KNAT\Reports\GroupPolicy and opens it."/>
+                      <Button x:Name="EndpointBitLockerKeyButton" Content="BitLocker recovery _key" Margin="0,0,8,8"
+                              ToolTip="Shows the computer's BitLocker recovery passwords. They are not saved or logged."/>
+                    </WrapPanel>
+                    <TextBlock Text="Your scripts" Style="{StaticResource FieldLabel}" Margin="0,8,0,4"/>
+                    <Grid>
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                      </Grid.RowDefinitions>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBox x:Name="EndpointScriptFolderTextBox" Grid.Row="0" Grid.Column="0" Margin="0,0,8,8"
+                               AutomationProperties.Name="Script folder"
+                               ToolTip="The folder with your .ps1 scripts, for example a folder on the share drive. KNAT remembers it."/>
+                      <Button x:Name="EndpointScriptBrowseButton" Grid.Row="0" Grid.Column="1" Content="_Browse..." Margin="0,0,8,8"/>
+                      <Button x:Name="EndpointScriptListButton" Grid.Row="0" Grid.Column="2" Content="List scr_ipts" Margin="0,0,8,8"
+                              ToolTip="Lists the scripts in the folder, here and in the results. Scripts are read, not run."/>
+                      <ComboBox x:Name="EndpointScriptComboBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,8" DisplayMemberPath="Label"
+                                AutomationProperties.Name="Script to run"/>
+                      <ComboBox x:Name="EndpointScriptRunOnComboBox" Grid.Row="1" Grid.Column="1" Grid.ColumnSpan="2" SelectedIndex="0" Margin="0,0,8,8"
+                                AutomationProperties.Name="Run the script on">
+                        <ComboBoxItem Content="Run on the computer" Tag="Target"/>
+                        <ComboBoxItem Content="Run on this PC" Tag="Local"/>
+                      </ComboBox>
+                      <Button x:Name="EndpointScriptRunButton" Grid.Row="1" Grid.Column="3" Content="Run scrip_t" Margin="0,0,0,8"
+                              ToolTip="Runs the selected script and shows its output. Asks first."/>
+                      <TextBox x:Name="EndpointCopyDestinationTextBox" Grid.Row="2" Grid.Column="0" Margin="0,0,8,0" Text="C:\Users\Public\Desktop"
+                               AutomationProperties.Name="Copy destination folder on the computer"
+                               ToolTip="The folder on the computer to copy a file into."/>
+                      <Button x:Name="EndpointCopyFileButton" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Content="Copy _a file here..." Margin="0,0,8,0"
+                              ToolTip="Copies a file from this PC to the folder on the computer and checks it."/>
+                    </Grid>
+                    <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
+                               Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept."/>
                   </StackPanel>
 
                   <!-- Restart / log off -->
@@ -2276,7 +2336,7 @@
                                Text="These run straight away and do not interrupt the user. Each one is recorded in Operations."/>
                   </StackPanel>
 
-                  <!-- Software and updates (read-only in this build) -->
+                  <!-- Software and updates -->
                   <StackPanel x:Name="EndpointSoftwareView" Visibility="Collapsed">
                     <WrapPanel>
                       <Button x:Name="EndpointSoftwareListButton" Content="Installed _software" Margin="0,0,8,8"/>
@@ -2286,8 +2346,39 @@
                       <Button x:Name="EndpointUpdateEventsButton" Content="Update events" Margin="0,0,8,8"
                               ToolTip="Windows Update events from the last 7 days."/>
                     </WrapPanel>
+                    <Grid Margin="0,4,0,0">
+                      <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
+                      </Grid.RowDefinitions>
+                      <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" MinWidth="220"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                        <ColumnDefinition Width="Auto"/>
+                      </Grid.ColumnDefinitions>
+                      <TextBlock Grid.Row="0" Grid.Column="0" Text="Program to uninstall (exact name or product code)" Style="{StaticResource FieldLabel}"/>
+                      <TextBox x:Name="EndpointUninstallNameTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0"
+                               AutomationProperties.Name="Program to uninstall"
+                               ToolTip="The exact display name from Installed software, or its product code such as {12345678-...}. You can also select the program in the results first."/>
+                      <Button x:Name="EndpointUninstallButton" Grid.Row="1" Grid.Column="1" Content="U_ninstall" Margin="0,0,8,0"
+                              ToolTip="Removes the program silently: Windows Installer programs with msiexec, others with their own silent uninstall command. Asks first."/>
+                      <TextBlock Grid.Row="2" Grid.Column="0" Text="Update (KB number)" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                      <TextBox x:Name="EndpointKbTextBox" Grid.Row="3" Grid.Column="0" Margin="0,0,8,0" FontFamily="{StaticResource MonoFont}"
+                               AutomationProperties.Name="KB number" ToolTip="For example KB5034441."/>
+                      <Button x:Name="EndpointKbSearchButton" Grid.Row="3" Grid.Column="1" Content="_Find in catalog" Margin="0,0,8,0"
+                              ToolTip="Searches the Microsoft Update Catalog. Select the right update in the results, then Install selected."/>
+                      <Button x:Name="EndpointKbInstallSelectedButton" Grid.Row="3" Grid.Column="2" Content="Install selecte_d" Margin="0,0,8,0"
+                              ToolTip="Downloads the catalog update selected in the results to Documents\KNAT\Updates and installs it on the computer."/>
+                      <Button x:Name="EndpointKbInstallFileButton" Grid.Row="3" Grid.Column="3" Content="Install _package file..." Margin="0"
+                              ToolTip="Installs an .msu or .cab file that is already on this PC."/>
+                      <ContentControl Grid.Row="4" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                    </Grid>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
-                               Text="Read-only. Installing an update, uninstalling software and deploying software come in a later build."/>
+                               Text="Uninstall and update installs run silently and never restart the computer; the result says when a restart is needed. Each one asks first and is written to the KNAT log."/>
                   </StackPanel>
 
                   <!-- Inventory -->
@@ -2321,6 +2412,7 @@
                       <ComboBoxItem Content="Hardware" Tag="Hardware"/>
                       <ComboBoxItem Content="Network adapters" Tag="Network"/>
                       <ComboBoxItem Content="Interactive sessions" Tag="Session"/>
+                      <ComboBoxItem Content="User profiles" Tag="UserProfile"/>
                       <ComboBoxItem Content="Pending restart evidence" Tag="PendingRestart"/>
                       <ComboBoxItem Content="Installed software" Tag="InstalledSoftware"/>
                       <ComboBoxItem Content="Processes" Tag="Process"/>
@@ -2537,6 +2629,9 @@
                           <RowDefinition Height="Auto"/>
                           <RowDefinition Height="Auto"/>
                           <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
+                          <RowDefinition Height="Auto"/>
                         </Grid.RowDefinitions>
                         <Grid.ColumnDefinitions>
                           <ColumnDefinition Width="172"/>
@@ -2545,42 +2640,114 @@
                           <ColumnDefinition Width="104"/>
                           <ColumnDefinition Width="Auto"/>
                         </Grid.ColumnDefinitions>
-                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Object type" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Grid.Row="0" Grid.Column="1" Text="Name query" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Grid.Row="0" Grid.Column="2" Text="Match mode" Style="{StaticResource FieldLabel}"/>
-                        <TextBlock Grid.Row="0" Grid.Column="3" Text="Limit" Style="{StaticResource FieldLabel}"/>
-                        <ComboBox x:Name="DirectoryObjectTypeComboBox" Grid.Row="1" Grid.Column="0" SelectedIndex="0" Margin="0,0,8,0"
+                        <TextBlock Grid.Row="0" Grid.Column="0" Text="Domain" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="DirectoryDomainComboBox" Grid.Row="1" Grid.Column="0" Grid.ColumnSpan="2" Margin="0,0,8,12"
+                                  DisplayMemberPath="Label" AutomationProperties.Name="Active Directory domain"
+                                  ToolTip="Domain to search. Add other domains in the settings under ActiveDirectory.domainProfiles. AD Tools and AD Reports use the same domain."/>
+                        <TextBlock Grid.Row="2" Grid.Column="0" Text="Object type" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="1" Text="Name query" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="2" Text="Match mode" Style="{StaticResource FieldLabel}"/>
+                        <TextBlock Grid.Row="2" Grid.Column="3" Text="Limit" Style="{StaticResource FieldLabel}"/>
+                        <ComboBox x:Name="DirectoryObjectTypeComboBox" Grid.Row="3" Grid.Column="0" SelectedIndex="0" Margin="0,0,8,0"
                                   AutomationProperties.Name="Directory object type">
                           <ComboBoxItem Content="User" Tag="User"/>
                           <ComboBoxItem Content="Computer" Tag="Computer"/>
                           <ComboBoxItem Content="Group" Tag="Group"/>
+                          <ComboBoxItem Content="Org mailbox" Tag="OrganizationalMailbox"/>
                         </ComboBox>
-                        <TextBox x:Name="DirectoryQueryTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"
+                        <TextBox x:Name="DirectoryQueryTextBox" Grid.Row="3" Grid.Column="1" Margin="0,0,8,0"
                                  AutomationProperties.Name="Directory name query"
-                                 ToolTip="Required bounded name or display-name query. Press Enter to search."/>
-                        <ComboBox x:Name="DirectoryMatchModeComboBox" Grid.Row="1" Grid.Column="2" SelectedIndex="0" Margin="0,0,8,0"
+                                 ToolTip="Display name for users and org mailboxes, name for computers and groups. Press Enter to search."/>
+                        <ComboBox x:Name="DirectoryMatchModeComboBox" Grid.Row="3" Grid.Column="2" SelectedIndex="0" Margin="0,0,8,0"
                                   AutomationProperties.Name="Directory match mode">
                           <ComboBoxItem Content="Starts with" Tag="StartsWith"/>
                           <ComboBoxItem Content="Exact" Tag="Exact"/>
                           <ComboBoxItem Content="Contains" Tag="Contains"/>
                         </ComboBox>
-                        <ComboBox x:Name="DirectoryResultLimitComboBox" Grid.Row="1" Grid.Column="3" SelectedIndex="1" Margin="0,0,8,0"
+                        <ComboBox x:Name="DirectoryResultLimitComboBox" Grid.Row="3" Grid.Column="3" SelectedIndex="1" Margin="0,0,8,0"
                                   AutomationProperties.Name="Directory search result limit">
                           <ComboBoxItem Content="25" Tag="25"/>
                           <ComboBoxItem Content="50" Tag="50"/>
                           <ComboBoxItem Content="100" Tag="100"/>
                         </ComboBox>
-                        <Button x:Name="DirectorySearchButton" Grid.Row="1" Grid.Column="4" Margin="0" Style="{DynamicResource PrimaryButton}"
+                        <Button x:Name="DirectorySearchButton" Grid.Row="3" Grid.Column="4" Margin="0" Style="{DynamicResource PrimaryButton}"
                                 AutomationProperties.Name="Search">
                           <StackPanel Orientation="Horizontal">
                             <Path Style="{StaticResource Icon}" Data="{StaticResource IconSearch}" Margin="0,0,8,0"/>
                             <AccessText Text="_Search" VerticalAlignment="Center"/>
                           </StackPanel>
                         </Button>
-                        <ContentControl Grid.Row="2" Grid.ColumnSpan="5" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                        <Grid x:Name="DirectoryUserCriteriaGrid" Grid.Row="4" Grid.ColumnSpan="5" Margin="0,12,0,0">
+                          <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                          </Grid.RowDefinitions>
+                          <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="*"/>
+                            <ColumnDefinition Width="140"/>
+                          </Grid.ColumnDefinitions>
+                          <TextBlock Grid.Row="0" Grid.Column="0" Text="DoD ID" Style="{StaticResource FieldLabel}"/>
+                          <TextBlock Grid.Row="0" Grid.Column="1" Text="First name" Style="{StaticResource FieldLabel}"/>
+                          <TextBlock Grid.Row="0" Grid.Column="2" Text="Last name" Style="{StaticResource FieldLabel}"/>
+                          <TextBlock Grid.Row="0" Grid.Column="3" Text="Organization" Style="{StaticResource FieldLabel}"/>
+                          <TextBlock Grid.Row="0" Grid.Column="4" Text="Rank" Style="{StaticResource FieldLabel}"/>
+                          <TextBox x:Name="DirectoryDodIdTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" FontFamily="{StaticResource MonoFont}"
+                                   AutomationProperties.Name="DoD ID" ToolTip="Account name (DoD ID). Starts with what you type."/>
+                          <TextBox x:Name="DirectoryGivenNameTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0"
+                                   AutomationProperties.Name="First name"/>
+                          <TextBox x:Name="DirectorySurnameTextBox" Grid.Row="1" Grid.Column="2" Margin="0,0,8,0"
+                                   AutomationProperties.Name="Last name"/>
+                          <TextBox x:Name="DirectoryOrganizationTextBox" Grid.Row="1" Grid.Column="3" Margin="0,0,8,0"
+                                   AutomationProperties.Name="Organization" ToolTip="Organization, for example the squadron."/>
+                          <ComboBox x:Name="DirectoryRankComboBox" Grid.Row="1" Grid.Column="4" SelectedIndex="0"
+                                    AutomationProperties.Name="Rank">
+                            <ComboBoxItem Content="Any rank" Tag=""/>
+                            <ComboBoxItem Content="AB" Tag="AB"/>
+                            <ComboBoxItem Content="Amn" Tag="Amn"/>
+                            <ComboBoxItem Content="A1C" Tag="A1C"/>
+                            <ComboBoxItem Content="SrA" Tag="SrA"/>
+                            <ComboBoxItem Content="SSgt" Tag="SSgt"/>
+                            <ComboBoxItem Content="TSgt" Tag="TSgt"/>
+                            <ComboBoxItem Content="MSgt" Tag="MSgt"/>
+                            <ComboBoxItem Content="SMSgt" Tag="SMSgt"/>
+                            <ComboBoxItem Content="CMSgt" Tag="CMSgt"/>
+                            <ComboBoxItem Content="2d Lt" Tag="2d Lt"/>
+                            <ComboBoxItem Content="1st Lt" Tag="1st Lt"/>
+                            <ComboBoxItem Content="Capt" Tag="Capt"/>
+                            <ComboBoxItem Content="Maj" Tag="Maj"/>
+                            <ComboBoxItem Content="Lt Col" Tag="Lt Col"/>
+                            <ComboBoxItem Content="Col" Tag="Col"/>
+                            <ComboBoxItem Content="Brig Gen" Tag="Brig Gen"/>
+                            <ComboBoxItem Content="Maj Gen" Tag="Maj Gen"/>
+                            <ComboBoxItem Content="Lt Gen" Tag="Lt Gen"/>
+                            <ComboBoxItem Content="Gen" Tag="Gen"/>
+                            <ComboBoxItem Content="CTR" Tag="CTR"/>
+                            <ComboBoxItem Content="CIV" Tag="CIV"/>
+                            <ComboBoxItem Content="GS" Tag="GS"/>
+                            <ComboBoxItem Content="GG" Tag="GG"/>
+                            <ComboBoxItem Content="WG" Tag="WG"/>
+                            <ComboBoxItem Content="Admin account" Tag="Resource"/>
+                          </ComboBox>
+                        </Grid>
+                        <StackPanel x:Name="DirectoryGroupCriteriaPanel" Grid.Row="4" Grid.ColumnSpan="5" Margin="0,12,0,0" Visibility="Collapsed">
+                          <TextBlock Text="Group type" Style="{StaticResource FieldLabel}"/>
+                          <ComboBox x:Name="DirectoryGroupCategoryComboBox" Width="172" HorizontalAlignment="Left" SelectedIndex="0"
+                                    AutomationProperties.Name="Group type">
+                            <ComboBoxItem Content="All groups" Tag="Any"/>
+                            <ComboBoxItem Content="Security" Tag="Security"/>
+                            <ComboBoxItem Content="Distribution" Tag="Distribution"/>
+                          </ComboBox>
+                        </StackPanel>
+                        <CheckBox x:Name="DirectoryResolveIPCheckBox" Grid.Row="4" Grid.ColumnSpan="5" Margin="0,12,0,0" MinHeight="28"
+                                  Content="Look up IP addresses" Visibility="Collapsed"
+                                  ToolTip="Adds each computer's IPv4 address from DNS to the results."/>
+                        <ContentControl Grid.Row="5" Grid.ColumnSpan="5" Style="{StaticResource FieldError}" Tag="FieldError"/>
                       </Grid>
                       <TextBlock Style="{StaticResource HintText}"
-                                 Text="Directory searches are bounded and read-only. User queries search display name; computer and group queries search name."/>
+                                 Text="Directory searches are bounded and read-only. For users, fill in the name query or any of the fields below it; every field you fill in must match."/>
                     </StackPanel>
                   </Grid>
                 </ScrollViewer>
@@ -3325,6 +3492,15 @@
                         <AccessText Text="Run _Diagnostics" VerticalAlignment="Center"/>
                       </StackPanel>
                     </Button>
+                    <ContentControl Style="{StaticResource SectionRule}" Margin="0,20,0,10" Content="RSAT on this PC"/>
+                    <TextBlock Style="{StaticResource BodyMuted}" TextWrapping="Wrap"
+                               Text="Remote Server Administration Tools (Active Directory, Group Policy, DNS, DHCP, BitLocker recovery). KNAT works without them; installing needs KNAT run as administrator."/>
+                    <WrapPanel Margin="0,12,0,0">
+                      <Button x:Name="RsatStatusButton" Content="Check RS_AT" Margin="0,0,8,0"
+                              ToolTip="Lists the RSAT tools and whether each is installed. Read-only."/>
+                      <Button x:Name="RsatInstallButton" Content="_Install recommended RSAT" Margin="0"
+                              ToolTip="Adds the recommended RSAT tools that are missing. Windows downloads them, or uses RSAT.featureSource."/>
+                    </WrapPanel>
                   </StackPanel>
                   <StackPanel Grid.Row="0" Grid.Column="2">
                     <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10">

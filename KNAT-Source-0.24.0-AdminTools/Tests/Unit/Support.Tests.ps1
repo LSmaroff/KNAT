@@ -291,3 +291,44 @@ Describe 'KNAT diagnostics and support bundles' {
         }
     }
 }
+
+Describe 'KNAT 0.24.0 RSAT status and install (mocked)' {
+    BeforeAll {
+        $supportManifest = Join-Path -Path (Split-Path -Path (Split-Path -Path $PSScriptRoot -Parent) -Parent) -ChildPath 'Source\KNAT\KNAT.psd1'
+        Import-Module $supportManifest -Force
+    }
+    AfterAll { Remove-Module KNAT -Force -ErrorAction SilentlyContinue }
+
+    Mock -ModuleName KNAT Get-KNATWindowsCapability {
+        @(
+            [pscustomobject]@{ Name = 'Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0'; DisplayName = 'RSAT: AD DS'; State = 'NotPresent' },
+            [pscustomobject]@{ Name = 'Rsat.GroupPolicy.Management.Tools~~~~0.0.1.0'; DisplayName = 'RSAT: Group Policy'; State = 'Installed' },
+            [pscustomobject]@{ Name = 'Rsat.WSUS.Tools~~~~0.0.1.0'; DisplayName = 'RSAT: WSUS'; State = 'NotPresent' },
+            [pscustomobject]@{ Name = 'Language.Basic~~~en-US~0.0.1.0'; DisplayName = 'English'; State = 'Installed' }
+        )
+    }
+    Mock -ModuleName KNAT Add-KNATWindowsCapability { [pscustomobject]@{ RestartNeeded = $false } }
+    Mock -ModuleName KNAT Get-KNATIdentityContext { [pscustomobject]@{ IsElevated = $true } }
+
+    It 'lists only RSAT capabilities and marks the recommended ones' {
+        $status = @(Get-KNATRsatStatus)
+        $status.Count | Should Be 3
+        ($status | Where-Object { $_.ShortName -eq 'Rsat.ActiveDirectory.DS-LDS.Tools' }).Recommended | Should Be $true
+        ($status | Where-Object { $_.ShortName -eq 'Rsat.WSUS.Tools' }).Recommended | Should Be $false
+    }
+    It 'installs only the missing recommended tools, with the configured source' {
+        $configuration = [pscustomobject]@{ RSAT = [pscustomobject]@{ allowInstall = $true; featureSource = '\\server\fod' } }
+        $results = @(Install-KNATRsat -Configuration $configuration -LogPath (Join-Path $TestDrive 'rsat.jsonl') -Confirm:$false)
+        $results.Count | Should Be 1
+        $results[0].Name | Should BeExactly 'Rsat.ActiveDirectory.DS-LDS.Tools'
+        Assert-MockCalled -ModuleName KNAT Add-KNATWindowsCapability -Times 1 -Exactly -ParameterFilter { $Name -eq 'Rsat.ActiveDirectory.DS-LDS.Tools~~~~0.0.1.0' -and $Source -eq '\\server\fod' }
+    }
+    It 'refuses when the setting is off or KNAT is not elevated' {
+        $off = [pscustomobject]@{ RSAT = [pscustomobject]@{ allowInstall = $false; featureSource = '' } }
+        { Install-KNATRsat -Configuration $off -Confirm:$false } | Should Throw 'RSAT.allowInstall'
+        Mock -ModuleName KNAT Get-KNATIdentityContext { [pscustomobject]@{ IsElevated = $false } }
+        $on = [pscustomobject]@{ RSAT = [pscustomobject]@{ allowInstall = $true; featureSource = '' } }
+        { Install-KNATRsat -Configuration $on -Confirm:$false } | Should Throw 'administrator'
+        Assert-MockCalled -ModuleName KNAT Add-KNATWindowsCapability -Times 0 -Exactly -Scope It
+    }
+}

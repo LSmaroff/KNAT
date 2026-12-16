@@ -280,6 +280,31 @@ it is checked a second time against letters, digits, hyphens, and dots, and it i
 single quotes. `Enter-PSSession` itself needs PowerShell remoting on the endpoint; KNAT only
 opens the window.
 
+## 0.24.0 admin commands
+
+These commands are separate from `Invoke-KNATEndpointAction`. Each one needs an elevated
+session of an administrative account, supports `-WhatIf` and `-Confirm` where it changes a
+computer, never restarts the computer, and writes one `ToolInvoked` event to the application
+log.
+
+| Command | What it does | Transport |
+|---|---|---|
+| `Start-KNATRemoteTool -Tool RemoteDesktop\|ComputerManagement\|EventViewer\|Services\|AdminShare` | Opens the Windows tool pointed at the computer | Local process (`Start-KNATConsoleProcess`) |
+| `Export-KNATGroupPolicyReport` | `gpresult /s <computer> /scope computer /h <file>` (or `/scope user /user`) | Local gpresult.exe (`Invoke-KNATGpResult`) |
+| `Get-KNATBitLockerRecoveryKey` | Recovery passwords of `Win32_EncryptableVolume`; returned only, never stored or logged | CIM (`Invoke-KNATCimReadMethod`) |
+| `Get-KNATUserProfile` | `Win32_UserProfile` inventory | CIM |
+| `Uninstall-KNATSoftware` | Exactly one Uninstall-key entry by exact name or product code; msiexec /x or QuietUninstallString | PowerShell remoting |
+| `Install-KNATUpdatePackage` | Copies an .msu or .cab and runs wusa or dism | PowerShell remoting |
+| `Find-KNATUpdateCatalog`, `Save-KNATUpdateCatalogFile` | Search and download from the Microsoft Update Catalog | HTTPS from this PC (`Invoke-KNATUpdateCatalogRequest`, `Save-KNATDownload`) |
+| `Get-KNATScriptCatalog`, `Invoke-KNATScript` | Lists a script folder (parsed, never run); runs a script on the computer or on this PC | PowerShell remoting, or a local process (`Invoke-KNATLocalScript`) |
+| `Copy-KNATFileToComputer` | Copies a file into a folder on one or more computers and compares SHA-256 | PowerShell remoting |
+
+`Invoke-KNATRemoteSessionOperation` is the only code that opens a remoting session for these
+commands. Its operations are fixed script blocks (UninstallSoftware, InstallUpdatePackage,
+RunScript, CopyFile); values arrive as arguments. Staged files go to a new
+`Windows\Temp\KNAT-<id>` folder on the target, which is removed afterwards. A script run on the
+target cannot reach network shares with your credentials (the second hop).
+
 ## Rules for changing this code
 
 - Every CIM call that changes an endpoint goes through `Invoke-KNATEndpointCimMethod`

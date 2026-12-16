@@ -908,3 +908,87 @@ Describe 'KNAT Active Directory search foundation' {
         }
     }
 }
+
+Describe 'KNAT 0.24.0 Active Directory search additions' {
+    BeforeAll { $script:Module = Import-Module $moduleManifest -Force -PassThru }
+    AfterAll { Remove-Module KNAT -Force -ErrorAction SilentlyContinue }
+
+    $withProfiles = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{
+            defaultDomainProfile = ''; defaultProvider = 'Auto'; defaultResultLimit = 100; maximumResultLimit = 500
+            serverTimeLimitSeconds = 20; clientTimeoutSeconds = 30
+            domainProfiles = @(
+                [ordered]@{ name = 'Other'; domain = 'other.example.mil'; searchBase = 'DC=other,DC=example,DC=mil'; enabled = $true },
+                [ordered]@{ name = 'Off'; domain = 'off.example.mil'; searchBase = 'DC=off,DC=example,DC=mil'; enabled = $false }) } }
+
+    It 'returns the automatic profile when it is asked for by name, even with profiles configured' {
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'corp.example.test' }
+        $domainProfile = & $script:Module { param($c) Get-KNATADDomainProfile -Name 'Automatic' -Configuration $c } $withProfiles
+        $domainProfile.Name | Should BeExactly 'Automatic'
+        $domainProfile.SearchBase | Should BeExactly 'DC=corp,DC=example,DC=test'
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { $null }
+        { & $script:Module { param($c) Get-KNATADDomainProfile -Name 'Automatic' -Configuration $c } $withProfiles } | Should Throw 'not in a domain'
+    }
+    It 'lists this computer''s domain and the enabled profiles for the domain picker' {
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'Corp.Example.Test.' }
+        $choices = @(& $script:Module { param($c) Get-KNATADDomainChoice -Configuration $c } $withProfiles)
+        $choices.Count | Should Be 2
+        $choices[0].Name | Should BeExactly 'Automatic'
+        $choices[0].Label | Should BeExactly 'corp.example.test (this computer)'
+        $choices[0].IsDefault | Should Be $true
+        $choices[1].Name | Should BeExactly 'Other'
+        $choices[1].Label | Should BeExactly 'Other (other.example.mil)'
+        $choices[1].IsDefault | Should Be $false
+    }
+    It 'selects the configured default domain profile and works outside a domain' {
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { $null }
+        $configuration = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{
+                defaultDomainProfile = 'Other'; domainProfiles = $withProfiles.ActiveDirectory.domainProfiles } }
+        $choices = @(& $script:Module { param($c) Get-KNATADDomainChoice -Configuration $c } $configuration)
+        $choices.Count | Should Be 1
+        $choices[0].Name | Should BeExactly 'Other'
+        $choices[0].IsDefault | Should Be $true
+        $empty = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{ defaultDomainProfile = ''; domainProfiles = @() } }
+        @(& $script:Module { param($c) Get-KNATADDomainChoice -Configuration $c } $empty).Count | Should Be 0
+    }
+    It 'searches users by rank with an exact match and by DoD ID alone' {
+        $filter = & $script:Module { New-KNATADUserFilter -Rank 'Lt Col' -MatchMode Contains }
+        $filter.Contains('(personalTitle=Lt Col)') | Should Be $true
+        $filter = & $script:Module { New-KNATADUserFilter -SamAccountName '1234' }
+        $filter.Contains('(sAMAccountName=1234*)') | Should Be $true
+        { & $script:Module { New-KNATADUserFilter -Rank ' ' } } | Should Throw 'Enter at least one user search criterion.'
+    }
+    It 'adds IP addresses to computer results only when asked' {
+        Mock -ModuleName KNAT Get-KNATADDomainProfile { [pscustomobject]@{ Name = 'Test'; Domain = 'example.mil' } }
+        Mock -ModuleName KNAT Invoke-KNATADSearch {
+            [pscustomobject]@{ Items = @(
+                    [pscustomobject]@{ Name = 'PC01'; DnsHostName = 'pc01.example.mil' },
+                    [pscustomobject]@{ Name = 'PC02'; DnsHostName = '' }) }
+        }
+        Mock -ModuleName KNAT Resolve-KNATComputerIPAddress { if ($HostName -eq 'pc01.example.mil') { '192.0.2.10' } else { '' } }
+        $plain = Find-KNATADComputer -Name 'PC'
+        $plain.Items[0].PSObject.Properties['IPAddress'] | Should BeNullOrEmpty
+        Assert-MockCalled -ModuleName KNAT Resolve-KNATComputerIPAddress -Times 0 -Exactly
+        $withIp = Find-KNATADComputer -Name 'PC' -ResolveIPAddress
+        $withIp.Items[0].IPAddress | Should BeExactly '192.0.2.10'
+        $withIp.Items[1].IPAddress | Should BeExactly ''
+        Assert-MockCalled -ModuleName KNAT Resolve-KNATComputerIPAddress -Times 1 -Exactly -ParameterFilter { $HostName -eq 'PC02' }
+    }
+    It 'reads the FIDI user fields in standard and advanced detail' {
+        $standard = @(& $script:Module { Get-KNATADDetailPropertySet -ObjectType User -DetailLevel Standard })
+        foreach ($name in @('lastLogon', 'employeeType', 'iaTrainingDate', 'msNPAllowDialin', 'lockoutTime')) {
+            ($standard -contains $name) | Should Be $true
+        }
+        $advanced = @(& $script:Module { Get-KNATADDetailPropertySet -ObjectType User -DetailLevel Advanced })
+        foreach ($name in @('mailNickname', 'msExchHomeServerName', 'homeMDB', 'msExchDelegateListBL', 'authOrigBL', 'managedObjects')) {
+            ($advanced -contains $name) | Should Be $true
+        }
+        $computer = @(& $script:Module { Get-KNATADDetailPropertySet -ObjectType Computer -DetailLevel Standard })
+        ($computer -contains 'lockoutTime') | Should Be $true
+        $lastLogon = & $script:Module { ConvertTo-KNATADDisplayValue -Name 'lastLogon' -Value '133500000000000000' }
+        $lastLogon | Should Be ([datetime]::FromFileTimeUtc(133500000000000000))
+    }
+    It 'finds org mailboxes from Search AD' {
+        $filter = & $script:Module { New-KNATADOrganizationalMailboxFilter -DisplayName 'Example Squadron' }
+        $filter.Contains('(employeeType=G)') | Should Be $true
+    }
+}

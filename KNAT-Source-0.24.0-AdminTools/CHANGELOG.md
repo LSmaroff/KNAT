@@ -1,3 +1,42 @@
+## 0.24.0 - in progress
+
+Admin tools from the original feature plan (the prompts handed back from the earlier AI
+tool), built in batches. The module exports 86 commands, up from 73.
+
+### Added
+
+- **Active Directory (ideas from the FIDI search tool).** A domain picker on Search AD lists
+  this computer's domain and every enabled profile in `ActiveDirectory.domainProfiles`; AD Tools
+  and AD Reports use the same domain (`Get-KNATADDomainProfile -Name Automatic` now works with
+  profiles configured). User search adds DoD ID, first name, last name, organization, and rank
+  (`Find-KNATADUser -Rank`, exact `personalTitle`); group search adds the group type; computer
+  search can add IP addresses from DNS (`Find-KNATADComputer -ResolveIPAddress`); org mailboxes
+  can be searched from Search AD. User detail reads lastLogon, IA training date, VPN (dial-in),
+  employee type, and, at Advanced, the Exchange fields, org-box membership, send permissions,
+  and managed objects. Object detail has `LockoutRecorded`.
+- **Remote tools** tile: Remote Desktop, Computer Management, Event Viewer, Services console,
+  and the C$ share for the computer (`Start-KNATRemoteTool`); a GPResult HTML report
+  (`Export-KNATGroupPolicyReport`, saved under `Documents\KNAT\Reports\GroupPolicy` and opened);
+  BitLocker recovery passwords (`Get-KNATBitLockerRecoveryKey`: returned only, never stored in
+  Operations or logged).
+- **User profiles** inventory kind (`Get-KNATUserProfile`: account, folder, loaded, last used).
+- **Software and updates**: silent uninstall by exact name or product code
+  (`Uninstall-KNATSoftware`: msiexec /x for Windows Installer programs, otherwise the program's
+  own QuietUninstallString; nothing typed by the operator is run); Microsoft Update Catalog search
+  and download (`Find-KNATUpdateCatalog`, `Save-KNATUpdateCatalogFile`); install an .msu or .cab
+  on the computer (`Install-KNATUpdatePackage`, wusa or dism, no restart).
+- **Your scripts**: list the .ps1 files of a folder such as the share drive
+  (`Get-KNATScriptCatalog`; parsed, never run) and run one on the computer or on this PC
+  (`Invoke-KNATScript -RunOn Target|Local`; a script with a ComputerName parameter gets the
+  computer's name). The GUI remembers the folder.
+- **Copy a file** to a folder on one or more computers with a SHA-256 check
+  (`Copy-KNATFileToComputer`).
+- **RSAT on this PC** (Diagnostics tab): `Get-KNATRsatStatus` and `Install-KNATRsat` (Features
+  on Demand; `RSAT.featureSource` for an offline source; refused when `RSAT.allowInstall` is false).
+- One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
+  uninstall, update install, script run, and file copy; it stages files under the target's
+  `Windows\Temp\KNAT-<id>` and removes them.
+
 ## 0.23.1 - 2026-12-16
 
 Fixes from the first NIPR field test of 0.23.0.

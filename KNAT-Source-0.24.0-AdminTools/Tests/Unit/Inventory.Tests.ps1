@@ -989,3 +989,36 @@ switch ($Mode) {
         }
     }
 }
+
+Describe 'KNAT 0.24.0 user profile inventory' {
+    BeforeAll { Import-Module $moduleManifest -Force }
+    AfterAll { Remove-Module KNAT -Force -ErrorAction SilentlyContinue }
+
+    Mock -ModuleName KNAT New-KNATCimQueryContext {
+        $context = [pscustomobject]@{ CimSession = $null; Transport = 'WSMan'; IsDisposed = $false }
+        $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
+        $context
+    }
+    Mock -ModuleName KNAT Remove-KNATCimQueryContext { }
+    Mock -ModuleName KNAT Invoke-KNATCimQuery {
+        @(
+            [pscustomobject]@{ SID = 'S-1-5-18'; LocalPath = 'C:\WINDOWS\system32\config\systemprofile'; Loaded = $true; Special = $true; LastUseTime = $null; RoamingConfigured = $false; Status = 0 },
+            [pscustomobject]@{ SID = 'S-1-5-21-1-2-3-1001'; LocalPath = 'C:\Users\1234567890'; Loaded = $false; Special = $false; LastUseTime = [datetime]::Now.AddDays(-40); RoamingConfigured = $false; Status = 0 },
+            [pscustomobject]@{ SID = 'S-1-5-21-1-2-3-1002'; LocalPath = 'C:\Users\1234567891'; Loaded = $true; Special = $false; LastUseTime = [datetime]::Now.AddDays(-1); RoamingConfigured = $false; Status = 0 }
+        )
+    }
+
+    It 'lists user profiles oldest first and leaves out system profiles' {
+        $target = [pscustomobject]@{ ComputerName = 'KNAT-TEST-01'; IsLocal = $false; ValidationStatus = 'Valid'; EligibleForExecution = $true }
+        $target.PSObject.TypeNames.Insert(0, 'KNAT.Target')
+        $result = & (Get-Module KNAT) { param($Target) Get-KNATUserProfileTarget -Target $Target } $target
+        $profiles = @($result.Data.Profiles)
+        $profiles.Count | Should Be 2
+        $profiles[0].FolderName | Should BeExactly '1234567890'
+        $profiles[0].DaysSinceLastUse | Should Be 40
+        $profiles[0].Loaded | Should Be $false
+        $result.Data.LoadedCount | Should Be 1
+        $withSpecial = & (Get-Module KNAT) { param($Target) Get-KNATUserProfileTarget -Target $Target -IncludeSpecial $true } $target
+        @($withSpecial.Data.Profiles).Count | Should Be 3
+    }
+}

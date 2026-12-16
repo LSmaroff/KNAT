@@ -1,6 +1,6 @@
 # Kirtland NIPR Admin Tool (KNAT)
 
-This cumulative 0.23.1 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0, a disabled-by-default, read-only Tanium Gateway client added in 0.22.0, an endpoint-first workspace with remote fixes added in 0.23.0, and the fixes from the first NIPR field test in 0.23.1.
+This cumulative 0.24.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0, a disabled-by-default, read-only Tanium Gateway client added in 0.22.0, an endpoint-first workspace with remote fixes added in 0.23.0, the fixes from the first NIPR field test in 0.23.1, and the admin tools of 0.24.0.
 
 Current capabilities include:
 
@@ -19,6 +19,24 @@ Current capabilities include:
 
 The local self-test does not contact another endpoint. Remote inventory is available
 through CIM over WSMan but requires operational validation on authorized systems.
+
+## 0.24.0 admin tools (in progress)
+
+Built from the original feature plan. See CHANGELOG.md for the full list.
+
+- **Active Directory**: domain picker; user search by DoD ID, first and last name,
+  organization, and rank; group type; computer IP lookup; org mailboxes in Search AD; more user
+  detail fields (from the FIDI search tool).
+- **Endpoint > Remote tools**: Remote Desktop, Computer Management, Event Viewer, Services
+  console, C$ share, Group Policy (GPResult) report, BitLocker recovery key, your scripts (run on
+  the computer or on this PC), and copy a file to the computer.
+- **Endpoint > Software and updates**: uninstall a program silently; find an update in the
+  Microsoft Update Catalog and install it, or install an .msu or .cab you already have.
+- **Endpoint > Inventory**: User profiles.
+
+Everything that changes a computer needs an elevated admin account, asks first in the GUI,
+never restarts the computer, and writes one event to the KNAT log. Recovery keys and script
+output are never written to a log.
 
 ## 0.23.1 NIPR field fixes
 

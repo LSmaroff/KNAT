@@ -6,7 +6,7 @@ function ConvertTo-KNATADDisplayValue {
     )
     if ($null -eq $Value) { return $null }
     if ($Name -eq 'objectGUID') { return ConvertTo-KNATADGuid -Value $Value }
-    if ($Name -in @('whenCreated','whenChanged','lastLogonTimestamp','pwdLastSet','lockoutTime','accountExpires')) {
+    if ($Name -in @('whenCreated','whenChanged','lastLogonTimestamp','lastLogon','badPasswordTime','pwdLastSet','lockoutTime','accountExpires')) {
         return ConvertTo-KNATADDateTime -Value $Value
     }
     if ($Value -is [byte[]]) {

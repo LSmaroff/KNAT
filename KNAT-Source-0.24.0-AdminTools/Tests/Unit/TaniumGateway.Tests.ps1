@@ -961,7 +961,10 @@ Describe 'KNAT Tanium Gateway foundation' {
                 $text.Contains('ServerCertificateValidationCallback') | Should Be $false
                 $text.Contains('CheckCertificateRevocationList = $false') | Should Be $false
             }
-            ($callers.ToArray() -join ',') | Should BeExactly 'Invoke-KNATTaniumHttpRequest.ps1:Invoke-WebRequest'
+            # 0.24.0: the Microsoft Update Catalog has its own two seams (search and download).
+            (@($callers.ToArray() | Sort-Object) -join ',') | Should BeExactly 'Invoke-KNATTaniumHttpRequest.ps1:Invoke-WebRequest,Invoke-KNATUpdateCatalogRequest.ps1:Invoke-WebRequest,Save-KNATDownload.ps1:Invoke-WebRequest'
+            $catalogSeam = [IO.File]::ReadAllText((Join-Path $sourceRoot 'Source\KNAT\Private\Endpoint\Invoke-KNATUpdateCatalogRequest.ps1'))
+            $catalogSeam | Should Match "ValidatePattern\('\^https://www\\\.catalog\\\.update\\\.microsoft\\\.com/'\)"
             $seam = [IO.File]::ReadAllText((Join-Path $sourceRoot 'Source\KNAT\Private\Tanium\Invoke-KNATTaniumHttpRequest.ps1'))
             $seam | Should Match 'MaximumRedirection\s*=\s*0'
         }

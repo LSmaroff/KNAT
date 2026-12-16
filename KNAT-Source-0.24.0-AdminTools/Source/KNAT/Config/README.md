@@ -187,3 +187,11 @@ The checkpoint (`checkpoint.json`) is written when the run starts, every 25 comp
 and when the run ends. Checkpoint and per-target progress writes are advisory: a failure warns
 once and the run continues, and `results.jsonl` remains the authoritative record. Progress
 records report `CurrentBatch`, the batch of the target that just completed.
+
+## Script folders (0.24.0)
+
+`Tools.repositories` is a list of folders with your PowerShell scripts, for example a folder on
+the share drive. The first one fills the script folder box of Remote tools. A folder chosen in
+the GUI is remembered in `Documents\KNAT\Config\script-folder.txt` and wins over the setting.
+Scripts larger than `Tools.maximumScriptSizeMB` or with parse errors are listed but not offered
+to run.

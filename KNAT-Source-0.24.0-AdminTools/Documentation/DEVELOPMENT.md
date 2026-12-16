@@ -1,3 +1,17 @@
+## 0.24.0 Admin tools (in progress)
+
+- New remoting seam `Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1`: the only code
+  that opens a PowerShell session for the 0.24.0 commands. Add an operation there as a fixed
+  script block and list it in its `ValidateSet`; the static tests in
+  `EndpointAction.Tests.ps1` name every caller and every process starter.
+- New process starters: `Invoke-KNATGpResult` (gpresult.exe) and `Invoke-KNATLocalScript`
+  (a script on this PC). `Start-KNATConsoleProcess` now also starts the Remote tools.
+- `Invoke-KNATCimReadMethod` is the read-only CIM method helper (BitLocker recovery password).
+- Recovery passwords must never reach `Invoke-KNATInventoryOperation` (it stores results in
+  Operations) or a log event.
+- The AD domain picker reads `Get-KNATADDomainChoice`; every AD call in the GUI passes the
+  selected `-DomainProfile`.
+
 ## 0.23.1 Field fixes
 
 - PowerShell remoting for an endpoint action goes through `Invoke-KNATEndpointRemoteCommand` only

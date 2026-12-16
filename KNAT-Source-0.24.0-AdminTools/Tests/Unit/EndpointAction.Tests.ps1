@@ -227,11 +227,12 @@ Describe 'KNAT endpoint action catalog and static source checks' {
 
         It 'calls Invoke-CimMethod for endpoint actions only in the seam' {
             # Every other caller below existed before 0.23.0 and only reads: registry values,
-            # process owners, BitLocker status, and the ConfigMgr restart-pending flag.
+            # process owners, BitLocker status, and the ConfigMgr restart-pending flag. 0.24.0 adds
+            # Invoke-KNATCimReadMethod, which reads the BitLocker recovery password.
             $readOnlyCallers = @(
                 'Get-KNATBitLockerStatusTarget.ps1', 'Get-KNATCimRegistryValue.ps1', 'Get-KNATInteractiveIdentity.ps1',
                 'Get-KNATNetworkConnectionInventoryTarget.ps1', 'Get-KNATPendingRestartTarget.ps1',
-                'Get-KNATProcessInventoryTarget.ps1', 'Invoke-KNATCimRegistryMethod.ps1'
+                'Get-KNATProcessInventoryTarget.ps1', 'Invoke-KNATCimReadMethod.ps1', 'Invoke-KNATCimRegistryMethod.ps1'
             )
             $callers = New-Object System.Collections.Generic.List[string]
             foreach ($file in $allSource) {
@@ -281,6 +282,9 @@ Describe 'KNAT endpoint action catalog and static source checks' {
                 foreach ($name in @(Get-KNATEndpointTestCommandNames -Path $file.FullName)) {
                     # The remoting seam is the one place Invoke-Command is allowed.
                     if ($file.Name -eq 'Invoke-KNATEndpointRemoteCommand.ps1' -and $name -eq 'Invoke-Command') { continue }
+                    # 0.24.0: the remote session seam opens one session for uninstall, update,
+                    # script, and file-copy operations.
+                    if ($file.Name -eq 'Invoke-KNATRemoteSessionOperation.ps1' -and $name -in @('Invoke-Command', 'New-PSSession')) { continue }
                     if ($forbiddenNames -contains $name) { $offenders.Add(('{0}:{1}' -f $file.Name, $name)) }
                 }
             }
@@ -293,7 +297,12 @@ Describe 'KNAT endpoint action catalog and static source checks' {
                 $names = @(Get-KNATEndpointTestCommandNames -Path $file.FullName)
                 if ($names -contains 'Invoke-Command' -or $names -contains 'icm') { $callers.Add($file.Name) }
             }
-            (@($callers | Sort-Object -Unique) -join ',') | Should BeExactly 'Invoke-KNATEndpointRemoteCommand.ps1'
+            (@($callers | Sort-Object -Unique) -join ',') | Should BeExactly 'Invoke-KNATEndpointRemoteCommand.ps1,Invoke-KNATRemoteSessionOperation.ps1'
+            $sessionCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATRemoteSessionOperation' } | ForEach-Object Name | Sort-Object)
+            ($sessionCallers -join ',') | Should BeExactly 'Copy-KNATFileToComputer.ps1,Install-KNATUpdatePackage.ps1,Invoke-KNATScript.ps1,Uninstall-KNATSoftware.ps1'
+            $sessionSeam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1'))
+            $sessionSeam | Should Match "ValidateSet\('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile'\)"
+            $sessionSeam | Should Not Match '(?i)Invoke-Expression|\[scriptblock\]::Create|Win32Shutdown|Restart-Computer'
             $remoteCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATEndpointRemoteCommand' } | ForEach-Object Name)
             ($remoteCallers -join ',') | Should BeExactly 'Invoke-KNATEndpointActionCore.ps1'
             $seam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATEndpointRemoteCommand.ps1'))
@@ -312,9 +321,13 @@ Describe 'KNAT endpoint action catalog and static source checks' {
                 $text = [IO.File]::ReadAllText($file.FullName)
                 ($text -match 'Diagnostics\.Process\]::Start|ProcessStartInfo') | Should Be $false
             }
-            ($starters.ToArray() -join ',') | Should BeExactly 'Start-KNATConsoleProcess.ps1'
-            $consoleCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Start-KNATConsoleProcess' } | ForEach-Object Name)
-            ($consoleCallers -join ',') | Should BeExactly 'Start-KNATRemoteConsole.ps1'
+            (@($starters.ToArray() | Sort-Object) -join ',') | Should BeExactly 'Invoke-KNATGpResult.ps1,Invoke-KNATLocalScript.ps1,Invoke-KNATRemoteSessionOperation.ps1,Start-KNATConsoleProcess.ps1'
+            $consoleCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Start-KNATConsoleProcess' } | ForEach-Object Name | Sort-Object)
+            ($consoleCallers -join ',') | Should BeExactly 'Start-KNATRemoteConsole.ps1,Start-KNATRemoteTool.ps1'
+            $gpResultCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATGpResult' } | ForEach-Object Name)
+            ($gpResultCallers -join ',') | Should BeExactly 'Export-KNATGroupPolicyReport.ps1'
+            $gpSeam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATGpResult.ps1'))
+            $gpSeam | Should Match 'System32\\gpresult\.exe'
         }
 
         It 'keeps one function with help in each endpoint file, in CRLF ASCII without a byte-order mark' {
@@ -1792,5 +1805,300 @@ Describe 'KNAT endpoint remoting seam (mocked Invoke-Command)' {
             }
         } | Should Throw 'A live KNAT.CimQueryContext is required.'
         Assert-MockCalled Invoke-Command -ModuleName KNAT -Times 0 -Exactly -Scope It
+    }
+}
+
+Describe 'KNAT 0.24.0 remote tools, Group Policy report and BitLocker recovery keys' {
+    BeforeAll {
+        Import-Module -Name $moduleManifest -Force
+        $script:Configuration = New-KNATEndpointActionTestConfiguration
+    }
+    AfterAll {
+        Remove-Module -Name KNAT -Force -ErrorAction SilentlyContinue
+    }
+
+    Mock -ModuleName KNAT Start-Process { throw 'Start-Process tripwire: a real window was about to open.' }
+    Mock -ModuleName KNAT Get-KNATIdentityContext { $script:KNATEndpointActionTest.Identity }
+    Mock -ModuleName KNAT Start-KNATConsoleProcess {
+        $null = $script:KNATEndpointActionTest.ConsoleCalls.Add([pscustomobject]@{ FilePath = [string]$FilePath; ArgumentList = [string]$ArgumentList })
+        [pscustomobject]@{ Id = 4243 }
+    }
+
+    Context 'Remote tools' {
+        Mock -ModuleName KNAT Get-KNATDataRoot { throw 'The remote tool tests must not use the operator data root.' }
+
+        It 'opens each tool pointed at the computer' {
+            $state = New-KNATEndpointActionTestState
+            $expected = [ordered]@{
+                RemoteDesktop      = @('mstsc.exe', '/v:KNAT-TEST-01')
+                ComputerManagement = @('mmc.exe', 'compmgmt.msc /computer:KNAT-TEST-01')
+                EventViewer        = @('eventvwr.exe', 'KNAT-TEST-01')
+                Services           = @('mmc.exe', 'services.msc /computer:KNAT-TEST-01')
+                AdminShare         = @('explorer.exe', '\\KNAT-TEST-01\C$')
+            }
+            foreach ($tool in $expected.Keys) {
+                $result = Start-KNATRemoteTool -ComputerName 'knat-test-01' -Tool $tool -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'tools.jsonl') -PassThru
+                $result.Tool | Should BeExactly $tool
+                $result.ProcessId | Should Be 4243
+                $result.PSObject.TypeNames[0] | Should Be 'KNAT.RemoteTool'
+            }
+            $state.ConsoleCalls.Count | Should Be 5
+            $index = 0
+            foreach ($tool in $expected.Keys) {
+                [IO.Path]::GetFileName($state.ConsoleCalls[$index].FilePath) | Should BeExactly $expected[$tool][0]
+                $state.ConsoleCalls[$index].ArgumentList | Should BeExactly $expected[$tool][1]
+                $index++
+            }
+            $log = @(Get-Content -LiteralPath (Join-Path $TestDrive 'tools.jsonl') | ForEach-Object { $_ | ConvertFrom-Json })
+            $log.Count | Should Be 5
+            $log[0].eventType | Should Be 'ToolInvoked'
+        }
+        It 'refuses Remote Desktop to this computer, non-admin sessions and bad names' {
+            $state = New-KNATEndpointActionTestState
+            $failure = Get-KNATEndpointActionTestError { Start-KNATRemoteTool -ComputerName '.' -Tool RemoteDesktop -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'local.jsonl') }
+            $failure.FullyQualifiedErrorId | Should Be 'KNAT_ENDPOINT_TOOL_LOCAL'
+            $failure = Get-KNATEndpointActionTestError { Start-KNATRemoteTool -ComputerName 'PC01 /admin' -Tool RemoteDesktop -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'bad.jsonl') }
+            $failure.FullyQualifiedErrorId | Should Be 'KNAT_ENDPOINT_INVALID_TARGET'
+            $state.Identity = [pscustomobject]@{ ProcessIdentity = 'CORP\1234567890'; IsElevated = $true; IsAdministrativeAccount = $false }
+            $failure = Get-KNATEndpointActionTestError { Start-KNATRemoteTool -ComputerName 'KNAT-TEST-01' -Tool Services -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'gate.jsonl') }
+            $failure.FullyQualifiedErrorId | Should Be 'KNAT_ADMIN_ACCOUNT_REQUIRED'
+            $state.ConsoleCalls.Count | Should Be 0
+        }
+        It 'opens the local tools for this computer by its name' {
+            $state = New-KNATEndpointActionTestState
+            $null = Start-KNATRemoteTool -ComputerName '.' -Tool EventViewer -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'localtool.jsonl')
+            $state.ConsoleCalls[0].ArgumentList | Should BeExactly ([string]$env:COMPUTERNAME)
+        }
+    }
+
+    Context 'Group Policy report' {
+        It 'runs gpresult for the computer scope and saves the HTML under the KNAT data folder' {
+            $state = New-KNATEndpointActionTestState
+            $state.DataRoot = Join-Path $TestDrive 'data'
+            Mock -ModuleName KNAT Get-KNATDataRoot { $script:KNATEndpointActionTest.DataRoot }
+            Mock -ModuleName KNAT Invoke-KNATGpResult {
+                $null = $script:KNATEndpointActionTest.Calls.Add([string]$ArgumentList)
+                $path = [regex]::Match($ArgumentList, '/h "([^"]+)"').Groups[1].Value
+                Set-Content -LiteralPath $path -Value '<html></html>'
+                [pscustomobject]@{ ExitCode = 0; TimedOut = $false; Output = '' }
+            }
+            $result = Export-KNATGroupPolicyReport -ComputerName 'knat-test-01' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'gp.jsonl')
+            $result.Succeeded | Should Be $true
+            $result.Scope | Should BeExactly 'Computer'
+            $result.Path | Should Match '\\Reports\\GroupPolicy\\GPResult-KNAT-TEST-01-\d{8}-\d{6}\.html$'
+            (Test-Path -LiteralPath $result.Path) | Should Be $true
+            $state.Calls[0] | Should Match '^/s KNAT-TEST-01 /scope computer /h "[^"]+\.html" /f$'
+        }
+        It 'reports a user scope, a failure and a timeout' {
+            $state = New-KNATEndpointActionTestState
+            Mock -ModuleName KNAT Invoke-KNATGpResult {
+                $null = $script:KNATEndpointActionTest.Calls.Add([string]$ArgumentList)
+                if ($ArgumentList -match '/user') { [pscustomobject]@{ ExitCode = 1; TimedOut = $false; Output = 'ERROR: The user does not have RSoP data.' } }
+                else { [pscustomobject]@{ ExitCode = -1; TimedOut = $true; Output = '' } }
+            }
+            $path = Join-Path $TestDrive 'out\user.html'
+            $result = Export-KNATGroupPolicyReport -ComputerName 'KNAT-TEST-01' -Scope User -UserName 'CORP\1234567890' -Path $path -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'gp2.jsonl')
+            $result.Succeeded | Should Be $false
+            $result.Message | Should Match 'exit code 1\. ERROR: The user does not have RSoP data\.'
+            $state.Calls[0] | Should Match '/scope user /user CORP\\1234567890 /h'
+            $result = Export-KNATGroupPolicyReport -ComputerName 'KNAT-TEST-01' -Path $path -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'gp2.jsonl')
+            $result.Message | Should Match 'did not finish'
+            { Export-KNATGroupPolicyReport -ComputerName 'KNAT-TEST-01' -Scope User -UserName 'a b' -Path $path -Configuration $script:Configuration } | Should Throw 'not a valid user name'
+            { Export-KNATGroupPolicyReport -ComputerName 'KNAT-TEST-01' -Path (Join-Path $TestDrive 'x.txt') -Configuration $script:Configuration } | Should Throw '.html'
+        }
+    }
+
+    Context 'BitLocker recovery keys' {
+        Mock -ModuleName KNAT Get-KNATDataRoot { throw 'The recovery key tests must not use the operator data root.' }
+        Mock -ModuleName KNAT New-KNATCimQueryContext {
+            $context = [pscustomobject]@{ CimSession = $null; Transport = 'WSMan'; IsDisposed = $false }
+            $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
+            $context
+        }
+        Mock -ModuleName KNAT Remove-KNATCimQueryContext { }
+        Mock -ModuleName KNAT Invoke-KNATCimQuery {
+            @([pscustomobject]@{ DeviceID = 'V1'; DriveLetter = 'C:' }, [pscustomobject]@{ DeviceID = 'V2'; DriveLetter = 'D:' })
+        }
+        Mock -ModuleName KNAT Invoke-KNATCimReadMethod {
+            if ($MethodName -eq 'GetKeyProtectors') {
+                if ($InputObject.DriveLetter -eq 'C:') { [pscustomobject]@{ VolumeKeyProtectorID = @('{11111111-1111-1111-1111-111111111111}') } }
+                else { [pscustomobject]@{ VolumeKeyProtectorID = $null } }
+            }
+            else { [pscustomobject]@{ NumericalPassword = '111111-222222-333333-444444-555555-666666-777777-888888'; ReturnValue = 0 } }
+        }
+
+        It 'returns the recovery password and logs only the count' {
+            $state = New-KNATEndpointActionTestState
+            $logPath = Join-Path $TestDrive 'keys.jsonl'
+            $keys = @(Get-KNATBitLockerRecoveryKey -ComputerName 'KNAT-TEST-01' -Configuration $script:Configuration -LogPath $logPath)
+            $keys.Count | Should Be 1
+            $keys[0].DriveLetter | Should BeExactly 'C:'
+            $keys[0].RecoveryPassword | Should BeExactly '111111-222222-333333-444444-555555-666666-777777-888888'
+            $keys[0].PSObject.TypeNames[0] | Should Be 'KNAT.BitLockerRecoveryKey'
+            Assert-MockCalled -ModuleName KNAT Invoke-KNATCimReadMethod -Times 2 -Exactly -ParameterFilter { $MethodName -eq 'GetKeyProtectors' -and [uint32]$Arguments.KeyProtectorType -eq 3 }
+            Assert-MockCalled -ModuleName KNAT Remove-KNATCimQueryContext -Times 1 -Exactly
+            $logText = [IO.File]::ReadAllText($logPath)
+            $logText | Should Not Match '111111-222222'
+            $logText | Should Not Match '11111111-1111'
+            $logText | Should Match '1 found'
+        }
+        It 'needs an elevated admin session' {
+            $state = New-KNATEndpointActionTestState
+            $state.Identity = [pscustomobject]@{ ProcessIdentity = 'CORP\1234567890.adw'; IsElevated = $false; IsAdministrativeAccount = $true }
+            $failure = Get-KNATEndpointActionTestError { Get-KNATBitLockerRecoveryKey -ComputerName 'KNAT-TEST-01' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'k2.jsonl') }
+            $failure.FullyQualifiedErrorId | Should Be 'KNAT_ELEVATION_REQUIRED'
+        }
+    }
+}
+
+Describe 'KNAT 0.24.0 software, updates, scripts and file copy (mocked remoting)' {
+    BeforeAll {
+        Import-Module -Name $moduleManifest -Force
+        $script:Configuration = New-KNATEndpointActionTestConfiguration
+    }
+    AfterAll {
+        Remove-Module -Name KNAT -Force -ErrorAction SilentlyContinue
+    }
+
+    Mock -ModuleName KNAT Start-Process { throw 'Start-Process tripwire.' }
+    Mock -ModuleName KNAT Invoke-Command { throw 'Invoke-Command tripwire.' }
+    Mock -ModuleName KNAT New-PSSession { throw 'New-PSSession tripwire.' }
+    Mock -ModuleName KNAT Invoke-WebRequest { throw 'Invoke-WebRequest tripwire.' }
+    Mock -ModuleName KNAT Get-KNATIdentityContext { $script:KNATEndpointActionTest.Identity }
+    Mock -ModuleName KNAT Invoke-KNATRemoteSessionOperation {
+        $state = $script:KNATEndpointActionTest
+        $null = $state.RemoteCalls.Add([pscustomobject]@{ ComputerName = $ComputerName; IsLocal = $IsLocal; Operation = $Operation; Arguments = $Arguments; LocalFile = $LocalFile })
+        switch ($Operation) {
+            'UninstallSoftware' { [pscustomobject]@{ ExitCode = [int]$state.ReturnCodes['Uninstall']; Output = ''; Details = [pscustomobject]@{ DisplayName = 'Example App'; Version = '1.2'; Method = 'WindowsInstaller'; Command = 'msiexec.exe /x {GUID} /qn /norestart' }; StagedPath = $null } }
+            'InstallUpdatePackage' { [pscustomobject]@{ ExitCode = [int]$state.ReturnCodes['Install']; Output = ''; Details = [pscustomobject]@{ Tool = 'wusa.exe' }; StagedPath = $null } }
+            'RunScript' { [pscustomobject]@{ ExitCode = 0; Output = 'hello from target'; Details = $null; StagedPath = $null } }
+            'CopyFile' { [pscustomobject]@{ ExitCode = 0; Output = ''; Details = [pscustomobject]@{ Sha256 = [string]$state.ReturnCodes['Hash'] }; StagedPath = 'C:\Users\Public\Desktop\file.txt' } }
+        }
+    }
+
+    Context 'Uninstall software' {
+        It 'uninstalls by product code or by exact name and explains the exit code' {
+            $state = New-KNATEndpointActionTestState
+            $state.ReturnCodes['Uninstall'] = 3010
+            $result = Uninstall-KNATSoftware -ComputerName 'knat-test-01' -ProductCode '{12345678-1234-1234-1234-123456789012}' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'u.jsonl') -Confirm:$false
+            $result.Succeeded | Should Be $true
+            $result.RestartRequired | Should Be $true
+            $result.DisplayName | Should BeExactly 'Example App'
+            $state.RemoteCalls[0].Operation | Should BeExactly 'UninstallSoftware'
+            $state.RemoteCalls[0].ComputerName | Should BeExactly 'KNAT-TEST-01'
+            $state.RemoteCalls[0].Arguments['ProductCode'] | Should BeExactly '{12345678-1234-1234-1234-123456789012}'
+            $state.ReturnCodes['Uninstall'] = 1603
+            $result = Uninstall-KNATSoftware -ComputerName 'KNAT-TEST-01' -DisplayName ' Example App ' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'u.jsonl') -Confirm:$false
+            $result.Succeeded | Should Be $false
+            $result.Message | Should Match '1603'
+            $state.RemoteCalls[1].Arguments['DisplayName'] | Should BeExactly 'Example App'
+        }
+        It 'refuses a malformed product code and a normal account, and does nothing with -WhatIf' {
+            $state = New-KNATEndpointActionTestState
+            # Parameter validation: an explicit catch, because Pester 3.4 under PowerShell 7 does not see it with Should Throw.
+            (Get-KNATEndpointActionTestError { Uninstall-KNATSoftware -ComputerName 'KNAT-TEST-01' -ProductCode 'not-a-guid' -Configuration $script:Configuration }) | Should Not BeNullOrEmpty
+            $null = Uninstall-KNATSoftware -ComputerName 'KNAT-TEST-01' -DisplayName 'Example App' -Configuration $script:Configuration -WhatIf
+            $state.RemoteCalls.Count | Should Be 0
+            $state.Identity = [pscustomobject]@{ ProcessIdentity = 'CORP\1234567890'; IsElevated = $true; IsAdministrativeAccount = $false }
+            $failure = Get-KNATEndpointActionTestError { Uninstall-KNATSoftware -ComputerName 'KNAT-TEST-01' -DisplayName 'Example App' -Configuration $script:Configuration -Confirm:$false }
+            $failure.FullyQualifiedErrorId | Should Be 'KNAT_ADMIN_ACCOUNT_REQUIRED'
+        }
+    }
+
+    Context 'Update packages and the Update Catalog' {
+        It 'installs an .msu file and refuses other files' {
+            $state = New-KNATEndpointActionTestState
+            $state.ReturnCodes['Install'] = 2359302
+            $package = Join-Path $TestDrive 'windows11.0-kb5034441-x64.msu'
+            Set-Content -LiteralPath $package -Value 'package'
+            $result = Install-KNATUpdatePackage -ComputerName 'KNAT-TEST-01' -Path $package -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'i.jsonl') -Confirm:$false
+            $result.Succeeded | Should Be $true
+            $result.Message | Should Match 'already installed'
+            $result.Tool | Should BeExactly 'wusa.exe'
+            $state.RemoteCalls[0].LocalFile | Should BeExactly $package
+            $other = Join-Path $TestDrive 'setup.exe'
+            Set-Content -LiteralPath $other -Value 'x'
+            { Install-KNATUpdatePackage -ComputerName 'KNAT-TEST-01' -Path $other -Configuration $script:Configuration -Confirm:$false } | Should Throw '.msu or .cab'
+        }
+        It 'reads the catalog search results and filters them' {
+            $null = New-KNATEndpointActionTestState
+            Mock -ModuleName KNAT Invoke-KNATUpdateCatalogRequest {
+                '<table><tr><td id="11111111-1111-1111-1111-111111111111_C1_R1"><a id="11111111-1111-1111-1111-111111111111_link" href="#">  2024-01 Update for Windows 11 Version 23H2 for x64-based Systems (KB5034441)  </a></td>' +
+                '<td id="11111111-1111-1111-1111-111111111111_C2_R1"> Windows 11 </td><td id="11111111-1111-1111-1111-111111111111_C3_R1"> Security Updates </td>' +
+                '<td id="11111111-1111-1111-1111-111111111111_C4_R1"> 1/9/2024 </td><td><span id="11111111-1111-1111-1111-111111111111_size">250.1 MB</span></td></tr>' +
+                '<tr><td><a id="22222222-2222-2222-2222-222222222222_link" href="#">2024-01 Update for Windows 10 for x86-based Systems (KB5034441)</a></td></tr></table>'
+            }
+            $all = @(Find-KNATUpdateCatalog -KB '5034441')
+            $all.Count | Should Be 2
+            $all[0].Title | Should BeExactly '2024-01 Update for Windows 11 Version 23H2 for x64-based Systems (KB5034441)'
+            $all[0].Products | Should BeExactly 'Windows 11'
+            $all[0].Classification | Should BeExactly 'Security Updates'
+            $all[0].Size | Should BeExactly '250.1 MB'
+            $all[0].KB | Should BeExactly 'KB5034441'
+            @(Find-KNATUpdateCatalog -KB 'KB5034441' -Product 'Windows 11' -Architecture x64).Count | Should Be 1
+            @(Find-KNATUpdateCatalog -KB 'KB5034441' -Architecture arm64).Count | Should Be 0
+            Assert-MockCalled -ModuleName KNAT Invoke-KNATUpdateCatalogRequest -ParameterFilter { $Uri -eq 'https://www.catalog.update.microsoft.com/Search.aspx?q=KB5034441' }
+            (Get-KNATEndpointActionTestError { Find-KNATUpdateCatalog -KB 'KB12' }) | Should Not BeNullOrEmpty
+        }
+        It 'downloads only package files from Microsoft hosts' {
+            $null = New-KNATEndpointActionTestState
+            Mock -ModuleName KNAT Invoke-KNATUpdateCatalogRequest { "downloadInformation[0].files[0].url = 'https://catalog.s.download.windowsupdate.com/c/msdownload/update/windows11.0-kb5034441-x64.msu';" }
+            Mock -ModuleName KNAT Save-KNATDownload { Set-Content -LiteralPath $Path -Value 'msu' }
+            $files = @(Save-KNATUpdateCatalogFile -UpdateId '11111111-1111-1111-1111-111111111111' -Destination (Join-Path $TestDrive 'updates'))
+            $files.Count | Should Be 1
+            $files[0].FileName | Should BeExactly 'windows11.0-kb5034441-x64.msu'
+            (Test-Path -LiteralPath $files[0].Path) | Should Be $true
+            Assert-MockCalled -ModuleName KNAT Invoke-KNATUpdateCatalogRequest -ParameterFilter { $Body -match '^updateIDs=' -and $Uri -like '*DownloadDialog.aspx' }
+            Mock -ModuleName KNAT Invoke-KNATUpdateCatalogRequest { "x.url = 'https://evil.example.test/a.msu';" }
+            { Save-KNATUpdateCatalogFile -UpdateId '11111111-1111-1111-1111-111111111111' -Destination (Join-Path $TestDrive 'updates2') } | Should Throw 'unexpected host'
+        }
+    }
+
+    Context 'Scripts and file copy' {
+        It 'lists scripts without running them' {
+            $folder = Join-Path $TestDrive 'scripts'
+            $null = New-Item -Path $folder -ItemType Directory
+            Set-Content -LiteralPath (Join-Path $folder 'Fix-Thing.ps1') -Value "<#`r`n.SYNOPSIS`r`n    Fixes the thing.`r`n#>`r`nparam([string]`$ComputerName)`r`nthrow 'must not run'"
+            Set-Content -LiteralPath (Join-Path $folder 'Broken.ps1') -Value 'function {'
+            Set-Content -LiteralPath (Join-Path $folder 'notes.txt') -Value 'x'
+            $entries = @(Get-KNATScriptCatalog -Path $folder -Configuration $script:Configuration)
+            $entries.Count | Should Be 2
+            $fix = $entries | Where-Object { $_.Name -eq 'Fix-Thing.ps1' }
+            $fix.Synopsis | Should BeExactly 'Fixes the thing.'
+            $fix.AcceptsComputerName | Should Be $true
+            $fix.Runnable | Should Be $true
+            ($entries | Where-Object { $_.Name -eq 'Broken.ps1' }).Runnable | Should Be $false
+        }
+        It 'runs a script on the target or on this PC with the computer name' {
+            $state = New-KNATEndpointActionTestState
+            Mock -ModuleName KNAT Invoke-KNATLocalScript { $null = $script:KNATEndpointActionTest.Calls.Add([string]$ComputerName); [pscustomobject]@{ ExitCode = 2; Output = 'local output' } }
+            $script = Join-Path $TestDrive 'Run-Me.ps1'
+            Set-Content -LiteralPath $script -Value 'param([string]$ComputerName) "hi"'
+            $remote = Invoke-KNATScript -ComputerName 'KNAT-TEST-01' -Path $script -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 's.jsonl') -Confirm:$false
+            $remote.Output | Should BeExactly 'hello from target'
+            $remote.Succeeded | Should Be $true
+            $state.RemoteCalls[0].Operation | Should BeExactly 'RunScript'
+            $local = Invoke-KNATScript -ComputerName 'KNAT-TEST-01' -Path $script -RunOn Local -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 's.jsonl') -Confirm:$false
+            $local.Succeeded | Should Be $false
+            $local.ExitCode | Should Be 2
+            $state.Calls[0] | Should BeExactly 'KNAT-TEST-01'
+            [IO.File]::ReadAllText((Join-Path $TestDrive 's.jsonl')) | Should Not Match 'local output|hello from target'
+        }
+        It 'copies a file, checks its hash and keeps going after a failed computer' {
+            $state = New-KNATEndpointActionTestState
+            $file = Join-Path $TestDrive 'file.txt'
+            Set-Content -LiteralPath $file -Value 'content'
+            $state.ReturnCodes['Hash'] = (Get-FileHash -LiteralPath $file -Algorithm SHA256).Hash
+            $results = @(Copy-KNATFileToComputer -ComputerName @('KNAT-TEST-01', 'bad name!') -Path $file -Destination 'C:\Users\Public\Desktop\' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'c.jsonl') -Confirm:$false)
+            $results.Count | Should Be 2
+            $results[0].Verified | Should Be $true
+            $results[0].Destination | Should BeExactly 'C:\Users\Public\Desktop'
+            $results[1].Succeeded | Should Be $false
+            $state.RemoteCalls[0].Arguments['Destination'] | Should BeExactly 'C:\Users\Public\Desktop'
+            $state.ReturnCodes['Hash'] = 'DIFFERENT'
+            (Copy-KNATFileToComputer -ComputerName 'KNAT-TEST-01' -Path $file -Destination 'C:\Temp' -Configuration $script:Configuration -LogPath (Join-Path $TestDrive 'c.jsonl') -Confirm:$false).Verified | Should Be $false
+            { Copy-KNATFileToComputer -ComputerName 'KNAT-TEST-01' -Path $file -Destination '\\server\share' -Configuration $script:Configuration } | Should Throw 'folder path on the computer'
+            { Copy-KNATFileToComputer -ComputerName 'KNAT-TEST-01' -Path $file -Destination 'C:\Users\..\Windows' -Configuration $script:Configuration } | Should Throw 'folder path on the computer'
+        }
     }
 }

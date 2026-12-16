@@ -36,6 +36,10 @@ Describe 'KNAT GUI endpoint workspace' {
         $script:CoreAst = [System.Management.Automation.Language.Parser]::ParseFile($corePath, [ref]$tokens, [ref]$parseErrors)
         $script:CoreParseErrorCount = @($parseErrors).Count
         $script:AdminOnlyNames = @(
+            'EndpointToolsTileButton', 'EndpointRdpButton', 'EndpointCompMgmtButton', 'EndpointEventViewerButton',
+            'EndpointServicesConsoleButton', 'EndpointAdminShareButton', 'EndpointGpResultButton', 'EndpointBitLockerKeyButton',
+            'EndpointUninstallButton', 'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton',
+            'EndpointScriptRunButton', 'EndpointCopyFileButton',
             'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
             'EndpointQuickFixTileButton', 'EndpointQuickDnsButton', 'EndpointQuickGroupPolicyButton',
             'EndpointQuickPrintClearButton', 'EndpointQuickSpoolerButton', 'EndpointQuickMachinePolicyButton',
@@ -101,9 +105,9 @@ Describe 'KNAT GUI endpoint workspace' {
             $script:Xaml.SelectSingleNode("//*[@x:Name='StatusText']", $script:Ns).GetAttribute('AutomationProperties.LiveSetting') | Should Be 'Polite'
         }
 
-        It 'draws nine action tiles with an icon, a title and a one-line description, Quick fixes first' {
+        It 'draws ten action tiles with an icon, a title and a one-line description, Quick fixes first' {
             $tiles = @($script:Xaml.SelectNodes("//p:StackPanel[@x:Name='EndpointHomeView']//p:Button", $script:Ns))
-            $tiles.Count | Should Be 9
+            $tiles.Count | Should Be 10
             (@($tiles | Select-Object -First 5 | ForEach-Object { $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') }) -join ',') |
                 Should BeExactly 'EndpointQuickFixTileButton,EndpointConsoleTileButton,EndpointPowerTileButton,EndpointPolicyTileButton,EndpointSoftwareTileButton'
             foreach ($tile in $tiles) {
@@ -115,7 +119,7 @@ Describe 'KNAT GUI endpoint workspace' {
         }
 
         It 'keeps one view per tile and starts on the tiles' {
-            foreach ($viewName in @('QuickFix', 'Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process')) {
+            foreach ($viewName in @('QuickFix', 'Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process', 'Tools')) {
                 $view = $script:Xaml.SelectSingleNode("//p:StackPanel[@x:Name='Endpoint$($viewName)View']", $script:Ns)
                 ($null -ne $view) | Should Be $true
                 $view.GetAttribute('Visibility') | Should BeExactly 'Collapsed'
@@ -182,7 +186,7 @@ Describe 'KNAT GUI endpoint workspace' {
             $always = @($script:Xaml.SelectNodes("//p:TabControl[@x:Name='ResultViewTabControl']/p:TabControl.Tag//p:AccessText | //p:Button[@x:Name='EndpointConnectButton']//p:AccessText", $script:Ns))
             $alwaysLetters = @(& $letters $always)
             $alwaysLetters.Count | Should Be 3
-            foreach ($viewName in @('Home', 'Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process')) {
+            foreach ($viewName in @('Home', 'Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process', 'Tools')) {
                 $view = $script:Xaml.SelectSingleNode("//p:StackPanel[@x:Name='Endpoint$($viewName)View']", $script:Ns)
                 $viewLetters = @(& $letters @($view.SelectNodes('.//p:Button[@Content] | .//p:AccessText', $script:Ns)))
                 $all = @($alwaysLetters + $viewLetters)

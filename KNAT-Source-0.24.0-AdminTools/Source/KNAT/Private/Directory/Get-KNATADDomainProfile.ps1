@@ -12,37 +12,44 @@ function Get-KNATADDomainProfile {
     } else { $Configuration }
 
     $profiles = @($effective.ActiveDirectory.domainProfiles)
+
+    # The automatic profile uses the domain of the signed-in user, so Active Directory names
+    # and searches work without editing the settings. It is used when no profiles are
+    # configured at all, and when it is asked for by name ('Automatic', as the AD domain
+    # picker does) unless a configured profile has that name.
+    $newAutomaticProfile = {
+        param ([string]$Reason)
+        $automaticDomain = [string](Get-KNATAutomaticADDomain)
+        if ([string]::IsNullOrWhiteSpace($automaticDomain)) {
+            throw "$Reason, and this computer and user are not in a domain."
+        }
+        $automaticDomain = $automaticDomain.Trim().TrimEnd('.').ToLowerInvariant()
+        if ($automaticDomain -notmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$') {
+            throw "$Reason, and the domain name '$automaticDomain' cannot be used."
+        }
+        $automatic = [pscustomobject]@{
+            SchemaVersion          = '1.0'
+            Name                   = 'Automatic'
+            Domain                 = $automaticDomain
+            Server                 = $automaticDomain
+            SearchBase             = (@($automaticDomain.Split('.') | ForEach-Object { 'DC=' + $_ }) -join ',')
+            Enabled                = $true
+            PreferredProvider      = [string]$effective.ActiveDirectory.defaultProvider
+            ResultLimit            = [int]$effective.ActiveDirectory.defaultResultLimit
+            MaximumResultLimit     = [int]$effective.ActiveDirectory.maximumResultLimit
+            ServerTimeLimitSeconds = [int]$effective.ActiveDirectory.serverTimeLimitSeconds
+            ClientTimeoutSeconds   = [int]$effective.ActiveDirectory.clientTimeoutSeconds
+        }
+        $automatic.PSObject.TypeNames.Insert(0, 'KNAT.AD.DomainProfile')
+        return $automatic
+    }
+
     if ([string]::IsNullOrWhiteSpace($Name)) {
         $Name = [string]$effective.ActiveDirectory.defaultDomainProfile
     }
     if ([string]::IsNullOrWhiteSpace($Name)) {
-        # With no profiles configured at all, KNAT uses the domain of the signed-in user, so
-        # Active Directory names and searches work without editing the settings. Configured
-        # profiles still take over.
         if ($profiles.Count -eq 0) {
-            $automaticDomain = [string](Get-KNATAutomaticADDomain)
-            if ([string]::IsNullOrWhiteSpace($automaticDomain)) {
-                throw 'No Active Directory domain profile was specified or configured as the default, and this computer and user are not in a domain.'
-            }
-            $automaticDomain = $automaticDomain.Trim().TrimEnd('.').ToLowerInvariant()
-            if ($automaticDomain -notmatch '^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$') {
-                throw "No Active Directory domain profile was specified or configured as the default, and the domain name '$automaticDomain' cannot be used."
-            }
-            $automatic = [pscustomobject]@{
-                SchemaVersion          = '1.0'
-                Name                   = 'Automatic'
-                Domain                 = $automaticDomain
-                Server                 = $automaticDomain
-                SearchBase             = (@($automaticDomain.Split('.') | ForEach-Object { 'DC=' + $_ }) -join ',')
-                Enabled                = $true
-                PreferredProvider      = [string]$effective.ActiveDirectory.defaultProvider
-                ResultLimit            = [int]$effective.ActiveDirectory.defaultResultLimit
-                MaximumResultLimit     = [int]$effective.ActiveDirectory.maximumResultLimit
-                ServerTimeLimitSeconds = [int]$effective.ActiveDirectory.serverTimeLimitSeconds
-                ClientTimeoutSeconds   = [int]$effective.ActiveDirectory.clientTimeoutSeconds
-            }
-            $automatic.PSObject.TypeNames.Insert(0, 'KNAT.AD.DomainProfile')
-            return $automatic
+            return (& $newAutomaticProfile 'No Active Directory domain profile was specified or configured as the default')
         }
         throw 'No Active Directory domain profile was specified or configured as the default.'
     }
@@ -65,6 +72,9 @@ function Get-KNATADDomainProfile {
     $matches = @($profiles | Where-Object {
         [string]::Equals([string](& $readProfileValue $_ 'name'), $Name, [StringComparison]::OrdinalIgnoreCase)
     })
+    if ($matches.Count -eq 0 -and [string]::Equals($Name, 'Automatic', [StringComparison]::OrdinalIgnoreCase)) {
+        return (& $newAutomaticProfile "The automatic Active Directory domain profile was requested")
+    }
     if ($matches.Count -ne 1) {
         throw "Active Directory domain profile '$Name' was not found uniquely."
     }

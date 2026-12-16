@@ -9,12 +9,12 @@ function Get-KNATADDetailPropertySet {
 
     $common = @('distinguishedName','objectGUID','objectClass','cn','displayName','sAMAccountName','description','whenCreated','whenChanged')
     $standard = switch ($ObjectType) {
-        'User' { @('userPrincipalName','givenName','initials','sn','personalTitle','title','o','physicalDeliveryOfficeName','telephoneNumber','mail','l','manager','userAccountControl','lockoutTime','pwdLastSet','accountExpires','lastLogonTimestamp','primaryGroupID','objectSid','memberOf') }
-        'Computer' { @('dNSHostName','operatingSystem','operatingSystemVersion','operatingSystemServicePack','location','managedBy','userAccountControl','pwdLastSet','lastLogonTimestamp','primaryGroupID','objectSid','memberOf') }
+        'User' { @('userPrincipalName','givenName','initials','sn','personalTitle','title','o','physicalDeliveryOfficeName','telephoneNumber','mail','l','manager','userAccountControl','lockoutTime','pwdLastSet','accountExpires','lastLogonTimestamp','lastLogon','employeeType','iaTrainingDate','msNPAllowDialin','primaryGroupID','objectSid','memberOf') }
+        'Computer' { @('dNSHostName','operatingSystem','operatingSystemVersion','operatingSystemServicePack','location','managedBy','userAccountControl','lockoutTime','pwdLastSet','lastLogonTimestamp','lastLogon','primaryGroupID','objectSid','memberOf') }
         'Group' { @('groupType','mail','managedBy','primaryGroupToken','memberOf') }
     }
     $advanced = switch ($ObjectType) {
-        'User' { @('targetAddress','proxyAddresses','profilePath','employeeType','company','department','streetAddress','roomNumber','buildingName') }
+        'User' { @('mailNickname','targetAddress','proxyAddresses','msExchHomeServerName','homeMDB','msExchDelegateListBL','authOrigBL','managedObjects','profilePath','company','department','streetAddress','roomNumber','buildingName') }
         'Computer' { @('servicePrincipalName','msDS-SupportedEncryptionTypes') }
         'Group' { @('authOrig','authOrigBL','member') }
     }

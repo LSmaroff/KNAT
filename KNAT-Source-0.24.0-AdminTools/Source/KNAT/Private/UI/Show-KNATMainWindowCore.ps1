@@ -31,7 +31,14 @@ function Show-KNATMainWindowCore {
         'EndpointQuickSpoolerButton', 'EndpointQuickMachinePolicyButton', 'EndpointQuickTaniumButton',
         'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
         'EndpointSoftwareTileButton', 'EndpointInventoryTileButton', 'EndpointHealthTileButton',
-        'EndpointProcessTileButton', 'EndpointServiceTileButton',
+        'EndpointProcessTileButton', 'EndpointServiceTileButton', 'EndpointToolsTileButton',
+        'EndpointRdpButton', 'EndpointCompMgmtButton', 'EndpointEventViewerButton', 'EndpointServicesConsoleButton',
+        'EndpointAdminShareButton', 'EndpointGpResultButton', 'EndpointBitLockerKeyButton',
+        'EndpointUninstallNameTextBox', 'EndpointUninstallButton', 'EndpointKbTextBox', 'EndpointKbSearchButton',
+        'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton', 'EndpointScriptFolderTextBox',
+        'EndpointScriptBrowseButton', 'EndpointScriptListButton', 'EndpointScriptComboBox', 'EndpointScriptRunOnComboBox',
+        'EndpointScriptRunButton', 'EndpointCopyDestinationTextBox', 'EndpointCopyFileButton',
+        'RsatStatusButton', 'RsatInstallButton',
         'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
         'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
         'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
@@ -53,7 +60,10 @@ function Show-KNATMainWindowCore {
         'EndpointLookbackDaysTextBox', 'EndpointIncludeOwnerCheckBox',
         'EndpointIncludeCommandLineCheckBox', 'EndpointIncludeUpdatesCheckBox',
         'EndpointIncludeSystemComponentsCheckBox', 'EndpointAutomaticNotRunningCheckBox',
-        'EndpointInteractiveOnlyCheckBox', 'EndpointInventoryButton', 'DirectoryObjectTypeComboBox',
+        'EndpointInteractiveOnlyCheckBox', 'EndpointInventoryButton', 'DirectoryDomainComboBox', 'DirectoryObjectTypeComboBox',
+        'DirectoryUserCriteriaGrid', 'DirectoryDodIdTextBox', 'DirectoryGivenNameTextBox', 'DirectorySurnameTextBox',
+        'DirectoryOrganizationTextBox', 'DirectoryRankComboBox', 'DirectoryGroupCriteriaPanel',
+        'DirectoryGroupCategoryComboBox', 'DirectoryResolveIPCheckBox',
         'DirectoryQueryTextBox', 'DirectoryMatchModeComboBox', 'DirectoryResultLimitComboBox',
         'DirectorySearchButton', 'DirectoryToolObjectTypeComboBox', 'DirectoryIdentityTextBox',
         'DirectoryDifferenceIdentityTextBox', 'DirectoryDetailLevelComboBox',
@@ -112,7 +122,7 @@ function Show-KNATMainWindowCore {
         'DirectoryViewTabControl', 'EndpointStateDot', 'EndpointStateText', 'EndpointUserText', 'EndpointSystemText',
         'EndpointAdminNotice', 'EndpointAdminNoticeText', 'EndpointViewHeader', 'EndpointViewTitleText',
         'EndpointHomeView', 'EndpointQuickFixView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
-        'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView',
+        'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView', 'EndpointToolsView',
         'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
         'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
         'CommandPaletteOverlay', 'CommandPaletteScrim', 'CommandPaletteTextBox', 'CommandPaletteListBox', 'CommandPaletteEmptyText',
@@ -783,9 +793,40 @@ function Show-KNATMainWindowCore {
     $controls.EndpointInventoryKindComboBox.Add_SelectionChanged({ & $updateEndpointInputs })
     $controls.HealthAssessmentKindComboBox.Add_SelectionChanged({ & $updateHealthInputs })
     $controls.DirectoryReportKindComboBox.Add_SelectionChanged({ & $updateDirectoryReportInputs })
+    $updateDirectorySearchInputs = {
+        $objectType = & $selectedTag $controls.DirectoryObjectTypeComboBox
+        $visible = [Windows.Visibility]::Visible
+        $collapsed = [Windows.Visibility]::Collapsed
+        $controls.DirectoryUserCriteriaGrid.Visibility = if ($objectType -eq 'User') { $visible } else { $collapsed }
+        $controls.DirectoryGroupCriteriaPanel.Visibility = if ($objectType -eq 'Group') { $visible } else { $collapsed }
+        $controls.DirectoryResolveIPCheckBox.Visibility = if ($objectType -eq 'Computer') { $visible } else { $collapsed }
+    }
+    $controls.DirectoryObjectTypeComboBox.Add_SelectionChanged({ & $updateDirectorySearchInputs })
     & $updateEndpointInputs
     & $updateHealthInputs
     & $updateDirectoryReportInputs
+    & $updateDirectorySearchInputs
+
+    # AD domain picker: this computer's domain plus the enabled domain profiles in the
+    # settings. Search AD, AD Tools, and AD Reports all use the selected domain.
+    $directoryDomainChoices = @()
+    try { $directoryDomainChoices = @(Get-KNATADDomainChoice -Configuration $Configuration) }
+    catch { $directoryDomainChoices = @() }
+    $controls.DirectoryDomainComboBox.ItemsSource = $directoryDomainChoices
+    if ($directoryDomainChoices.Count -gt 0) {
+        $defaultDomainChoice = @($directoryDomainChoices | Where-Object { $_.IsDefault }) | Select-Object -First 1
+        if ($null -eq $defaultDomainChoice) { $defaultDomainChoice = $directoryDomainChoices[0] }
+        $controls.DirectoryDomainComboBox.SelectedItem = $defaultDomainChoice
+    }
+    else {
+        $controls.DirectoryDomainComboBox.IsEnabled = $false
+        $controls.DirectoryDomainComboBox.ToolTip = 'This computer is not in a domain and no domain profiles are set up in the settings.'
+    }
+    $getDirectoryDomain = {
+        $choice = $controls.DirectoryDomainComboBox.SelectedItem
+        if ($null -eq $choice -or $null -eq $choice.PSObject.Properties['Name']) { return $null }
+        return [string]$choice.Name
+    }
 
     $getTarget = {
         $target = [string]$controls.TargetTextBox.Text
@@ -925,10 +966,34 @@ function Show-KNATMainWindowCore {
     }
     $getDirectorySearch = {
         $query = [string]$controls.DirectoryQueryTextBox.Text
-        if ([string]::IsNullOrWhiteSpace($query)) {
+        $objectType = [string]$controls.DirectoryObjectTypeComboBox.SelectedItem.Tag
+        $readText = {
+            param ([object]$Control)
+            $text = [string]$Control.Text
+            if ([string]::IsNullOrWhiteSpace($text)) { return $null }
+            return $text.Trim()
+        }
+        $userCriteria = [ordered]@{
+            SamAccountName = $null; GivenName = $null; Surname = $null; Organization = $null; Rank = $null
+        }
+        if ($objectType -eq 'User') {
+            $userCriteria.SamAccountName = & $readText $controls.DirectoryDodIdTextBox
+            $userCriteria.GivenName = & $readText $controls.DirectoryGivenNameTextBox
+            $userCriteria.Surname = & $readText $controls.DirectorySurnameTextBox
+            $userCriteria.Organization = & $readText $controls.DirectoryOrganizationTextBox
+            $rankTag = [string]$controls.DirectoryRankComboBox.SelectedItem.Tag
+            if (-not [string]::IsNullOrWhiteSpace($rankTag)) { $userCriteria.Rank = $rankTag }
+            if ($null -ne $userCriteria.SamAccountName -and $userCriteria.SamAccountName -notmatch '^[A-Za-z0-9._-]{1,64}$') {
+                & $failInput $controls.DirectoryDodIdTextBox 'A DoD ID or account name can contain only letters, digits, periods, hyphens, and underscores.'
+            }
+        }
+        $hasUserCriteria = @($userCriteria.Values | Where-Object { $null -ne $_ }).Count -gt 0
+        if ([string]::IsNullOrWhiteSpace($query) -and -not $hasUserCriteria) {
+            if ($objectType -eq 'User') {
+                & $failInput $controls.DirectoryQueryTextBox 'Enter a display name, or fill in at least one of DoD ID, first name, last name, organization, or rank.'
+            }
             & $failInput $controls.DirectoryQueryTextBox 'Enter a bounded directory name query.'
         }
-        $objectType = [string]$controls.DirectoryObjectTypeComboBox.SelectedItem.Tag
         $matchMode = [string]$controls.DirectoryMatchModeComboBox.SelectedItem.Tag
         $limitText = [string]$controls.DirectoryResultLimitComboBox.SelectedItem.Tag
         $limit = 0
@@ -936,10 +1001,14 @@ function Show-KNATMainWindowCore {
             & $failInput $controls.DirectoryResultLimitComboBox 'Select a valid directory result limit.'
         }
         return [pscustomobject]@{
-            Query      = $query.Trim()
+            Query      = $(if ([string]::IsNullOrWhiteSpace($query)) { $null } else { $query.Trim() })
             ObjectType = $objectType
             MatchMode  = $matchMode
             ResultLimit = $limit
+            UserCriteria = [pscustomobject]$userCriteria
+            GroupCategory = [string]$controls.DirectoryGroupCategoryComboBox.SelectedItem.Tag
+            ResolveIPAddress = [bool]$controls.DirectoryResolveIPCheckBox.IsChecked
+            DomainProfile = (& $getDirectoryDomain)
         }
     }
     $getDirectoryTool = {
@@ -966,6 +1035,7 @@ function Show-KNATMainWindowCore {
             DetailLevel       = [string]$controls.DirectoryDetailLevelComboBox.SelectedItem.Tag
             MembershipMode    = [string]$controls.DirectoryMembershipModeComboBox.SelectedItem.Tag
             ResultLimit       = $limit
+            DomainProfile     = (& $getDirectoryDomain)
         }
     }
     $getDirectoryReport = {
@@ -996,6 +1066,7 @@ function Show-KNATMainWindowCore {
             InactiveDays       = $inactiveDays
             IncludeNeverLoggedOn = [bool]$controls.DirectoryIncludeNeverLoggedOnCheckBox.IsChecked
             IncludeDisabled    = [bool]$controls.DirectoryIncludeDisabledCheckBox.IsChecked
+            DomainProfile      = (& $getDirectoryDomain)
         }
     }
     $getDraQuery = {
@@ -1084,6 +1155,13 @@ function Show-KNATMainWindowCore {
 
     $actionButtons = @(
         $controls.SummaryButton, $controls.EndpointInventoryButton,
+        $controls.EndpointUninstallButton, $controls.EndpointKbInstallSelectedButton, $controls.EndpointKbInstallFileButton,
+        $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
+        $controls.EndpointKbSearchButton, $controls.EndpointScriptBrowseButton, $controls.EndpointScriptListButton,
+        $controls.RsatStatusButton, $controls.RsatInstallButton,
+        $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
+        $controls.EndpointEventViewerButton, $controls.EndpointServicesConsoleButton, $controls.EndpointAdminShareButton,
+        $controls.EndpointGpResultButton, $controls.EndpointBitLockerKeyButton,
         $controls.EndpointConnectButton, $controls.EndpointElevateButton, $controls.EndpointSessionsRefreshButton,
         $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
         $controls.EndpointQuickFixTileButton, $controls.EndpointQuickDnsButton, $controls.EndpointQuickGroupPolicyButton,
@@ -1372,6 +1450,11 @@ function Show-KNATMainWindowCore {
     if ($configuredSuffixes.Count -gt 0) { $adminSuffixText = $configuredSuffixes -join ' or ' }
 
     $adminOnlyControls = @(
+        $controls.EndpointUninstallButton, $controls.EndpointKbInstallSelectedButton, $controls.EndpointKbInstallFileButton,
+        $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
+        $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
+        $controls.EndpointEventViewerButton, $controls.EndpointServicesConsoleButton, $controls.EndpointAdminShareButton,
+        $controls.EndpointGpResultButton, $controls.EndpointBitLockerKeyButton,
         $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
         $controls.EndpointQuickFixTileButton, $controls.EndpointQuickDnsButton, $controls.EndpointQuickGroupPolicyButton,
         $controls.EndpointQuickPrintClearButton, $controls.EndpointQuickSpoolerButton,
@@ -1424,6 +1507,7 @@ function Show-KNATMainWindowCore {
         Health    = @{ Element = $ui.EndpointHealthView; Title = 'Health checks'; Tile = $controls.EndpointHealthTileButton; First = $controls.HealthAssessmentKindComboBox }
         Service   = @{ Element = $ui.EndpointServiceView; Title = 'Services'; Tile = $controls.EndpointServiceTileButton; First = $controls.EndpointServiceNameTextBox }
         Process   = @{ Element = $ui.EndpointProcessView; Title = 'Processes and printing'; Tile = $controls.EndpointProcessTileButton; First = $controls.EndpointProcessTextBox }
+        Tools     = @{ Element = $ui.EndpointToolsView; Title = 'Remote tools'; Tile = $controls.EndpointToolsTileButton; First = $controls.EndpointRdpButton }
     }
     $showEndpointView = {
         param([Parameter(Mandatory)][string]$Name, [switch]$NoFocus)
@@ -1451,6 +1535,7 @@ function Show-KNATMainWindowCore {
     $controls.EndpointHealthTileButton.Add_Click({ & $showEndpointView 'Health' })
     $controls.EndpointServiceTileButton.Add_Click({ & $showEndpointView 'Service' })
     $controls.EndpointProcessTileButton.Add_Click({ & $showEndpointView 'Process' })
+    $controls.EndpointToolsTileButton.Add_Click({ & $showEndpointView 'Tools' })
     $controls.EndpointBackButton.Add_Click({ & $showEndpointView 'Home' })
 
     # Gauges: uptime and signed-in users of the connected computer, then the row count and the
@@ -1890,6 +1975,229 @@ function Show-KNATMainWindowCore {
         }
     })
 
+    # Remote tools: Windows tools that open in their own window, started on the window thread
+    # like Remote PowerShell. The GPResult report and the recovery keys run in the background.
+    $openRemoteTool = {
+        param([Parameter(Mandatory)][string]$Tool, [Parameter(Mandatory)][string]$Label)
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput $Label { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        try {
+            $null = Start-KNATRemoteTool -ComputerName $target -Tool $Tool -Configuration $Configuration -Confirm:$false
+            $state.ActionCount++
+            $state.LastAction = $Label
+            & $addHistory -Action $Label -Status 'Started' -RecordCount 1 -Message ('Opened {0} for {1}.' -f $Label, $target)
+            & $writeStatus ('{0} opened for {1}.' -f $Label, $target) -Tone Ok -Lead $Label
+        }
+        catch {
+            & $addHistory -Action $Label -Status 'Failed' -RecordCount 0 -Message $_.Exception.Message
+            & $writeStatus ('{0} failed: {1}' -f $Label, $_.Exception.Message) -Tone Bad -Lead $Label
+        }
+    }
+    $controls.EndpointRdpButton.Add_Click({ & $openRemoteTool 'RemoteDesktop' 'Remote Desktop' })
+    $controls.EndpointCompMgmtButton.Add_Click({ & $openRemoteTool 'ComputerManagement' 'Computer Management' })
+    $controls.EndpointEventViewerButton.Add_Click({ & $openRemoteTool 'EventViewer' 'Event Viewer' })
+    $controls.EndpointServicesConsoleButton.Add_Click({ & $openRemoteTool 'Services' 'Services console' })
+    $controls.EndpointAdminShareButton.Add_Click({ & $openRemoteTool 'AdminShare' 'C$ share' })
+    $controls.EndpointGpResultButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput 'Group Policy report' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $runAction 'Group Policy report' {
+            $report = Export-KNATGroupPolicyReport -ComputerName $target -Configuration $Configuration
+            if ($report.Succeeded) { Invoke-Item -LiteralPath $report.Path }
+            @($report)
+        } -Variables @{ target = $target; Configuration = $Configuration }
+    })
+    $controls.EndpointBitLockerKeyButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput 'BitLocker recovery key' { & $getTarget }
+        if ($null -eq $target) { return }
+        & $rememberTarget $target
+        & $runAction 'BitLocker recovery key' {
+            @(Get-KNATBitLockerRecoveryKey -ComputerName $target -Configuration $Configuration)
+        } -Variables @{ target = $target; Configuration = $Configuration }
+    })
+
+    # Software and updates: uninstall, catalog search, and update install. Each change asks first.
+    $selectedResultValue = {
+        param([Parameter(Mandatory)][string]$Name)
+        $item = $controls.ResultDataGrid.SelectedItem
+        if ($null -eq $item -or $null -eq $item.PSObject.Properties[$Name]) { return $null }
+        $value = [string]$item.PSObject.Properties[$Name].Value
+        if ([string]::IsNullOrWhiteSpace($value)) { return $null }
+        return $value.Trim()
+    }
+    $controls.EndpointUninstallButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Uninstall software' {
+            $target = & $getTarget
+            $programText = ([string]$controls.EndpointUninstallNameTextBox.Text).Trim()
+            if ([string]::IsNullOrWhiteSpace($programText)) {
+                $programText = & $selectedResultValue 'ProductCode'
+                if ([string]::IsNullOrWhiteSpace($programText)) { $programText = & $selectedResultValue 'DisplayName' }
+                if (-not [string]::IsNullOrWhiteSpace($programText)) { $controls.EndpointUninstallNameTextBox.Text = $programText }
+            }
+            if ([string]::IsNullOrWhiteSpace($programText)) {
+                & $failInput $controls.EndpointUninstallNameTextBox 'Enter the program''s exact name or product code, or select it in the Installed software results.'
+            }
+            [pscustomobject]@{ Target = $target; Program = $programText; IsProductCode = ($programText -match '^\{[0-9A-Fa-f-]{36}\}$') }
+        }
+        if ($null -eq $request) { return }
+        $question = 'Uninstall {0} from {1}?{2}{2}It is removed silently and the computer is not restarted. The signed-in user is not asked.' -f $request.Program, $request.Target, [Environment]::NewLine
+        if (-not (& $askEndpointConfirmation $question 'Uninstall software')) { return }
+        & $rememberTarget $request.Target
+        & $runAction ('Uninstall {0}' -f $request.Program) {
+            if ($request.IsProductCode) { @(Uninstall-KNATSoftware -ComputerName $request.Target -ProductCode $request.Program -Configuration $Configuration -Confirm:$false) }
+            else { @(Uninstall-KNATSoftware -ComputerName $request.Target -DisplayName $request.Program -Configuration $Configuration -Confirm:$false) }
+        } -Variables @{ request = $request; Configuration = $Configuration }
+    })
+    $controls.EndpointKbSearchButton.Add_Click({
+        $kb = & $prepareInput 'Find update' {
+            $kbText = ([string]$controls.EndpointKbTextBox.Text).Trim()
+            if ($kbText -notmatch '^(?i)(KB)?\d{6,8}$') { & $failInput $controls.EndpointKbTextBox 'Enter a KB number, for example KB5034441.' }
+            $kbText
+        }
+        if ($null -eq $kb) { return }
+        & $runAction ('Find {0} in the Update Catalog' -f $kb) {
+            @(Find-KNATUpdateCatalog -KB $kb)
+        } -Variables @{ kb = $kb }
+    })
+    $installUpdate = {
+        param([Parameter(Mandatory)][string]$Target, [string]$PackagePath, [string]$UpdateId, [Parameter(Mandatory)][string]$Label)
+        $question = 'Install {0} on {1}?{2}{2}It installs silently and the computer is not restarted; the result says when a restart is needed.' -f $Label, $Target, [Environment]::NewLine
+        if (-not (& $askEndpointConfirmation $question 'Install update')) { return }
+        & $rememberTarget $Target
+        & $runAction ('Install {0}' -f $Label) {
+            $packages = if (-not [string]::IsNullOrWhiteSpace($packagePath)) { @($packagePath) }
+            else { @(Save-KNATUpdateCatalogFile -UpdateId $updateId | ForEach-Object { $_.Path }) }
+            foreach ($package in $packages) {
+                Install-KNATUpdatePackage -ComputerName $target -Path $package -Configuration $Configuration -Confirm:$false
+            }
+        } -Variables @{ target = $Target; packagePath = $PackagePath; updateId = $UpdateId; Configuration = $Configuration }
+    }
+    $controls.EndpointKbInstallSelectedButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Install selected update' {
+            $target = & $getTarget
+            $updateId = & $selectedResultValue 'UpdateId'
+            if ([string]::IsNullOrWhiteSpace($updateId)) {
+                & $failInput $controls.EndpointKbTextBox 'Select an update in the results of Find in catalog first.'
+            }
+            $title = & $selectedResultValue 'Title'
+            [pscustomobject]@{ Target = $target; UpdateId = $updateId; Label = $(if ($title) { $title } else { $updateId }) }
+        }
+        if ($null -eq $request) { return }
+        & $installUpdate -Target $request.Target -UpdateId $request.UpdateId -Label $request.Label
+    })
+    $controls.EndpointKbInstallFileButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $target = & $prepareInput 'Install update file' { & $getTarget }
+        if ($null -eq $target) { return }
+        $dialog = New-Object Microsoft.Win32.OpenFileDialog
+        $dialog.Title = 'Select an update package'
+        $dialog.Filter = 'Update package (*.msu;*.cab)|*.msu;*.cab'
+        $dialog.Multiselect = $false
+        if ($dialog.ShowDialog($window) -ne $true) { return }
+        & $installUpdate -Target $target -PackagePath $dialog.FileName -Label ([IO.Path]::GetFileName($dialog.FileName))
+    })
+
+    # Your scripts: a folder of .ps1 files (KNAT remembers the last one), run on the computer
+    # or on this PC. Listing only reads the files.
+    $scriptFolderFile = $null
+    try { $scriptFolderFile = Join-Path (Join-Path (Get-KNATDataRoot) 'Config') 'script-folder.txt' } catch { $scriptFolderFile = $null }
+    $initialScriptFolder = $null
+    if ($null -ne $scriptFolderFile -and (Test-Path -LiteralPath $scriptFolderFile -PathType Leaf)) {
+        try { $initialScriptFolder = ([IO.File]::ReadAllText($scriptFolderFile)).Trim() } catch { $initialScriptFolder = $null }
+    }
+    if ([string]::IsNullOrWhiteSpace($initialScriptFolder)) {
+        $effectiveTools = if ($null -ne $Configuration.PSObject.Properties['EffectiveConfiguration']) { $Configuration.EffectiveConfiguration.Tools } else { $Configuration.Tools }
+        $configuredFolders = @($effectiveTools.repositories | Where-Object { $_ -is [string] -and -not [string]::IsNullOrWhiteSpace($_) })
+        if ($configuredFolders.Count -gt 0) { $initialScriptFolder = [string]$configuredFolders[0] }
+    }
+    if (-not [string]::IsNullOrWhiteSpace($initialScriptFolder)) { $controls.EndpointScriptFolderTextBox.Text = $initialScriptFolder }
+    $controls.EndpointScriptBrowseButton.Add_Click({
+        Add-Type -AssemblyName System.Windows.Forms
+        $dialog = New-Object System.Windows.Forms.FolderBrowserDialog
+        $dialog.Description = 'Select the folder with your PowerShell scripts'
+        $dialog.ShowNewFolderButton = $false
+        $current = ([string]$controls.EndpointScriptFolderTextBox.Text).Trim()
+        if (-not [string]::IsNullOrWhiteSpace($current) -and (Test-Path -LiteralPath $current -PathType Container)) { $dialog.SelectedPath = $current }
+        if ($dialog.ShowDialog() -eq [System.Windows.Forms.DialogResult]::OK) {
+            $controls.EndpointScriptFolderTextBox.Text = $dialog.SelectedPath
+            & $pressButton $controls.EndpointScriptListButton
+        }
+    })
+    $controls.EndpointScriptListButton.Add_Click({
+        $folder = & $prepareInput 'List scripts' {
+            $folderText = ([string]$controls.EndpointScriptFolderTextBox.Text).Trim()
+            if ([string]::IsNullOrWhiteSpace($folderText)) { & $failInput $controls.EndpointScriptFolderTextBox 'Enter or browse to the folder with your scripts.' }
+            $folderText
+        }
+        if ($null -eq $folder) { return }
+        if ($null -ne $scriptFolderFile) {
+            try {
+                $configFolder = Split-Path -Path $scriptFolderFile -Parent
+                if (-not (Test-Path -LiteralPath $configFolder -PathType Container)) { $null = New-Item -Path $configFolder -ItemType Directory -Force }
+                [IO.File]::WriteAllText($scriptFolderFile, $folder)
+            }
+            catch { }
+        }
+        & $runAction 'List scripts' {
+            $entries = @(Get-KNATScriptCatalog -Path $folder -Configuration $Configuration)
+            $ActionPayload['Scripts'] = $entries
+            $entries
+        } -Variables @{ folder = $folder; Configuration = $Configuration } -OnComplete {
+            param($Outcome, $Context)
+            $scripts = @()
+            if ($null -ne $Outcome.Payload -and $Outcome.Payload.ContainsKey('Scripts')) { $scripts = @($Outcome.Payload['Scripts']) }
+            $choices = @($scripts | Where-Object { $_.Runnable } | ForEach-Object {
+                    $label = if ([string]::IsNullOrWhiteSpace([string]$_.Synopsis)) { [string]$_.Name } else { '{0}  -  {1}' -f $_.Name, $_.Synopsis }
+                    [pscustomobject]@{ Label = $label; Path = [string]$_.Path; Name = [string]$_.Name }
+                })
+            $controls.EndpointScriptComboBox.ItemsSource = $choices
+            if ($choices.Count -gt 0) { $controls.EndpointScriptComboBox.SelectedIndex = 0 }
+        }
+    })
+    $controls.EndpointScriptRunButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Run script' {
+            $target = & $getTarget
+            $script = $controls.EndpointScriptComboBox.SelectedItem
+            if ($null -eq $script) { & $failInput $controls.EndpointScriptComboBox 'List the scripts in your folder and select one.' }
+            [pscustomobject]@{ Target = $target; Path = [string]$script.Path; Name = [string]$script.Name; RunOn = [string]$controls.EndpointScriptRunOnComboBox.SelectedItem.Tag }
+        }
+        if ($null -eq $request) { return }
+        $where = if ($request.RunOn -eq 'Target') { 'on ' + $request.Target } else { 'on this PC, for ' + $request.Target }
+        $question = 'Run {0} {1}?{2}{2}It runs with your admin account and can change the computer.' -f $request.Name, $where, [Environment]::NewLine
+        if (-not (& $askEndpointConfirmation $question 'Run script')) { return }
+        & $rememberTarget $request.Target
+        & $runAction ('Run {0}' -f $request.Name) {
+            @(Invoke-KNATScript -ComputerName $request.Target -Path $request.Path -RunOn $request.RunOn -Configuration $Configuration -Confirm:$false)
+        } -Variables @{ request = $request; Configuration = $Configuration }
+    })
+    $controls.EndpointCopyFileButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Copy file' {
+            $target = & $getTarget
+            $destination = ([string]$controls.EndpointCopyDestinationTextBox.Text).Trim()
+            if ($destination -notmatch '^[A-Za-z]:\\') { & $failInput $controls.EndpointCopyDestinationTextBox 'Enter a folder on the computer, such as C:\Users\Public\Desktop.' }
+            [pscustomobject]@{ Target = $target; Destination = $destination }
+        }
+        if ($null -eq $request) { return }
+        $dialog = New-Object Microsoft.Win32.OpenFileDialog
+        $dialog.Title = 'Select the file to copy'
+        $dialog.Multiselect = $false
+        if ($dialog.ShowDialog($window) -ne $true) { return }
+        $file = $dialog.FileName
+        & $rememberTarget $request.Target
+        & $runAction ('Copy {0}' -f [IO.Path]::GetFileName($file)) {
+            @(Copy-KNATFileToComputer -ComputerName $request.Target -Path $file -Destination $request.Destination -Configuration $Configuration -Confirm:$false)
+        } -Variables @{ request = $request; file = $file; Configuration = $Configuration }
+    })
+
     # Relaunch elevated: offered on an admin account that is not elevated. The new process is
     # started through the same launcher; this window closes only when it started.
     $relaunchElevated = {
@@ -2025,6 +2333,7 @@ function Show-KNATMainWindowCore {
                     @(Get-KNATPrintJob @baseParameters)
                 }
                 'BitLocker' { @(Get-KNATBitLockerStatus @baseParameters) }
+                'UserProfile' { @(Get-KNATUserProfile @baseParameters) }
                 'LogonEvent' {
                     $baseParameters.StartTime = [datetime]::Now.AddDays(-1 * $request.LookbackDays)
                     $baseParameters.EndTime = [datetime]::Now
@@ -2052,15 +2361,29 @@ function Show-KNATMainWindowCore {
         $search = & $prepareInput 'Directory Search' { & $getDirectorySearch }
         if ($null -eq $search) { return }
         & $runAction 'Directory Search' {
+            $parameters = @{ MatchMode = $search.MatchMode; ResultLimit = $search.ResultLimit; Configuration = $Configuration }
+            if (-not [string]::IsNullOrWhiteSpace($search.DomainProfile)) { $parameters.DomainProfile = $search.DomainProfile }
             switch ($search.ObjectType) {
                 'User' {
-                    @(Find-KNATADUser -DisplayName $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                    if ($null -ne $search.Query) { $parameters.DisplayName = $search.Query }
+                    foreach ($criterion in $search.UserCriteria.PSObject.Properties) {
+                        if ($null -ne $criterion.Value) { $parameters[$criterion.Name] = $criterion.Value }
+                    }
+                    @(Find-KNATADUser @parameters)
                 }
                 'Computer' {
-                    @(Find-KNATADComputer -Name $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                    $parameters.Name = $search.Query
+                    if ($search.ResolveIPAddress) { $parameters.ResolveIPAddress = $true }
+                    @(Find-KNATADComputer @parameters)
                 }
                 'Group' {
-                    @(Find-KNATADGroup -Name $search.Query -MatchMode $search.MatchMode -ResultLimit $search.ResultLimit -Configuration $Configuration)
+                    $parameters.Name = $search.Query
+                    $parameters.Category = $search.GroupCategory
+                    @(Find-KNATADGroup @parameters)
+                }
+                'OrganizationalMailbox' {
+                    $parameters.DisplayName = $search.Query
+                    @(Find-KNATADOrganizationalMailbox @parameters)
                 }
                 default {
                     throw "Unsupported directory object type: $($search.ObjectType)"
@@ -2075,13 +2398,13 @@ function Show-KNATMainWindowCore {
         & $runAction 'Directory Object Detail' {
             switch ($tool.ObjectType) {
                 'User' {
-                    @(Get-KNATADUserDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                    @(Get-KNATADUserDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -DomainProfile $tool.DomainProfile -Configuration $Configuration)
                 }
                 'Computer' {
-                    @(Get-KNATADComputerDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                    @(Get-KNATADComputerDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -DomainProfile $tool.DomainProfile -Configuration $Configuration)
                 }
                 'Group' {
-                    @(Get-KNATADGroupDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -Configuration $Configuration)
+                    @(Get-KNATADGroupDetail -Identity $tool.Identity -DetailLevel $tool.DetailLevel -DomainProfile $tool.DomainProfile -Configuration $Configuration)
                 }
                 default {
                     throw "Unsupported directory object type: $($tool.ObjectType)"
@@ -2100,10 +2423,10 @@ function Show-KNATMainWindowCore {
         if ($null -eq $tool) { return }
         & $runAction 'Directory Membership' {
             if ($tool.ObjectType -eq 'Group') {
-                @(Get-KNATADGroupMember -Identity $tool.Identity -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -Configuration $Configuration)
+                @(Get-KNATADGroupMember -Identity $tool.Identity -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -DomainProfile $tool.DomainProfile -Configuration $Configuration)
             }
             else {
-                @(Get-KNATADGroupMembership -Identity $tool.Identity -ObjectType $tool.ObjectType -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -Configuration $Configuration)
+                @(Get-KNATADGroupMembership -Identity $tool.Identity -ObjectType $tool.ObjectType -MembershipMode $tool.MembershipMode -ResultLimit $tool.ResultLimit -DomainProfile $tool.DomainProfile -Configuration $Configuration)
             }
         } -Variables @{ tool = $tool; Configuration = $Configuration }
     })
@@ -2126,6 +2449,7 @@ function Show-KNATMainWindowCore {
                 -ObjectType $tool.ObjectType `
                 -MembershipMode $tool.MembershipMode `
                 -ResultLimit $tool.ResultLimit `
+                -DomainProfile $tool.DomainProfile `
                 -Configuration $Configuration)
         } -Variables @{ tool = $tool; Configuration = $Configuration }
     })
@@ -2135,29 +2459,29 @@ function Show-KNATMainWindowCore {
         & $runAction 'Directory Report' {
             switch ($report.ReportKind) {
                 'OrganizationalUnit' {
-                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; DomainProfile=$report.DomainProfile; Configuration=$Configuration }
                     if ($null -ne $report.Query) { $parameters.Name = $report.Query }
                     @(Get-KNATADOrganizationalUnit @parameters)
                 }
                 'DisabledAccount' {
-                    @(Get-KNATADAccountReport -ObjectType $report.ObjectType -ReportType Disabled -ResultLimit $report.ResultLimit -Configuration $Configuration)
+                    @(Get-KNATADAccountReport -ObjectType $report.ObjectType -ReportType Disabled -ResultLimit $report.ResultLimit -DomainProfile $report.DomainProfile -Configuration $Configuration)
                 }
                 'StaleAccount' {
                     $parameters = @{
                         ObjectType=$report.ObjectType; ReportType='Stale'; InactiveDays=$report.InactiveDays
-                        ResultLimit=$report.ResultLimit; Configuration=$Configuration
+                        ResultLimit=$report.ResultLimit; DomainProfile=$report.DomainProfile; Configuration=$Configuration
                     }
                     if ($report.IncludeNeverLoggedOn) { $parameters.IncludeNeverLoggedOn = $true }
                     if ($report.IncludeDisabled) { $parameters.IncludeDisabled = $true }
                     @(Get-KNATADAccountReport @parameters)
                 }
                 'AdministrativeAccount' {
-                    $parameters = @{ DetectionMode='Either'; MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    $parameters = @{ DetectionMode='Either'; MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; DomainProfile=$report.DomainProfile; Configuration=$Configuration }
                     if ($null -ne $report.Query) { $parameters.SearchText = $report.Query }
                     @(Find-KNATADAdministrativeAccount @parameters)
                 }
                 'OrganizationalMailbox' {
-                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; Configuration=$Configuration }
+                    $parameters = @{ MatchMode=$report.MatchMode; ResultLimit=$report.ResultLimit; DomainProfile=$report.DomainProfile; Configuration=$Configuration }
                     if ($null -ne $report.Query) { $parameters.DisplayName = $report.Query }
                     @(Find-KNATADOrganizationalMailbox @parameters)
                 }
@@ -2166,6 +2490,17 @@ function Show-KNATMainWindowCore {
                 }
             }
         } -Variables @{ report = $report; Configuration = $Configuration }
+    })
+    $controls.RsatStatusButton.Add_Click({
+        & $runAction 'RSAT status' { @(Get-KNATRsatStatus) }
+    })
+    $controls.RsatInstallButton.Add_Click({
+        if ($state.ActionRunning) { return }
+        $answer = [Windows.MessageBox]::Show($window, 'Install the recommended RSAT tools that are missing on this PC? Windows may download them, which can take several minutes.', 'Install RSAT', [Windows.MessageBoxButton]::YesNo, [Windows.MessageBoxImage]::Question, [Windows.MessageBoxResult]::No)
+        if ($answer -ne [Windows.MessageBoxResult]::Yes) { return }
+        & $runAction 'Install RSAT' {
+            @(Install-KNATRsat -Configuration $Configuration -Confirm:$false)
+        } -Variables @{ Configuration = $Configuration }
     })
     $controls.DiagnosticSnapshotButton.Add_Click({
         & $runAction 'Local Diagnostics' {
@@ -3239,6 +3574,10 @@ function Show-KNATMainWindowCore {
         HealthDiskCriticalTextBox          = 'HealthAssessmentButton'
         HealthMaximumHotFixesTextBox       = 'HealthAssessmentButton'
         DirectoryQueryTextBox              = 'DirectorySearchButton'
+        DirectoryDodIdTextBox              = 'DirectorySearchButton'
+        DirectoryGivenNameTextBox          = 'DirectorySearchButton'
+        DirectorySurnameTextBox            = 'DirectorySearchButton'
+        DirectoryOrganizationTextBox       = 'DirectorySearchButton'
         DirectoryIdentityTextBox           = 'DirectoryDetailButton'
         DirectoryDifferenceIdentityTextBox = 'DirectoryCompareButton'
         DirectoryReportQueryTextBox        = 'DirectoryReportButton'

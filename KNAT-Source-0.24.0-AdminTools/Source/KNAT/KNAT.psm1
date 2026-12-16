@@ -104,6 +104,19 @@ $script:KNATPublicFunctions = @(
     'Test-KNATDRAGroupMovePlan'
     'Test-KNATPendingRestart'
     'Test-KNATTarget'
+    'Start-KNATRemoteTool'
+    'Export-KNATGroupPolicyReport'
+    'Get-KNATBitLockerRecoveryKey'
+    'Get-KNATUserProfile'
+    'Uninstall-KNATSoftware'
+    'Install-KNATUpdatePackage'
+    'Get-KNATScriptCatalog'
+    'Invoke-KNATScript'
+    'Copy-KNATFileToComputer'
+    'Find-KNATUpdateCatalog'
+    'Save-KNATUpdateCatalogFile'
+    'Get-KNATRsatStatus'
+    'Install-KNATRsat'
 )
 foreach ($functionName in $script:KNATPublicFunctions) {
     if (-not (Test-Path -LiteralPath "Function:\$functionName")) {

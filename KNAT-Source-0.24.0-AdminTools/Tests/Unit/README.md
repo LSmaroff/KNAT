@@ -93,7 +93,7 @@ leaks into the later `It` blocks of that `Context`, so give each mocked test its
   `-PickLogOffUser` and the Tanium token prompt (typed, pasted, or one token from the clipboard).
 - `GuiEndpoint.Tests.ps1` validates the 0.23.0 endpoint-first window: the tab order with
   Active Directory's three sections and the collapsed Diagnostics tab; the command bar and its
-  list; no status bar; the nine tiles (Quick fixes first since 0.23.1) and their pages; gauges, grouped results and the
+  list; no status bar; the ten tiles (Quick fixes first since 0.23.1, Remote tools since 0.24.0) and their pages; gauges, grouped results and the
   Indigo Beacon tokens; one tone per status word in pills, group headers and gauges; no shared
   Alt key among visible controls. Behaviour checks take controller code out and run it with
   stand-ins: which column a result is grouped by, the gauge arc, the signed-in rule (nobody
@@ -125,3 +125,10 @@ in shipped configuration without startup provider discovery or installer prompti
   `Invoke-KNATEndpointRemoteCommand`), with tripwire mocks on `Invoke-CimMethod`, `New-CimSession`,
   `Invoke-Command`, and `Start-Process`. No test restarts, shuts down, or signs out anything, stops a process or a
   service, or opens a window. See `Documentation\ENDPOINT-ACTIONS.md`.
+
+0.24.0 adds Describe blocks for the AD search additions (`Directory.Tests.ps1`), the Remote
+tools, GPResult and recovery keys, and the uninstall, update, catalog, script, and file-copy
+commands (`EndpointAction.Tests.ps1`, with `Invoke-KNATRemoteSessionOperation`,
+`Invoke-KNATUpdateCatalogRequest`, `Save-KNATDownload`, and `Invoke-KNATLocalScript` mocked),
+and the user profile inventory (`Inventory.Tests.ps1`). No test contacts a computer or the
+catalog.

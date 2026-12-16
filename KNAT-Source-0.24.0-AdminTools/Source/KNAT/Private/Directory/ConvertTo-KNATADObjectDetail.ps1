@@ -52,6 +52,7 @@ function ConvertTo-KNATADObjectDetail {
         ObjectGuid = ConvertTo-KNATADGuid -Value (Get-KNATADFirstAttribute $Resolution.Row 'objectGUID')
         Enabled = $uac.Enabled; SmartCardRequired = $uac.SmartCardRequired
         PasswordNeverExpires = $uac.PasswordNeverExpires
+        LockoutRecorded = ($null -ne (ConvertTo-KNATADDateTime -Value (Get-KNATADFirstAttribute $Resolution.Row 'lockoutTime')))
         GroupCategory = $groupType.Category; GroupScope = $groupType.Scope
         Attributes = $attributes; TruncatedAttributes = $truncatedAttributes.ToArray()
         Warnings = $warnings.ToArray(); CollectedAt = [datetimeoffset]::Now
