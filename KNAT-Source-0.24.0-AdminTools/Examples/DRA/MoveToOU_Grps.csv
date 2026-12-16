@@ -1,0 +1,2 @@
+distinguishedName,MoveToOU,Domain,Ticket,Reason
+"CN=Example Group,OU=Old Groups,DC=example,DC=mil","OU=New Groups,DC=example,DC=mil",example.mil,CHANGE-EXAMPLE,"Approved organizational realignment"

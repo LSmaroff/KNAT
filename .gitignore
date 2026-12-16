@@ -10,3 +10,7 @@
 # Field-test results copied back from NIPR. They name computers, accounts and DoD IDs.
 KnatFieldTest*.zip
 KnatFieldTest*/
+
+# Local reference files from the user (contain names and domain details)
+FIDI.ps1
+HandBack2PC.txt
