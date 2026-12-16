@@ -59,6 +59,13 @@ It ships as `[".adw", ".adf"]`: a workstation administrator signs in as the DoD 
 
 ## Active Directory domain profiles
 
+With no profile in `ActiveDirectory.domainProfiles` at all (the shipped default), KNAT uses an
+"Automatic" profile for the signed-in user's own domain (0.23.1): the domain from
+`USERDNSDOMAIN`, the domain as the server, and a search base built from its labels
+(`corp.example.mil` gives `DC=corp,DC=example,DC=mil`). Windows sets `USERDNSDOMAIN` only for a
+domain sign-in, so a local account gets no lookup. As soon as one profile is configured, the
+automatic one is not used; set `defaultDomainProfile` then.
+
 Each entry in `ActiveDirectory.domainProfiles` requires `name`, `domain`, `searchBase`, and
 `enabled` (a Boolean). A missing required key is reported as a field error.
 

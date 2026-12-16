@@ -176,6 +176,69 @@ Describe 'KNAT field test script' {
         [IO.File]::ReadAllText($result.ReportPath) | Should Match '\[SKIP\] Disruptive: Restart: the confirmation text was not typed\.'
     }
 
+    It 'logs off the user picked from the signed-in list, or nobody when Enter is pressed' {
+        Mock Get-KNATIdentityContext { $global:KNATFieldTestAdminIdentity }
+        Mock Get-KNATEndpointOverview { throw 'not needed' }
+        Mock Get-KNATSignedInUser {
+            $loggedOff = @($global:KNATFieldTestActionCalls | Where-Object { $_.Action -eq 'LogOffSession' }).Count -gt 0
+            $sessions = if ($loggedOff) { @() } else { @($global:KNATFieldTestSession) }
+            [pscustomobject]@{ Reachable = $true; Sessions = $sessions; SignedInCount = @($sessions).Count; Warnings = @() }
+        }
+        Mock Invoke-KNATEndpointAction {
+            $global:KNATFieldTestActionCalls.Add([pscustomobject]@{ Action = $Action; SessionId = $SessionId; ConfirmGiven = $PSBoundParameters.ContainsKey('Confirm') })
+            [pscustomobject]@{ Status = 'Succeeded'; Succeeded = $true; Changed = $true
+                Data = [pscustomobject]@{ ReturnCode = 0; SignedInCheck = 'UsersSignedIn'; Message = 'done' }; Error = $null }
+        }
+
+        $global:KNATFieldTestActionCalls = New-Object 'System.Collections.Generic.List[object]'
+        Mock Read-Host { '1' }
+        $result = & $fieldScript -OutputRoot (Join-Path $TestDrive 'pick') -Stage Disruptive -TestComputer 'PC-TEST-01' -PickLogOffUser
+        $calls = @($global:KNATFieldTestActionCalls.ToArray())
+        $calls.Count | Should Be 1
+        $calls[0].Action | Should Be 'LogOffSession'
+        $calls[0].SessionId | Should Be 2
+        $calls[0].ConfirmGiven | Should Be $false
+        [IO.File]::ReadAllText($result.ReportPath) | Should Match '\[PASS\] Disruptive: After the log off, sessions left for jdoe: 0'
+        $share = [IO.File]::ReadAllText($result.SharePath)
+        foreach ($secret in @('jdoe', 'DOE, JANE', 'PC-TEST-01')) { $share.Contains($secret) | Should Be $false }
+
+        $global:KNATFieldTestActionCalls = New-Object 'System.Collections.Generic.List[object]'
+        Mock Read-Host { '' }
+        $result = & $fieldScript -OutputRoot (Join-Path $TestDrive 'pick-none') -Stage Disruptive -TestComputer 'PC-TEST-01' -PickLogOffUser
+        $global:KNATFieldTestActionCalls.Count | Should Be 0
+        [IO.File]::ReadAllText($result.ReportPath) | Should Match '\[SKIP\] Disruptive: Log off: no user was picked\.'
+
+        $global:KNATFieldTestActionCalls = New-Object 'System.Collections.Generic.List[object]'
+        $result = & $fieldScript -OutputRoot (Join-Path $TestDrive 'by-domain-name') -Stage Disruptive -TestComputer 'PC-TEST-01' -LogOffUserName 'EXAMPLE\jdoe'
+        @($global:KNATFieldTestActionCalls.ToArray())[0].SessionId | Should Be 2
+    }
+
+    It 'reads the Tanium token typed or pasted, or takes one token from the clipboard and clears it' {
+        $ast = [System.Management.Automation.Language.Parser]::ParseFile($fieldScript, [ref]$null, [ref]$null)
+        $assignment = $ast.Find({ param($node) $node -is [System.Management.Automation.Language.AssignmentStatementAst] -and
+                $node.Left.Extent.Text -eq '$readTaniumToken' }, $true)
+        $readToken = [scriptblock]::Create($assignment.Right.Extent.Text.Trim().TrimStart('{').TrimEnd('}'))
+
+        $typed = New-Object System.Security.SecureString
+        foreach ($c in 'token-typed'.ToCharArray()) { $typed.AppendChar($c) }
+        $global:KNATFieldTestTyped = $typed
+        Mock Read-Host { $global:KNATFieldTestTyped }
+        Mock Get-Clipboard { throw 'the clipboard must not be read when a token was typed' }
+        Mock Set-Clipboard { }
+        (& $readToken).Length | Should Be 11
+
+        Mock Read-Host { New-Object System.Security.SecureString }
+        Mock Get-Clipboard { "  token-abc123`r`n" }
+        $fromClipboard = & $readToken
+        $fromClipboard.Length | Should Be 12
+        $fromClipboard.IsReadOnly() | Should Be $true
+        Assert-MockCalled Set-Clipboard -Times 1 -Exactly -Scope It
+
+        Mock Get-Clipboard { 'not a token' }
+        { & $readToken } | Should Throw 'the clipboard does not hold one'
+        Remove-Variable -Name KNATFieldTestTyped -Scope Global -ErrorAction SilentlyContinue
+    }
+
     It 'skips the fixes on a session that is not an elevated admin account, and checks that KNAT refuses' {
         $global:KNATFieldTestActionCalls = New-Object 'System.Collections.Generic.List[object]'
         Mock Get-KNATIdentityContext {

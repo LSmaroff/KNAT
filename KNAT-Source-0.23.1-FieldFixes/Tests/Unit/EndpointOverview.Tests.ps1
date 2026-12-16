@@ -365,13 +365,25 @@ Describe 'KNAT signed-in users and endpoint overview (mocked endpoint)' {
             (@($report.Warnings) -join ' ') | Should Match 'The LDAP server is unavailable'
         }
 
-        It 'reports Unavailable when no Active Directory domain profile is configured' {
+        It 'reports Unavailable when no Active Directory domain profile is configured and the user has no domain' {
+            Mock -ModuleName KNAT Get-KNATAutomaticADDomain { $null }
             $state = New-KNATEndpointOverviewTestState
             $report = Get-KNATSignedInUser -ComputerName 'KNAT-TEST-01' -Configuration (New-KNATEndpointOverviewTestConfiguration)
             $report.DirectoryLookup | Should Be 'Unavailable'
             $report.SignedInCount | Should Be 3
             (@($report.Warnings) -join ' ') | Should Match 'domain profile'
             $state.DirectoryFilters.Count | Should Be 0
+        }
+
+        It 'looks names up in the signed-in user''s domain when no domain profile is configured' {
+            Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'corp.example.test' }
+            $state = New-KNATEndpointOverviewTestState
+            $report = Get-KNATSignedInUser -ComputerName 'KNAT-TEST-01' -Configuration (New-KNATEndpointOverviewTestConfiguration)
+            $report.DirectoryLookup | Should Not Be 'Unavailable'
+            $state.DirectoryFilters.Count | Should Be 1
+            Assert-MockCalled Invoke-KNATNativeLdapSearch -ModuleName KNAT -Times 1 -Exactly -Scope It -ParameterFilter {
+                $DomainProfile.Name -eq 'Automatic' -and $DomainProfile.Server -eq 'corp.example.test' -and $DomainProfile.SearchBase -eq 'DC=corp,DC=example,DC=test'
+            }
         }
 
         It 'does not search Active Directory with -SkipDirectoryLookup or for local accounts only' {

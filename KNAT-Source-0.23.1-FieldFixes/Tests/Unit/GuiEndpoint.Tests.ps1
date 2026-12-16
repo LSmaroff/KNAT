@@ -37,6 +37,9 @@ Describe 'KNAT GUI endpoint workspace' {
         $script:CoreParseErrorCount = @($parseErrors).Count
         $script:AdminOnlyNames = @(
             'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
+            'EndpointQuickFixTileButton', 'EndpointQuickDnsButton', 'EndpointQuickGroupPolicyButton',
+            'EndpointQuickPrintClearButton', 'EndpointQuickSpoolerButton', 'EndpointQuickMachinePolicyButton',
+            'EndpointQuickTaniumButton',
             'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointLogOffButton',
             'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
             'EndpointCcmSoftwareInventoryButton', 'EndpointCcmUpdateScanButton', 'EndpointCcmUpdateEvaluationButton',
@@ -98,11 +101,11 @@ Describe 'KNAT GUI endpoint workspace' {
             $script:Xaml.SelectSingleNode("//*[@x:Name='StatusText']", $script:Ns).GetAttribute('AutomationProperties.LiveSetting') | Should Be 'Polite'
         }
 
-        It 'draws eight action tiles with an icon, a title and a one-line description' {
+        It 'draws nine action tiles with an icon, a title and a one-line description, Quick fixes first' {
             $tiles = @($script:Xaml.SelectNodes("//p:StackPanel[@x:Name='EndpointHomeView']//p:Button", $script:Ns))
-            $tiles.Count | Should Be 8
-            (@($tiles | Select-Object -First 4 | ForEach-Object { $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') }) -join ',') |
-                Should BeExactly 'EndpointConsoleTileButton,EndpointPowerTileButton,EndpointPolicyTileButton,EndpointSoftwareTileButton'
+            $tiles.Count | Should Be 9
+            (@($tiles | Select-Object -First 5 | ForEach-Object { $_.GetAttribute('Name', 'http://schemas.microsoft.com/winfx/2006/xaml') }) -join ',') |
+                Should BeExactly 'EndpointQuickFixTileButton,EndpointConsoleTileButton,EndpointPowerTileButton,EndpointPolicyTileButton,EndpointSoftwareTileButton'
             foreach ($tile in $tiles) {
                 $tile.GetAttribute('Style') | Should Match '^\{StaticResource Tile(Small)?\}$'
                 $tile.GetAttribute('Tag') | Should Match '^\{StaticResource Icon\w+\}$'
@@ -112,7 +115,7 @@ Describe 'KNAT GUI endpoint workspace' {
         }
 
         It 'keeps one view per tile and starts on the tiles' {
-            foreach ($viewName in @('Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process')) {
+            foreach ($viewName in @('QuickFix', 'Power', 'Policy', 'Software', 'Inventory', 'Health', 'Service', 'Process')) {
                 $view = $script:Xaml.SelectSingleNode("//p:StackPanel[@x:Name='Endpoint$($viewName)View']", $script:Ns)
                 ($null -ne $view) | Should Be $true
                 $view.GetAttribute('Visibility') | Should BeExactly 'Collapsed'
@@ -204,6 +207,28 @@ Describe 'KNAT GUI endpoint workspace' {
     }
 
     Context 'Window controller' {
+        It 'runs each Quick fix as the same action as its button in its own view' {
+            $s = [regex]::Escape('$')
+            $expected = [ordered]@{
+                EndpointQuickDnsButton           = "-Action 'ClearDnsCache'"
+                EndpointQuickGroupPolicyButton   = "-Action 'UpdateGroupPolicy'"
+                EndpointQuickPrintClearButton    = "-Action 'ClearPrintQueue'"
+                EndpointQuickSpoolerButton       = "-Action 'RestartService' -Label 'Restart print spooler' -Extra @{ Name = 'Spooler' }"
+                EndpointQuickMachinePolicyButton = "-Action 'ConfigMgrMachinePolicy'"
+                EndpointQuickTaniumButton        = "-Action 'RestartTaniumClient'"
+            }
+            foreach ($name in $expected.Keys) {
+                $script:CoreText | Should Match ($s + 'controls\.' + $name + '\.Add_Click\(\{ & ' + $s + 'runEndpointFix ' + [regex]::Escape($expected[$name]))
+            }
+            $script:CoreText | Should Match ([regex]::Escape("`$controls.EndpointQuickFixTileButton.Add_Click({ & `$showEndpointView 'QuickFix' })"))
+            $views = Get-KNATGuiEndpointAssignmentText -Ast $script:CoreAst -Name '$endpointViews'
+            $views | Should Match "QuickFix\s+= @\{ Element = \`$ui\.EndpointQuickFixView; Title = 'Quick fixes'; Tile = \`$controls\.EndpointQuickFixTileButton; First = \`$controls\.EndpointQuickDnsButton \}"
+            $views | Should Match "Home\s+= @\{[^}]*First = \`$controls\.EndpointQuickFixTileButton \}"
+            # The DNS flush is in Quick fixes and still where it was.
+            ($null -ne $script:Xaml.SelectSingleNode("//p:StackPanel[@x:Name='EndpointQuickFixView']//p:Button[@x:Name='EndpointQuickDnsButton']", $script:Ns)) | Should Be $true
+            ($null -ne $script:Xaml.SelectSingleNode("//p:StackPanel[@x:Name='EndpointProcessView']//p:Button[@x:Name='EndpointDnsFlushButton']", $script:Ns)) | Should Be $true
+        }
+
         It 'lists every fix control as admin-only' {
             $text = Get-KNATGuiEndpointAssignmentText -Ast $script:CoreAst -Name '$adminOnlyControls'
             $listed = @([regex]::Matches($text, '\$controls\.(\w+)') | ForEach-Object { $_.Groups[1].Value } | Sort-Object)

@@ -25,7 +25,7 @@ To see what a run would do without doing it, add `-PlanOnly`.
 | `Endpoint` | Connect overview and signed-in users, with the Active Directory name and title | `-TestComputer` to also read a remote computer |
 | `Build` | Pester suite, self-tests, launcher check | nothing; several minutes |
 | `Fixes` | On the test computer: each fix that does not interrupt a user, with `-WhatIf` and then for real; two refusals that must hold | `-TestComputer`, an elevated admin account |
-| `Disruptive` | On the test computer, only what you name: `-TestProcessName` (end process), `-LogOffUserName` (log off), `-IncludeRestart` (restart, after typing a confirmation) | `-TestComputer`, an elevated admin account |
+| `Disruptive` | On the test computer, only what you name: `-TestProcessName` (end process), `-PickLogOffUser` (log off a user you pick from the signed-in list) or `-LogOffUserName` (the Windows user name, which a smart card sign-in also has), `-IncludeRestart` (restart, after typing a confirmation) | `-TestComputer`, an elevated admin account |
 | `Console` | Opens the remote PowerShell window | `-TestComputer`, an elevated admin account |
 | `Tanium` | The Tanium smoke test, then the name-filter check and a known group membership (`-TaniumKnownGroup`) | `-TaniumServerUrl`; `-TaniumCertificateThumbprint` when CAC is enforced |
 | `Gui` | Opens the window, then lists what to look at | add `-Interactive` to type the answers |
@@ -42,9 +42,10 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Manual\Invoke-KN
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Identity,Endpoint,Fixes,Console,Gui -TestComputer WKS-TEST-01 -Interactive
 
 # 3. The disruptive fixes, on a test computer whose user knows:
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Disruptive -TestComputer WKS-TEST-01 -TestProcessName notepad.exe -LogOffUserName <user> -IncludeRestart -Interactive
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Disruptive -TestComputer WKS-TEST-01 -TestProcessName notepad.exe -PickLogOffUser -IncludeRestart -Interactive
 
-# 4. Tanium (asks for the API token with hidden input):
+# 4. Tanium (asks for the API token with hidden input; paste it with Ctrl+V or a right-click,
+#    or press Enter on the empty prompt to use the token you copied to the clipboard):
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Tanium -TaniumServerUrl https://tanium.example.mil -TaniumCertificateThumbprint <thumbprint> -TaniumKnownGroup "<a group this PC is in>" -Interactive
 ```
 

@@ -19,7 +19,7 @@
                    -WhatIf and then for real, plus two refusals that must hold. Needs an elevated
                    admin account.
       Disruptive   On -TestComputer only, each one only when its own parameter is given:
-                   end a process (-TestProcessName), log off a user (-LogOffUserName), restart
+                   end a process (-TestProcessName), log off a user (-PickLogOffUser picks from the signed-in list; or -LogOffUserName), restart
                    (-IncludeRestart, with a typed confirmation). Needs an elevated admin account.
       Console      Opens the remote PowerShell window for -TestComputer.
       Tanium       The Tanium smoke test plus the two open checks (the installed-applications
@@ -45,7 +45,7 @@
     Everything except the disruptive fixes, against one test computer.
 
 .EXAMPLE
-    .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Disruptive -TestComputer WKS-TEST-01 -TestProcessName notepad.exe -LogOffUserName 1234567890 -IncludeRestart
+    .\Tests\Manual\Invoke-KNATFieldTest.ps1 -Stage Disruptive -TestComputer WKS-TEST-01 -TestProcessName notepad.exe -PickLogOffUser -IncludeRestart -Interactive
 #>
 [CmdletBinding()]
 param (
@@ -65,8 +65,10 @@ param (
     [ValidatePattern('^[A-Za-z0-9_.-]{1,260}$')]
     [string]$TestProcessName,
 
-    [ValidatePattern('^[A-Za-z0-9_.$-]{1,104}$')]
+    [ValidatePattern('^([A-Za-z0-9_.-]{1,64}\\)?[A-Za-z0-9_.$-]{1,104}$')]
     [string]$LogOffUserName,
+
+    [switch]$PickLogOffUser,
 
     [switch]$IncludeRestart,
 
@@ -184,8 +186,9 @@ foreach ($stageName in $stages) {
                 $parts = @()
                 if ($TestProcessName) { $parts += "end process $TestProcessName" }
                 if ($LogOffUserName) { $parts += "log off $LogOffUserName" }
+                elseif ($PickLogOffUser) { $parts += 'log off a user you pick from the signed-in list' }
                 if ($IncludeRestart) { $parts += 'RESTART (typed confirmation)' }
-                if ($parts.Count -eq 0) { 'nothing: give -TestProcessName, -LogOffUserName or -IncludeRestart' } else { "CHANGES $TestComputer`: " + ($parts -join ', ') }
+                if ($parts.Count -eq 0) { 'nothing: give -TestProcessName, -LogOffUserName, -PickLogOffUser or -IncludeRestart' } else { "CHANGES $TestComputer`: " + ($parts -join ', ') }
             }
         }
         'Console' { if ($TestComputer) { "opens a PowerShell window connected to $TestComputer" } else { 'SKIPPED: needs -TestComputer' } }
@@ -483,24 +486,46 @@ if ($stages -contains 'Disruptive') {
             & $ask $s "Did KNAT name the signed-in user (user name, AD name, title) before ending $TestProcessName, and did the process end?"
         }
         else { & $write 'SKIP' $s 'End process: no -TestProcessName.' }
-        if ($LogOffUserName) {
+        if ($LogOffUserName -or $PickLogOffUser) {
             try {
                 $report = Get-KNATSignedInUser -ComputerName $TestComputer -WarningAction SilentlyContinue
-                $match = @($report.Sessions | Where-Object { [string]$_.UserName -eq $LogOffUserName -or [string]$_.AccountName -eq $LogOffUserName })
-                if ($match.Count -eq 0 -or $null -eq $match[0].SessionId) {
-                    & $write 'FAIL' $s "Log off: no session with an ID was found for $LogOffUserName on $TestComputer."
+                $withId = @($report.Sessions | Where-Object { $null -ne $_.SessionId })
+                $chosen = $null
+                if ($LogOffUserName) {
+                    # A smart card sign-in still has a Windows user name; DOMAIN\name also matches.
+                    $wanted = ($LogOffUserName -split '\\')[-1]
+                    $chosen = @($withId | Where-Object { [string]$_.UserName -eq $wanted -or [string]$_.AccountName -eq $LogOffUserName -or [string]$_.AccountName -eq $wanted }) | Select-Object -First 1
+                    if ($null -eq $chosen) { & $write 'FAIL' $s "Log off: no session with an ID was found for $LogOffUserName on $TestComputer." }
+                }
+                elseif ($withId.Count -eq 0) {
+                    & $write 'SKIP' $s "Log off: nobody with a session ID is signed in on $TestComputer."
                 }
                 else {
-                    $null = & $runAction $s "Log off $LogOffUserName (session $($match[0].SessionId))" @{ ComputerName = $TestComputer; Action = 'LogOffSession'; SessionId = [int]$match[0].SessionId } $null
+                    Write-Host "Signed-in users on $TestComputer`:"
+                    for ($index = 0; $index -lt $withId.Count; $index++) {
+                        $entry = $withId[$index]
+                        $nameText = if ($entry.DisplayName) { ' ({0})' -f $entry.DisplayName } else { '' }
+                        Write-Host ('  {0}. {1}{2} - {3}, session {4}' -f ($index + 1), $entry.UserName, $nameText, $entry.State, $entry.SessionId)
+                    }
+                    $pick = [string](Read-Host -Prompt 'Type the number of the user to log off (their unsaved work is lost), or press Enter to skip')
+                    $number = 0
+                    if ([int]::TryParse($pick.Trim(), [ref]$number) -and $number -ge 1 -and $number -le $withId.Count) { $chosen = $withId[$number - 1] }
+                    else { & $write 'SKIP' $s 'Log off: no user was picked.' }
+                }
+                if ($null -ne $chosen) {
+                    $chosenName = [string]$chosen.UserName
+                    & $addSensitive $chosenName 'LOGOFF-USER'
+                    & $addSensitive ([string]$chosen.DisplayName) 'LOGOFF-NAME'
+                    $null = & $runAction $s "Log off $chosenName (session $($chosen.SessionId))" @{ ComputerName = $TestComputer; Action = 'LogOffSession'; SessionId = [int]$chosen.SessionId } $null
                     Start-Sleep -Seconds 10
                     $after = Get-KNATSignedInUser -ComputerName $TestComputer -SkipDirectoryLookup -WarningAction SilentlyContinue
-                    $still = @($after.Sessions | Where-Object { [string]$_.UserName -eq $LogOffUserName }).Count
-                    & $write $(if ($still -eq 0) { 'PASS' } else { 'FAIL' }) $s "After the log off, sessions left for $LogOffUserName`: $still"
+                    $still = @($after.Sessions | Where-Object { [string]$_.UserName -eq $chosenName }).Count
+                    & $write $(if ($still -eq 0) { 'PASS' } else { 'FAIL' }) $s "After the log off, sessions left for $chosenName`: $still"
                 }
             }
             catch { & $write 'FAIL' $s ('Log off: {0}' -f (& $describeError $_)) }
         }
-        else { & $write 'SKIP' $s 'Log off: no -LogOffUserName.' }
+        else { & $write 'SKIP' $s 'Log off: no -LogOffUserName or -PickLogOffUser.' }
         if ($IncludeRestart) {
             $typed = [string](Read-Host -Prompt "This RESTARTS $TestComputer. Type RESTART $TestComputer to continue")
             if ($typed -ceq "RESTART $TestComputer") {
@@ -545,12 +570,40 @@ if ($stages -contains 'Console') {
     }
 }
 
+# Asks for the Tanium API token, hidden. Pasting works (Ctrl+V or a right-click in the console
+# window), but some consoles do not paste into a hidden prompt, so an empty answer offers the
+# token on the clipboard: one token-... value is used and the clipboard is then cleared. The
+# token is never shown or written; only the number of characters received is shown.
+$readTaniumToken = {
+    $prompt = 'Tanium API token (paste with Ctrl+V or a right-click; it stays hidden. Press Enter on an empty line to use the token on the clipboard)'
+    $typed = Read-Host -Prompt $prompt -AsSecureString
+    if ($null -ne $typed -and $typed.Length -gt 0) {
+        Write-Host ('Received {0} characters.' -f $typed.Length)
+        return $typed
+    }
+    $clipboardText = $null
+    try { $clipboardText = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $clipboardText = $null }
+    $candidate = if ($null -ne $clipboardText) { $clipboardText.Trim() } else { '' }
+    $clipboardText = $null
+    if ($candidate -notmatch '^token-\S+$') {
+        $candidate = $null
+        throw 'No Tanium API token was entered, and the clipboard does not hold one (copy the token-... value and try again).'
+    }
+    $fromClipboard = New-Object System.Security.SecureString
+    foreach ($character in $candidate.ToCharArray()) { $fromClipboard.AppendChar($character) }
+    $fromClipboard.MakeReadOnly()
+    $candidate = $null
+    try { Set-Clipboard -Value $null -ErrorAction Stop; $cleared = 'the clipboard was cleared' } catch { $cleared = 'clear the clipboard yourself' }
+    Write-Host ('Used the token on the clipboard ({0} characters); {1}.' -f $fromClipboard.Length, $cleared)
+    return $fromClipboard
+}
+
 # =========================== Tanium ===========================
 if ($stages -contains 'Tanium') {
     $s = 'Tanium'
     if (-not $TaniumServerUrl) { & $write 'SKIP' $s 'No -TaniumServerUrl was given.' }
     else {
-        if ($null -eq $TaniumApiToken) { $TaniumApiToken = Read-Host -Prompt 'Tanium API token (input is hidden)' -AsSecureString }
+        if ($null -eq $TaniumApiToken) { $TaniumApiToken = & $readTaniumToken }
         $smokeRoot = Join-Path -Path $outputRootFull -ChildPath 'TaniumSmoke'
         $certificateMode = if ($TaniumCertificateThumbprint) { 'SmartCard' } else { 'None' }
         try {

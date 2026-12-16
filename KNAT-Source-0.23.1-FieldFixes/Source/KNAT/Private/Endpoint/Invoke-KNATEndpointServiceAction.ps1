@@ -25,9 +25,27 @@ function Invoke-KNATEndpointServiceAction {
             -Filter ('Name = {0} OR DisplayName = {0}' -f $literal) `
             -Property @('Name', 'DisplayName', 'State', 'StartMode') | Where-Object { $null -ne $_ })
     if ($candidates.Count -eq 0) {
+        # Name the services that look alike, so the operator can see what the computer has.
+        # A read-only query; [, % and _ are literal inside the LIKE pattern.
+        $similarText = ''
+        try {
+            $likeText = (($ServiceName -replace '\[', '[[]') -replace '%', '[%]') -replace '_', '[_]'
+            $likeLiteral = ConvertTo-KNATWqlStringLiteral -Value ('%' + $likeText + '%')
+            $similar = @(Invoke-KNATCimQuery -Context $Context -ClassName 'Win32_Service' `
+                    -Filter ('Name LIKE {0} OR DisplayName LIKE {0}' -f $likeLiteral) `
+                    -Property @('Name', 'DisplayName') | Where-Object { $null -ne $_ } | Select-Object -First 5)
+            if ($similar.Count -gt 0) {
+                $similarText = ' Services with a similar name: {0}.' -f (@($similar | ForEach-Object {
+                            '{0} ({1})' -f [string]$_.Name, [string]$_.DisplayName }) -join '; ')
+            }
+            else {
+                $similarText = ' No service has a similar name either; if the program is installed, its service may hide itself from remote queries.'
+            }
+        }
+        catch { $similarText = '' }
         return New-KNATEndpointActionOutcome -Succeeded $false -Target $ServiceName -ErrorCategory NotFound `
             -ErrorCode 'KNAT_ENDPOINT_ACTION_SERVICE_NOT_FOUND' `
-            -Message ("No service named '{0}' was found on {1}." -f $ServiceName, $computer)
+            -Message ("No service named '{0}' was found on {1}.{2}" -f $ServiceName, $computer, $similarText)
     }
     $service = $null
     foreach ($candidate in $candidates) {

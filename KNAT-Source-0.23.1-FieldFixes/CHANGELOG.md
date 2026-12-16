@@ -1,3 +1,33 @@
+## 0.23.1 - 2026-12-16
+
+Fixes from the first NIPR field test of 0.23.0.
+
+### Fixed
+
+- The six ConfigMgr actions failed on a remote computer with WMI error `0x8004101e`
+  (`SMS_Client` methods cannot be called through a remote CIM session). A remote computer now runs
+  `SMS_Client.TriggerSchedule` itself over PowerShell remoting, through the new private seam
+  `Invoke-KNATEndpointRemoteCommand`, the only endpoint code that calls `Invoke-Command`. Local
+  calls still use CIM.
+- `Save-KNATTaniumApiToken` (and "Remember on this PC") failed on a normal account the second
+  time with "SeSecurityPrivilege": `Set-Acl` rewrote the audit section of a protected file. The
+  token file and folder now get their access rules through `SetAccessControl`.
+- Signed-in users had no Active Directory names on an account without a configured domain
+  profile. With no `ActiveDirectory.domainProfiles` at all, `Get-KNATADDomainProfile` now returns
+  an "Automatic" profile for the signed-in user's domain (`USERDNSDOMAIN`; search base built from
+  the domain name). Nothing is guessed when profiles exist or the user has no domain.
+- The live BitLocker Pester test and the self-test check failed on a normal account. Without
+  elevation they accept the `AccessDenied` result.
+
+### Added
+
+- GUI: a **Quick fixes** tile, first on the Endpoint page (Flush DNS cache, Update Group Policy,
+  Clear print queue, Restart print spooler, ConfigMgr machine policy, Restart Tanium client).
+  The top row of tiles has five columns, with shorter descriptions.
+- A service that is not found names up to five services with a similar name (read-only query).
+- Field test: `-PickLogOffUser`; `-LogOffUserName` accepts `DOMAIN\name`; the Tanium token prompt
+  can take the token from the clipboard and clears it.
+
 ## 0.23.0 - 2026-12-14
 
 Endpoint workspace. KNAT becomes an endpoint-first remote management tool, and the window gets

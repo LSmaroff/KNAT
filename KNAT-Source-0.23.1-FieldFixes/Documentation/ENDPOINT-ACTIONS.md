@@ -164,6 +164,16 @@ Details:
   command was refused.
 - A computer without the `root\ccm` namespace gives the failure "The ConfigMgr client is not
   installed on <computer>" (`KNAT_ENDPOINT_ACTION_CONFIGMGR_NOT_INSTALLED`).
+- On a remote computer the ConfigMgr actions do not use the CIM session: `SMS_Client` methods
+  called through a remote CIM session fail with WMI error `0x8004101e` (seen on NIPR in 0.23.0).
+  `Invoke-KNATEndpointRemoteCommand` runs `Invoke-CimMethod ... TriggerSchedule` on the computer
+  itself over PowerShell remoting (`Invoke-Command`, WinRM, the operator's own credentials), with
+  the time left in the action's budget as the open and operation timeouts. Its script block is
+  fixed; the only argument is the schedule ID from KNAT's table, checked against a GUID pattern.
+  The computer KNAT runs on is called through local CIM as before. A computer whose WinRM
+  endpoint refuses PowerShell remoting gives that error as the action's failure.
+- A service that is not found (`KNAT_ENDPOINT_ACTION_SERVICE_NOT_FOUND`) names up to five
+  services whose name or display name contains the text, from one more read-only query.
 - The private `Get-KNATEndpointActionDefinition` returns the catalog for the GUI: `Name`,
   `DisplayName`, `Group`, `Disruptive`, `RequiresName`, `RequiresSessionId`,
   `RequiresProcessId`, `AcceptsName`, `AcceptsProcessId`, `NameKind` (`Service`, `Process`,
@@ -300,8 +310,8 @@ were not tested in this release:
 - Sign-out by session ID through `Win32_Process.Create` of `logoff.exe <id>`: the process runs
   in session 0 under the operator's network logon, and it has not been confirmed that it may
   sign out another user's session on a workstation and on a server.
-- ConfigMgr schedule triggers: that `SMS_Client.TriggerSchedule` in `root\ccm` accepts the six
-  schedule IDs for the installed client version, and the error text of a computer without the
+- ConfigMgr schedule triggers over PowerShell remoting (0.23.1): that `SMS_Client.TriggerSchedule`
+  in `root\ccm` accepts the six schedule IDs for the installed client version, and the error text of a computer without the
   client (the tests assume "Invalid namespace").
 - The spool-folder delete: that `cmd.exe` started through `Win32_Process.Create` expands
   `%SystemRoot%`, deletes the files while the spooler is stopped, and has finished before the

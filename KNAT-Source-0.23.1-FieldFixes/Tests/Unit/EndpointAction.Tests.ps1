@@ -54,6 +54,8 @@ function New-KNATEndpointActionTestState {
         ConsoleCalls   = (New-Object System.Collections.ArrayList)
         ContextCount   = 0
         ContextError   = $null
+        WithCimSession = $false
+        RemoteCalls    = (New-Object System.Collections.ArrayList)
         ReturnCodes    = @{}
         SeamErrors     = @{}
         StopHangs      = $false
@@ -243,7 +245,9 @@ Describe 'KNAT endpoint action catalog and static source checks' {
                 ($text -match '\[wmi(class|searcher)?\]') | Should Be $false
                 ($text -match '\.InvokeMethod\(') | Should Be $false
             }
-            $expected = @($readOnlyCallers + 'Invoke-KNATEndpointCimMethod.ps1' | Sort-Object)
+            # Invoke-KNATEndpointRemoteCommand.ps1 holds a script block that runs on the remote
+            # computer itself (SMS_Client methods fail through a remote CIM session).
+            $expected = @($readOnlyCallers + 'Invoke-KNATEndpointCimMethod.ps1' + 'Invoke-KNATEndpointRemoteCommand.ps1' | Sort-Object)
             (@($callers | Sort-Object -Unique) -join ',') | Should Be ($expected -join ',')
 
             # The method names that change an endpoint appear in no file that calls
@@ -275,10 +279,29 @@ Describe 'KNAT endpoint action catalog and static source checks' {
             $offenders = New-Object System.Collections.Generic.List[string]
             foreach ($file in $endpointFiles) {
                 foreach ($name in @(Get-KNATEndpointTestCommandNames -Path $file.FullName)) {
+                    # The remoting seam is the one place Invoke-Command is allowed.
+                    if ($file.Name -eq 'Invoke-KNATEndpointRemoteCommand.ps1' -and $name -eq 'Invoke-Command') { continue }
                     if ($forbiddenNames -contains $name) { $offenders.Add(('{0}:{1}' -f $file.Name, $name)) }
                 }
             }
             ($offenders.ToArray() -join ',') | Should BeExactly ''
+        }
+
+        It 'runs PowerShell remoting for an endpoint action only in its seam, with a fixed script block' {
+            $callers = New-Object System.Collections.Generic.List[string]
+            foreach ($file in $allSource) {
+                $names = @(Get-KNATEndpointTestCommandNames -Path $file.FullName)
+                if ($names -contains 'Invoke-Command' -or $names -contains 'icm') { $callers.Add($file.Name) }
+            }
+            (@($callers | Sort-Object -Unique) -join ',') | Should BeExactly 'Invoke-KNATEndpointRemoteCommand.ps1'
+            $remoteCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATEndpointRemoteCommand' } | ForEach-Object Name)
+            ($remoteCallers -join ',') | Should BeExactly 'Invoke-KNATEndpointActionCore.ps1'
+            $seam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATEndpointRemoteCommand.ps1'))
+            $seam | Should Match "ValidateSet\('ConfigMgrTriggerSchedule'\)"
+            $seam | Should Match 'ValidatePattern'
+            $seam | Should Match "MethodName 'TriggerSchedule'"
+            $seam | Should Match 'Get-KNATCimOperationTimeout'
+            $seam | Should Not Match '(?i)Invoke-Expression|\[scriptblock\]::Create|Win32Shutdown|Terminate'
         }
 
         It 'starts a process only in the console seam' {
@@ -347,6 +370,7 @@ Describe 'KNAT endpoint actions (mocked endpoint)' {
     Mock -ModuleName KNAT Get-CimInstance { throw 'Get-CimInstance tripwire: a real CIM query was attempted.' }
     Mock -ModuleName KNAT New-CimSession { throw 'New-CimSession tripwire: a remote CIM session was attempted.' }
     Mock -ModuleName KNAT Start-Process { throw 'Start-Process tripwire: a process start was attempted.' }
+    Mock -ModuleName KNAT Invoke-Command { throw 'Invoke-Command tripwire: PowerShell remoting was attempted.' }
     Mock -ModuleName KNAT Get-KNATDataRoot { throw 'The endpoint action tests must not use the operator data root.' }
     Mock -ModuleName KNAT Start-Sleep { }
 
@@ -359,12 +383,20 @@ Describe 'KNAT endpoint actions (mocked endpoint)' {
         if ($null -ne $state.ContextError) { throw [string]$state.ContextError }
         $context = [pscustomobject]@{
             ComputerName = [string]$Target.ComputerName; Target = $Target; Transport = if ($Target.IsLocal) { 'LocalCim' } else { 'CimWSMan' }
-            CimSession = $null; IsDisposed = $false
+            CimSession = $(if ($state.WithCimSession -and -not $Target.IsLocal) { [pscustomobject]@{ StandInCimSession = $true } } else { $null }); IsDisposed = $false
         }
         $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
         $context
     }
     Mock -ModuleName KNAT Remove-KNATCimQueryContext { }
+
+    # The remoting seam: records the call, never contacts a computer.
+    Mock -ModuleName KNAT Invoke-KNATEndpointRemoteCommand {
+        $state = $script:KNATEndpointActionTest
+        $null = $state.RemoteCalls.Add([pscustomobject]@{ ComputerName = [string]$Context.ComputerName; Operation = [string]$Operation; ScheduleId = [string]$ScheduleId })
+        if ($state.SeamErrors.ContainsKey('Remote' + [string]$Operation)) { throw [string]$state.SeamErrors['Remote' + [string]$Operation] }
+        [pscustomobject]@{ ReturnValue = $null }
+    }
 
     # Read-only queries of the pretend endpoint.
     Mock -ModuleName KNAT Invoke-KNATCimQuery {
@@ -373,6 +405,17 @@ Describe 'KNAT endpoint actions (mocked endpoint)' {
         switch ([string]$ClassName) {
             'Win32_OperatingSystem' { [pscustomobject]@{ CSName = [string]$state.OsName; Caption = 'Test OS' } }
             'Win32_Service' {
+                if ($Filter -match "^Name LIKE '%(.*)%' OR DisplayName LIKE '%(.*)%'$") {
+                    $null = $state.Queries.Add([pscustomobject]@{ ClassName = 'LikePattern'; Filter = [string]$Matches[1] })
+                    $needle = ($Matches[1] -replace '\[(.)\]', '$1')
+                    foreach ($service in $state.Services) {
+                        if ($service.Name.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0 -or
+                            $service.DisplayName.IndexOf($needle, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+                            [pscustomobject]@{ Name = $service.Name; DisplayName = $service.DisplayName }
+                        }
+                    }
+                    return
+                }
                 foreach ($service in $state.Services) {
                     $nameLiteral = "'" + $service.Name.Replace('\', '\\').Replace("'", "\'") + "'"
                     $displayLiteral = "'" + $service.DisplayName.Replace('\', '\\').Replace("'", "\'") + "'"
@@ -880,6 +923,19 @@ Describe 'KNAT endpoint actions (mocked endpoint)' {
             $state.Calls.Count | Should Be 0
         }
 
+        It 'names services with a similar name when the service is not found' {
+            $state = New-KNATEndpointActionTestState
+            $result = Invoke-KNATEndpointAction -ComputerName 'KNAT-TEST-01' -Action RestartService -Name 'Tanium' -Configuration $script:Configuration -OperationRoot (Join-Path $TestDrive 'service')
+            $result.Error.Code | Should Be 'KNAT_ENDPOINT_ACTION_SERVICE_NOT_FOUND'
+            $result.Data.Message | Should Match ([regex]::Escape('Services with a similar name: Tanium Client (Tanium Client).'))
+            $state.Calls.Count | Should Be 0
+
+            $state = New-KNATEndpointActionTestState
+            $result = Invoke-KNATEndpointAction -ComputerName 'KNAT-TEST-01' -Action RestartService -Name '50%_off[x]' -Configuration $script:Configuration -OperationRoot (Join-Path $TestDrive 'service')
+            @($state.Queries | Where-Object ClassName -eq 'LikePattern')[0].Filter | Should BeExactly '50[%][_]off[[]x]'
+            $result.Data.Message | Should Match 'No service has a similar name either'
+        }
+
         It 'restarts the Tanium client as the service named Tanium Client' {
             $state = New-KNATEndpointActionTestState
             $result = Invoke-KNATEndpointAction -ComputerName 'KNAT-TEST-01' -Action RestartTaniumClient -Configuration $script:Configuration -OperationRoot (Join-Path $TestDrive 'tanium')
@@ -1092,6 +1148,30 @@ Describe 'KNAT endpoint actions (mocked endpoint)' {
                 $result.Error.Category | Should Be 'ProviderUnavailable'
                 $result.Data.Message | Should Match 'The ConfigMgr client is not installed on KNAT-TEST-01'
             }
+        }
+
+        It 'runs the ConfigMgr trigger on a remote computer itself, through PowerShell remoting' {
+            foreach ($action in @('ConfigMgrMachinePolicy', 'ConfigMgrHardwareInventory', 'ConfigMgrApplicationEvaluation')) {
+                $state = New-KNATEndpointActionTestState
+                $state.WithCimSession = $true
+                $result = Invoke-KNATEndpointAction -ComputerName 'KNAT-TEST-01' -Action $action -Configuration $script:Configuration -OperationRoot (Join-Path $TestDrive 'configmgr-remote')
+                $state.Calls.Count | Should Be 0
+                $state.RemoteCalls.Count | Should Be 1
+                $state.RemoteCalls[0].ComputerName | Should Be 'KNAT-TEST-01'
+                $state.RemoteCalls[0].Operation | Should Be 'ConfigMgrTriggerSchedule'
+                $state.RemoteCalls[0].ScheduleId | Should Match '^\{00000000-0000-0000-0000-000000000\d{3}\}$'
+                $result.Succeeded | Should Be $true
+                $result.Changed | Should Be $true
+            }
+        }
+
+        It 'reports a missing ConfigMgr client found through remoting as "not installed"' {
+            $state = New-KNATEndpointActionTestState
+            $state.WithCimSession = $true
+            $state.SeamErrors['RemoteConfigMgrTriggerSchedule'] = 'Invalid namespace "root\ccm"'
+            $result = Invoke-KNATEndpointAction -ComputerName 'KNAT-TEST-01' -Action ConfigMgrSoftwareUpdateScan -Configuration $script:Configuration -OperationRoot (Join-Path $TestDrive 'configmgr-remote')
+            $result.Succeeded | Should Be $false
+            $result.Error.Code | Should Be 'KNAT_ENDPOINT_ACTION_CONFIGMGR_NOT_INSTALLED'
         }
 
         It 'reports any other ConfigMgr error as it is' {
@@ -1646,5 +1726,71 @@ Describe 'KNAT endpoint CIM seam (read-only local calls)' {
             $fullName = '{0}.{1}' -f $env:COMPUTERNAME, $domainName
             (& (Get-Module KNAT) { param ($n) Test-KNATEndpointIsLocalComputer -Target (@(Resolve-KNATTarget -InputObject $n)[0]) } $fullName) | Should Be $true
         }
+    }
+}
+
+Describe 'KNAT endpoint remoting seam (mocked Invoke-Command)' {
+    BeforeAll {
+        Import-Module -Name $moduleManifest -Force
+    }
+    AfterAll {
+        Remove-Module -Name KNAT -Force -ErrorAction SilentlyContinue
+    }
+
+    It 'sends the fixed TriggerSchedule script block with the schedule ID and the time left as timeouts' {
+        $global:KNATRemoteSeamTestCall = $null
+        Mock -ModuleName KNAT Invoke-Command {
+            $global:KNATRemoteSeamTestCall = [pscustomobject]@{ ComputerName = $ComputerName; ScriptBlock = [string]$ScriptBlock; ArgumentList = @($ArgumentList); SessionOption = $SessionOption }
+            [pscustomobject]@{ ReturnValue = $null; PSComputerName = 'KNAT-TEST-01' }
+        }
+        try {
+            $answer = & (Get-Module KNAT) {
+                $context = [pscustomobject]@{ ComputerName = 'KNAT-TEST-01'; CimSession = 'stand-in'; IsDisposed = $false; TimeoutSeconds = 30; Clock = [Diagnostics.Stopwatch]::StartNew() }
+                $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
+                Invoke-KNATEndpointRemoteCommand -Context $context -Operation ConfigMgrTriggerSchedule -ScheduleId '{00000000-0000-0000-0000-000000000021}'
+            }
+            $call = $global:KNATRemoteSeamTestCall
+            @($call.ComputerName) -join ',' | Should Be 'KNAT-TEST-01'
+            $call.ArgumentList -join ',' | Should BeExactly '{00000000-0000-0000-0000-000000000021}'
+            $call.ScriptBlock | Should Match "Namespace 'root\\ccm' -ClassName 'SMS_Client' -MethodName 'TriggerSchedule'"
+            $call.ScriptBlock | Should Match 'sScheduleID = \$Id'
+            ($call.SessionOption.OpenTimeout.TotalSeconds -le 30 -and $call.SessionOption.OpenTimeout.TotalSeconds -gt 0) | Should Be $true
+            ($call.SessionOption.OperationTimeout.TotalSeconds -le 30 -and $call.SessionOption.OperationTimeout.TotalSeconds -gt 0) | Should Be $true
+            ($null -eq $answer.ReturnValue) | Should Be $true
+        }
+        finally { Remove-Variable -Name KNATRemoteSeamTestCall -Scope Global -ErrorAction SilentlyContinue }
+    }
+
+    It 'returns the ReturnValue the remote computer reported' {
+        Mock -ModuleName KNAT Invoke-Command { [pscustomobject]@{ ReturnValue = 5 } }
+        $answer = & (Get-Module KNAT) {
+            $context = [pscustomobject]@{ ComputerName = 'KNAT-TEST-01'; CimSession = 'stand-in'; IsDisposed = $false }
+            $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
+            Invoke-KNATEndpointRemoteCommand -Context $context -Operation ConfigMgrTriggerSchedule -ScheduleId '{00000000-0000-0000-0000-000000000001}'
+        }
+        $answer.ReturnValue | Should Be 5
+    }
+
+    It 'refuses anything but a schedule ID, and a context that is not live' {
+        Mock -ModuleName KNAT Invoke-Command { throw 'Invoke-Command must not run for a refused call.' }
+        # Caught here rather than with Should Throw: under PowerShell 7, Pester 3.4 does not see a
+        # parameter validation error raised inside the module scope.
+        $refused = $null
+        try {
+            & (Get-Module KNAT) {
+                $context = [pscustomobject]@{ ComputerName = 'KNAT-TEST-01'; CimSession = 'stand-in'; IsDisposed = $false }
+                $context.PSObject.TypeNames.Insert(0, 'KNAT.CimQueryContext')
+                Invoke-KNATEndpointRemoteCommand -Context $context -Operation ConfigMgrTriggerSchedule -ScheduleId "'; Restart-Computer; '"
+            }
+        }
+        catch { $refused = $_ }
+        ($null -ne $refused) | Should Be $true
+        [string]$refused.FullyQualifiedErrorId | Should Match 'ParameterArgumentValidationError'
+        {
+            & (Get-Module KNAT) {
+                Invoke-KNATEndpointRemoteCommand -Context ([pscustomobject]@{ IsDisposed = $false }) -Operation ConfigMgrTriggerSchedule -ScheduleId '{00000000-0000-0000-0000-000000000001}'
+            }
+        } | Should Throw 'A live KNAT.CimQueryContext is required.'
+        Assert-MockCalled Invoke-Command -ModuleName KNAT -Times 0 -Exactly -Scope It
     }
 }

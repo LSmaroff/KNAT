@@ -89,10 +89,11 @@ leaks into the later `It` blocks of that `Context`, so give each mocked test its
   (`Tests\Manual\Invoke-KNATFieldTest.ps1`) with every KNAT command it calls replaced by a
   stand-in: `-PlanOnly` does nothing, the output folder rules, every fix with `-WhatIf` and
   then for real, disruptive fixes without `-Force`, no restart without the typed confirmation,
-  skips on a non-admin session, and a shareable report that names nobody.
+  skips on a non-admin session, and a shareable report that names nobody. Since 0.23.1 also
+  `-PickLogOffUser` and the Tanium token prompt (typed, pasted, or one token from the clipboard).
 - `GuiEndpoint.Tests.ps1` validates the 0.23.0 endpoint-first window: the tab order with
   Active Directory's three sections and the collapsed Diagnostics tab; the command bar and its
-  list; no status bar; the eight tiles and their pages; gauges, grouped results and the
+  list; no status bar; the nine tiles (Quick fixes first since 0.23.1) and their pages; gauges, grouped results and the
   Indigo Beacon tokens; one tone per status word in pills, group headers and gauges; no shared
   Alt key among visible controls. Behaviour checks take controller code out and run it with
   stand-ins: which column a result is grouped by, the gauge arc, the signed-in rule (nobody
@@ -120,6 +121,7 @@ in shipped configuration without startup provider discovery or installer prompti
   (0.23.0) cover the administrative-account suffixes and gate, the signed-in report and
   endpoint overview, and every endpoint action. Every state change runs against a mock of
   `Invoke-KNATEndpointCimMethod` (the console window against a mock of
-  `Start-KNATConsoleProcess`), with tripwire mocks on `Invoke-CimMethod`, `New-CimSession`, and
-  `Start-Process`. No test restarts, shuts down, or signs out anything, stops a process or a
+  `Start-KNATConsoleProcess`, the 0.23.1 ConfigMgr remoting against a mock of
+  `Invoke-KNATEndpointRemoteCommand`), with tripwire mocks on `Invoke-CimMethod`, `New-CimSession`,
+  `Invoke-Command`, and `Start-Process`. No test restarts, shuts down, or signs out anything, stops a process or a
   service, or opens a window. See `Documentation\ENDPOINT-ACTIONS.md`.

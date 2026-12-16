@@ -823,12 +823,22 @@ try {
     }
 
     $bitLockerResult = @(Get-KNATBitLockerStatus -InputObject '.' -ThrottleLimit 1 -TimeoutSeconds 120 -OperationRoot $inventoryTestRoot)[0]
-    if ($null -eq $bitLockerResult -or -not $bitLockerResult.Succeeded -or
+    # BitLocker's WMI namespace answers administrators only: without elevation a clean access
+    # refusal is the expected result.
+    $selfTestPrincipal = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
+    $bitLockerRefusedAsExpected = ($null -ne $bitLockerResult -and -not $bitLockerResult.Succeeded -and
+        [string]$bitLockerResult.Status -eq 'AccessDenied' -and
+        -not $selfTestPrincipal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator))
+    if ($bitLockerRefusedAsExpected) {
+        # Nothing was collected, so there is nothing to check for recovery information.
+    }
+    elseif ($null -eq $bitLockerResult -or -not $bitLockerResult.Succeeded -or
         $bitLockerResult.Data.PSObject.TypeNames -notcontains 'KNAT.BitLockerStatus' -or
         $null -eq $bitLockerResult.Data.Volumes) {
-        throw 'Local BitLocker status inventory did not return a successful typed result.'
+        $bitLockerStatusText = if ($null -eq $bitLockerResult) { 'no result' } else { [string]$bitLockerResult.Status }
+        throw ('Local BitLocker status inventory did not return a successful typed result (status: {0}).' -f $bitLockerStatusText)
     }
-    $bitLockerJson = ConvertTo-Json -InputObject $bitLockerResult.Data -Depth 12 -Compress
+    $bitLockerJson = if ($bitLockerRefusedAsExpected) { '{}' } else { ConvertTo-Json -InputObject $bitLockerResult.Data -Depth 12 -Compress }
     if ($bitLockerJson -match '\b\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}\b' -or
         $bitLockerJson -match 'VolumeKeyProtectorID') {
         throw 'BitLocker status inventory exposed recovery information or protector identifiers.'

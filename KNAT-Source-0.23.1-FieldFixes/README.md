@@ -1,6 +1,6 @@
 # Kirtland NIPR Admin Tool (KNAT)
 
-This cumulative 0.23.0 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0, a disabled-by-default, read-only Tanium Gateway client added in 0.22.0, and an endpoint-first workspace with remote fixes added in 0.23.0.
+This cumulative 0.23.1 source package contains the KNAT foundation, execution runtime, inventory, Active Directory services, endpoint-health services, diagnostics, disabled-by-default DRA group-move command-line and GUI workflows, and a read-only GUI operation-history workspace through Block 96, with a responsive GUI workspace (background actions, resizable results, inline validation) added in 0.20.0, a disabled-by-default, read-only Tanium Gateway client added in 0.22.0, an endpoint-first workspace with remote fixes added in 0.23.0, and the fixes from the first NIPR field test in 0.23.1.
 
 Current capabilities include:
 
@@ -19,6 +19,46 @@ Current capabilities include:
 
 The local self-test does not contact another endpoint. Remote inventory is available
 through CIM over WSMan but requires operational validation on authorized systems.
+
+## 0.23.1 NIPR field fixes
+
+The first field test of 0.23.0 on NIPR (normal account and `.adw` account, one test computer)
+found four faults. This release fixes them and adds what the test asked for:
+
+- **ConfigMgr actions work on a remote computer.** The six ConfigMgr client actions failed with
+  WMI error `0x8004101e`: the client's `SMS_Client` methods cannot be called through a remote CIM
+  session. KNAT now runs the call on the computer itself over PowerShell remoting (the same
+  WinRM connection Remote PowerShell uses). The computer KNAT runs on still uses local CIM.
+- **"Remember on this PC" works on a normal account.** Saving the Tanium token a second time
+  failed with "The process does not possess the 'SeSecurityPrivilege' privilege". KNAT now sets
+  only the file's access rules, which any account may do.
+- **Signed-in users show their Active Directory names without a domain profile.** With no
+  `ActiveDirectory.domainProfiles` configured, KNAT uses the signed-in user's own domain
+  (`USERDNSDOMAIN`). The same applies to the Active Directory tab. Configured profiles still win.
+- **A service that is not found names the services with a similar name**, so a fault like the
+  "Tanium Client" restart on the test computer shows what that computer has.
+- **Quick fixes tile.** The first tile on the Endpoint page: Flush DNS cache, Update Group Policy,
+  Clear print queue, Restart print spooler, ConfigMgr machine policy and Restart Tanium client in
+  one place. Each one is still in its own view as well.
+- **Tests on a normal account.** The live BitLocker test and the BitLocker self-test check
+  accept "access denied" when KNAT is not elevated: BitLocker's WMI namespace answers
+  administrators only.
+- **Field test.** `-PickLogOffUser` lists the signed-in users and logs off the one you pick, so
+  no user name is needed with a smart card sign-in. The Tanium token prompt says that pasting
+  works, shows how many characters arrived, and on an empty answer takes one `token-...` value
+  from the clipboard and clears the clipboard. The window's token box already accepts Ctrl+V.
+
+Validated on Windows 11 (build 26100) with Windows PowerShell 5.1 and PowerShell 7.7, Pester 3.4.0:
+
+- Pester: 925 tests. Elevated, all pass in both hosts except the live BitLocker test in Windows
+  PowerShell 5.1 on the development PC (BitLocker is off there and Windows' query times out).
+  From a normal token (`runas /trustlevel:0x20000`) with a domain set, all 925 pass.
+- Self-tests: 171 PASS messages in both hosts (BitLocker check skipped on the development PC).
+- `Start-KNAT -Mode Gui -NoGuiShow`: `ModeState Ready`, 73 commands, in both hosts.
+
+Not yet verified on NIPR: the ConfigMgr actions over PowerShell remoting, the Restart Tanium client
+action on the test computer, and the automatic domain on a normal account. Run the field test
+again (see `Tests\Manual\README.md`).
 
 ## 0.23.0 Endpoint workspace
 

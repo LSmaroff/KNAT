@@ -1,6 +1,6 @@
 @{
     RootModule = 'KNAT.psm1'
-    ModuleVersion = '0.23.0'
+    ModuleVersion = '0.23.1'
     GUID = 'b8bc43cb-8baa-4612-9c5c-8d854403f33d'
     Author = 'KNAT Development Team'
     CompanyName = 'KNAT'
@@ -147,6 +147,7 @@
         'Private\Directory\Get-KNATADObjectRow.ps1'
         'Private\Directory\Get-KNATADPrimaryGroupSid.ps1'
         'Private\Directory\Get-KNATADProviderState.ps1'
+        'Private\Directory\Get-KNATAutomaticADDomain.ps1'
         'Private\Directory\Invoke-KNATADModuleSearch.ps1'
         'Private\Directory\Invoke-KNATADSearch.ps1'
         'Private\Directory\Invoke-KNATNativeLdapSearch.ps1'
@@ -175,6 +176,7 @@
         'Private\Endpoint\Invoke-KNATEndpointActionCore.ps1'
         'Private\Endpoint\Invoke-KNATEndpointCimMethod.ps1'
         'Private\Endpoint\Invoke-KNATEndpointProcessCommand.ps1'
+        'Private\Endpoint\Invoke-KNATEndpointRemoteCommand.ps1'
         'Private\Endpoint\Invoke-KNATEndpointServiceAction.ps1'
         'Private\Endpoint\New-KNATEndpointActionOutcome.ps1'
         'Private\Endpoint\New-KNATEndpointActionResult.ps1'
@@ -432,7 +434,7 @@
     PrivateData = @{
         PSData = @{
             Tags = @('KNAT','Windows','Administration','ActiveDirectory','Diagnostics')
-            ReleaseNotes = 'Adds the endpoint workspace: connect to one computer, see who is signed in, open a remote PowerShell window, and run remote fixes (restart, log off, services, processes, print queue, DNS, Group Policy, ConfigMgr and Tanium client actions) on an elevated admin account, with a signed-in-user check before disruptive fixes. The window has the new Indigo Beacon look with a command bar, action tiles, gauges and grouped results.'
+            ReleaseNotes = 'Fixes from the first NIPR field test: ConfigMgr actions run on a remote computer over PowerShell remoting, the Tanium token can be saved again on a normal account, signed-in users get Active Directory names from the user''s own domain when no profile is configured, and a Quick fixes tile leads the Endpoint page.'
         }
     }
 }

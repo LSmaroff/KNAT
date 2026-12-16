@@ -105,7 +105,14 @@ Describe 'KNAT core inventory' {
 
     It 'collects BitLocker status without recovery information' {
         $result = @(Get-KNATBitLockerStatus '.' -ThrottleLimit 1 -OperationRoot $script:InventoryRoot)[0]
-        $result.Succeeded | Should Be $true
+        # BitLocker's WMI namespace answers administrators only, so on a normal account (or an
+        # admin account that is not elevated) the expected result is a clean access refusal.
+        $principal = New-Object Security.Principal.WindowsPrincipal ([Security.Principal.WindowsIdentity]::GetCurrent())
+        if (-not $principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)) {
+            ($result.Succeeded -or [string]$result.Status -eq 'AccessDenied') | Should Be $true
+            if (-not $result.Succeeded) { return }
+        }
+        ('{0} {1}' -f $result.Succeeded, $result.Status) | Should Be 'True Succeeded'
         $result.Data.PSObject.TypeNames[0] | Should Be 'KNAT.BitLockerStatus'
         $json = ConvertTo-Json $result.Data -Depth 12 -Compress
         ($json -match '\b\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}-\d{6}\b') | Should Be $false

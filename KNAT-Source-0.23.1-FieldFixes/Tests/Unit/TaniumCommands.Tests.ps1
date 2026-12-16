@@ -191,6 +191,20 @@ Describe 'KNAT Tanium commands' {
             Test-Path -LiteralPath (Join-Path $script:SecretRoot 'tanium-api-token.json') | Should Be $false
         }
 
+        It 'saves the token twice in a row and keeps it readable by the current user only' {
+            # The second save rewrites protected permissions. With Set-Acl that needed
+            # SeSecurityPrivilege, which a normal account does not hold (found on NIPR in 0.23.0).
+            $null = Save-KNATTaniumApiToken -ApiToken $script:TestToken -Configuration $script:PersistConfiguration -SecretRoot $script:SecretRoot -Confirm:$false
+            $null = Save-KNATTaniumApiToken -ApiToken $script:TestToken -Configuration $script:PersistConfiguration -SecretRoot $script:SecretRoot -Confirm:$false
+            $path = Join-Path $script:SecretRoot 'tanium-api-token.json'
+            $acl = Get-Acl -LiteralPath $path
+            $acl.AreAccessRulesProtected | Should Be $true
+            @($acl.GetAccessRules($true, $true, [System.Security.Principal.SecurityIdentifier])).Count | Should Be 1
+            $writer = [IO.File]::ReadAllText((Join-Path $sourceRoot 'Source\KNAT\Private\Tanium\Write-KNATTaniumSavedApiToken.ps1'))
+            $writer | Should Not Match '(?m)^\s*Set-Acl\b'
+            $writer | Should Match 'SetAccessControl'
+        }
+
         It 'round-trips the token through DPAPI, bound to the server, readable by the current user only' {
             $saved = Save-KNATTaniumApiToken -ApiToken $script:TestToken -Configuration $script:PersistConfiguration -SecretRoot $script:SecretRoot -Confirm:$false
             $saved.PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.SavedToken'

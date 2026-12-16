@@ -225,6 +225,34 @@ Describe 'KNAT Active Directory search foundation' {
         $profile.Server | Should BeExactly 'dc.example.mil'
         $profile.PreferredProvider | Should BeExactly 'NativeLdap'
     }
+    It 'uses the signed-in user''s domain when no domain profile is configured' {
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'Corp.Example.Test.' }
+        $configuration = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{
+                defaultDomainProfile = ''; defaultProvider = 'Auto'; defaultResultLimit = 100; maximumResultLimit = 500
+                serverTimeLimitSeconds = 20; clientTimeoutSeconds = 30; domainProfiles = @() } }
+        $domainProfile = & $script:Module { param($c) Get-KNATADDomainProfile -Configuration $c } $configuration
+        $domainProfile.Name | Should BeExactly 'Automatic'
+        $domainProfile.Domain | Should BeExactly 'corp.example.test'
+        $domainProfile.Server | Should BeExactly 'corp.example.test'
+        $domainProfile.SearchBase | Should BeExactly 'DC=corp,DC=example,DC=test'
+        $domainProfile.PreferredProvider | Should BeExactly 'Auto'
+        $domainProfile.PSObject.TypeNames[0] | Should Be 'KNAT.AD.DomainProfile'
+    }
+    It 'refuses without a profile when the user has no domain, and never guesses when profiles exist' {
+        $noProfiles = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{
+                defaultDomainProfile = ''; defaultProvider = 'Auto'; defaultResultLimit = 100; maximumResultLimit = 500
+                serverTimeLimitSeconds = 20; clientTimeoutSeconds = 30; domainProfiles = @() } }
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { $null }
+        { & $script:Module { param($c) Get-KNATADDomainProfile -Configuration $c } $noProfiles } | Should Throw 'not in a domain'
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'bad domain!' }
+        { & $script:Module { param($c) Get-KNATADDomainProfile -Configuration $c } $noProfiles } | Should Throw 'cannot be used'
+        Mock -ModuleName KNAT Get-KNATAutomaticADDomain { 'corp.example.test' }
+        $withProfiles = [pscustomobject]@{ ActiveDirectory = [pscustomobject]@{
+                defaultDomainProfile = ''; defaultProvider = 'Auto'; defaultResultLimit = 100; maximumResultLimit = 500
+                serverTimeLimitSeconds = 20; clientTimeoutSeconds = 30
+                domainProfiles = @([ordered]@{ name = 'Test'; domain = 'example.mil'; searchBase = 'DC=example,DC=mil'; enabled = $true }) } }
+        { & $script:Module { param($c) Get-KNATADDomainProfile -Configuration $c } $withProfiles } | Should Throw 'No Active Directory domain profile was specified or configured as the default.'
+    }
     It 'resolves a configured domain profile without the optional server and provider' {
         $path = Join-Path $TestDrive 'ad-minimal.json'
         Set-Content -LiteralPath $path -Encoding UTF8 -Value '{"ActiveDirectory":{"defaultDomainProfile":"Minimal","domainProfiles":[{"name":"Minimal","domain":"example.mil","searchBase":"DC=example,DC=mil","enabled":true}]}}'

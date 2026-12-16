@@ -26,7 +26,9 @@ function Show-KNATMainWindowCore {
 
     $requiredControls = @(
         'SessionText', 'WorkspaceTabControl', 'TargetTextBox', 'SummaryButton',
-        'EndpointConnectButton', 'EndpointElevateButton', 'EndpointBackButton',
+        'EndpointConnectButton', 'EndpointElevateButton', 'EndpointBackButton', 'EndpointQuickFixTileButton',
+        'EndpointQuickDnsButton', 'EndpointQuickGroupPolicyButton', 'EndpointQuickPrintClearButton',
+        'EndpointQuickSpoolerButton', 'EndpointQuickMachinePolicyButton', 'EndpointQuickTaniumButton',
         'EndpointConsoleTileButton', 'EndpointPowerTileButton', 'EndpointPolicyTileButton',
         'EndpointSoftwareTileButton', 'EndpointInventoryTileButton', 'EndpointHealthTileButton',
         'EndpointProcessTileButton', 'EndpointServiceTileButton',
@@ -109,7 +111,7 @@ function Show-KNATMainWindowCore {
         'GaugeItemsControl', 'EndpointWorkspaceTabItem', 'DirectoryWorkspaceTabItem', 'DiagnosticsWorkspaceTabItem',
         'DirectoryViewTabControl', 'EndpointStateDot', 'EndpointStateText', 'EndpointUserText', 'EndpointSystemText',
         'EndpointAdminNotice', 'EndpointAdminNoticeText', 'EndpointViewHeader', 'EndpointViewTitleText',
-        'EndpointHomeView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
+        'EndpointHomeView', 'EndpointQuickFixView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
         'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView',
         'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
         'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
@@ -1084,6 +1086,9 @@ function Show-KNATMainWindowCore {
         $controls.SummaryButton, $controls.EndpointInventoryButton,
         $controls.EndpointConnectButton, $controls.EndpointElevateButton, $controls.EndpointSessionsRefreshButton,
         $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
+        $controls.EndpointQuickFixTileButton, $controls.EndpointQuickDnsButton, $controls.EndpointQuickGroupPolicyButton,
+        $controls.EndpointQuickPrintClearButton, $controls.EndpointQuickSpoolerButton,
+        $controls.EndpointQuickMachinePolicyButton, $controls.EndpointQuickTaniumButton,
         $controls.EndpointRestartButton, $controls.EndpointShutdownButton, $controls.EndpointLogOffButton,
         $controls.EndpointGroupPolicyButton, $controls.EndpointCcmMachinePolicyButton,
         $controls.EndpointCcmHardwareInventoryButton, $controls.EndpointCcmSoftwareInventoryButton,
@@ -1368,6 +1373,9 @@ function Show-KNATMainWindowCore {
 
     $adminOnlyControls = @(
         $controls.EndpointConsoleTileButton, $controls.EndpointPowerTileButton, $controls.EndpointPolicyTileButton,
+        $controls.EndpointQuickFixTileButton, $controls.EndpointQuickDnsButton, $controls.EndpointQuickGroupPolicyButton,
+        $controls.EndpointQuickPrintClearButton, $controls.EndpointQuickSpoolerButton,
+        $controls.EndpointQuickMachinePolicyButton, $controls.EndpointQuickTaniumButton,
         $controls.EndpointRestartButton, $controls.EndpointShutdownButton, $controls.EndpointLogOffButton,
         $controls.EndpointGroupPolicyButton, $controls.EndpointCcmMachinePolicyButton,
         $controls.EndpointCcmHardwareInventoryButton, $controls.EndpointCcmSoftwareInventoryButton,
@@ -1407,7 +1415,8 @@ function Show-KNATMainWindowCore {
 
     # The page is a set of views: Home (the tiles) and one view per tile. Only one is visible.
     $endpointViews = [ordered]@{
-        Home      = @{ Element = $ui.EndpointHomeView; Title = ''; Tile = $null; First = $controls.EndpointConsoleTileButton }
+        Home      = @{ Element = $ui.EndpointHomeView; Title = ''; Tile = $null; First = $controls.EndpointQuickFixTileButton }
+        QuickFix  = @{ Element = $ui.EndpointQuickFixView; Title = 'Quick fixes'; Tile = $controls.EndpointQuickFixTileButton; First = $controls.EndpointQuickDnsButton }
         Power     = @{ Element = $ui.EndpointPowerView; Title = 'Restart / log off'; Tile = $controls.EndpointPowerTileButton; First = $controls.EndpointSessionsRefreshButton }
         Policy    = @{ Element = $ui.EndpointPolicyView; Title = 'Policy and client refresh'; Tile = $controls.EndpointPolicyTileButton; First = $controls.EndpointGroupPolicyButton }
         Software  = @{ Element = $ui.EndpointSoftwareView; Title = 'Software and updates'; Tile = $controls.EndpointSoftwareTileButton; First = $controls.EndpointSoftwareListButton }
@@ -1434,6 +1443,7 @@ function Show-KNATMainWindowCore {
         }
         if ($null -ne $focusTarget -and $focusTarget.IsEnabled) { & $focusLater $focusTarget }
     }
+    $controls.EndpointQuickFixTileButton.Add_Click({ & $showEndpointView 'QuickFix' })
     $controls.EndpointPowerTileButton.Add_Click({ & $showEndpointView 'Power' })
     $controls.EndpointPolicyTileButton.Add_Click({ & $showEndpointView 'Policy' })
     $controls.EndpointSoftwareTileButton.Add_Click({ & $showEndpointView 'Software' })
@@ -1851,6 +1861,13 @@ function Show-KNATMainWindowCore {
     $controls.EndpointCcmUpdateEvaluationButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrSoftwareUpdateEvaluation' -Label 'ConfigMgr update deployment evaluation' })
     $controls.EndpointCcmApplicationEvaluationButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrApplicationEvaluation' -Label 'ConfigMgr application evaluation' })
     $controls.EndpointTaniumRestartButton.Add_Click({ & $runEndpointFix -Action 'RestartTaniumClient' -Label 'Restart Tanium client' })
+    # Quick fixes: the same actions as the buttons in their own views.
+    $controls.EndpointQuickDnsButton.Add_Click({ & $runEndpointFix -Action 'ClearDnsCache' -Label 'Flush DNS cache' })
+    $controls.EndpointQuickGroupPolicyButton.Add_Click({ & $runEndpointFix -Action 'UpdateGroupPolicy' -Label 'Update Group Policy' })
+    $controls.EndpointQuickPrintClearButton.Add_Click({ & $runEndpointFix -Action 'ClearPrintQueue' -Label 'Clear print queue' })
+    $controls.EndpointQuickSpoolerButton.Add_Click({ & $runEndpointFix -Action 'RestartService' -Label 'Restart print spooler' -Extra @{ Name = 'Spooler' } })
+    $controls.EndpointQuickMachinePolicyButton.Add_Click({ & $runEndpointFix -Action 'ConfigMgrMachinePolicy' -Label 'ConfigMgr machine policy' })
+    $controls.EndpointQuickTaniumButton.Add_Click({ & $runEndpointFix -Action 'RestartTaniumClient' -Label 'Restart Tanium client' })
 
     # Remote PowerShell opens a separate console window connected to the computer. It starts on
     # the window thread: nothing is queried, so there is no wait.

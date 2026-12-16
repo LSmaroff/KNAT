@@ -2,18 +2,18 @@
     "files":  [
                   {
                       "path":  "Build/README.md",
-                      "sha256":  "942bd947adf6cc5d314cea298b1d0d9583483bb77b831d2f0e692b89962625b5",
-                      "size":  9693
+                      "sha256":  "436100fdf497c7e8fa7ca4d39156b543503df2afe7002ca7fccd4bea9edd24b7",
+                      "size":  10284
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "45c6dca9817a9cba8e754415ff77dd531e8117ca34dccf8d280fbba622d42ac3",
-                      "size":  57949
+                      "sha256":  "0753d53b4f7feeadad69f4fdf9ddcc071729c2152b1fd2d6ef03268ff1b7ca1f",
+                      "size":  59763
                   },
                   {
                       "path":  "Documentation/DEVELOPMENT.md",
-                      "sha256":  "b4368f95c0fa34742f57c0a76c1cea7d39b0fcae9c5d0f293dd8389a6961fd9b",
-                      "size":  45527
+                      "sha256":  "de9459add224c0e0c2847ef2fc272e805e901c7c54510125f93d2cf6102236eb",
+                      "size":  46179
                   },
                   {
                       "path":  "Documentation/DRA-GROUP-MOVE.md",
@@ -22,8 +22,8 @@
                   },
                   {
                       "path":  "Documentation/ENDPOINT-ACTIONS.md",
-                      "sha256":  "20a0e17c946a5ed5af0c24f94b683a9aa7903484f04ccab785d27727aca40b9e",
-                      "size":  20285
+                      "sha256":  "8026600a3f57818bc75d28c7689c4646d8954f64b94be7b92ed58793757ff4a7",
+                      "size":  21256
                   },
                   {
                       "path":  "Documentation/TANIUM-GATEWAY.md",
@@ -32,8 +32,8 @@
                   },
                   {
                       "path":  "Documentation/UI-DESIGN-GUIDE.md",
-                      "sha256":  "7d70084868f33dc17a88afe8db443944a67d9a0eb3daf113247c097bdf05f805",
-                      "size":  88770
+                      "sha256":  "689ea4d0ee29a06f7b9b43457e4b2b0ef001f0086ffb2994918f8d78715844ab",
+                      "size":  89225
                   },
                   {
                       "path":  "Examples/DRA/MoveToOU_Grps.csv",
@@ -52,8 +52,8 @@
                   },
                   {
                       "path":  "README.md",
-                      "sha256":  "2732e2a1a727b4d079f4fe49191775dc83e6f98dea96bbabb08414eea09921b7",
-                      "size":  53549
+                      "sha256":  "cd8d7468cda96c5d268b5fbc4e3196c567f543e5825bb69ebb09f71ff53f7bcd",
+                      "size":  56536
                   },
                   {
                       "path":  "Source/KNAT/Config/default.settings.json",
@@ -62,13 +62,13 @@
                   },
                   {
                       "path":  "Source/KNAT/Config/README.md",
-                      "sha256":  "736a006d9172ebc0e0a2c0319420826f55dda523a3733bee961a6feed0e1211b",
-                      "size":  12409
+                      "sha256":  "a3d668bb4dcd860a27a1ba117fd4052dc93e2513aa763a1893bea7b9b7c0cbf7",
+                      "size":  12926
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psd1",
-                      "sha256":  "b5cf7e583b8ee1fa20d5e985df55349a1875aa817666c4720ec065bccea18632",
-                      "size":  23473
+                      "sha256":  "168abb4612ec7087cc9c31e3a14f94e1e4310c3bafa6641d23d6ff859abd40f0",
+                      "size":  23485
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psm1",
@@ -262,8 +262,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Directory/Get-KNATADDomainProfile.ps1",
-                      "sha256":  "86b0e0feeec41d21596fb76e029c705cd10cff71d77ea8c11c9aa20557b42774",
-                      "size":  3217
+                      "sha256":  "af1e95d13d5a147cdf5b835641fd5b1c923fdeadb7295ac893f79b3d60d69eec",
+                      "size":  5194
                   },
                   {
                       "path":  "Source/KNAT/Private/Directory/Get-KNATADFirstAttribute.ps1",
@@ -299,6 +299,11 @@
                       "path":  "Source/KNAT/Private/Directory/Get-KNATADProviderState.ps1",
                       "sha256":  "efc2fef2bc61bb866426ef0820277b7596ebe7a120f6c7d689239cb555b53790",
                       "size":  1141
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/Directory/Get-KNATAutomaticADDomain.ps1",
+                      "sha256":  "9dcbdcd7256965147339fd07fa693b4cee89effa29ea234840c9b58211bd7306",
+                      "size":  727
                   },
                   {
                       "path":  "Source/KNAT/Private/Directory/Invoke-KNATADModuleSearch.ps1",
@@ -482,8 +487,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATEndpointActionCore.ps1",
-                      "sha256":  "4ed53f35b17ca512bb1425e52d319146120f1d9167ee736a487429c6a8a081dc",
-                      "size":  24710
+                      "sha256":  "72b5d882183d77a7b04db928b38c3ed8024718583494dafdb73d6a6c742704dc",
+                      "size":  25252
                   },
                   {
                       "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATEndpointCimMethod.ps1",
@@ -496,9 +501,14 @@
                       "size":  2665
                   },
                   {
+                      "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATEndpointRemoteCommand.ps1",
+                      "sha256":  "2239323d5a42bb4e57edb6d3f0700b65dee61919996386445aca88529dfd845c",
+                      "size":  3068
+                  },
+                  {
                       "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATEndpointServiceAction.ps1",
-                      "sha256":  "6841fb2fb245b417521d7af1662e4e801442d4968149b186b67f8cee0e7e9834",
-                      "size":  8559
+                      "sha256":  "a8fc2cb614f97ca38ef38cad701023af0bcf729580f4be2183edc2302136e4f1",
+                      "size":  9771
                   },
                   {
                       "path":  "Source/KNAT/Private/Endpoint/New-KNATEndpointActionOutcome.ps1",
@@ -1197,8 +1207,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Tanium/Write-KNATTaniumSavedApiToken.ps1",
-                      "sha256":  "8356a6317c10517a949f969a0435e3a10a0baca81f65c8f5ffeee6268a66af94",
-                      "size":  4942
+                      "sha256":  "b318cc0755fee5e5020622394b0955d1f9420cf92b52429ecac6bb85f78b4a92",
+                      "size":  5609
                   },
                   {
                       "path":  "Source/KNAT/Private/Targets/ConvertTo-KNATTarget.ps1",
@@ -1357,8 +1367,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Show-KNATMainWindowCore.ps1",
-                      "sha256":  "55912a7f49affeb47bb056883429a25b8f549b529a8e5a8d343085735d35eeff",
-                      "size":  235032
+                      "sha256":  "2aa4e6268fe284ddf021db12d2d881bffb47e26a94b73af2e590616ea97f40f7",
+                      "size":  237056
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Start-KNATElevatedRelaunch.ps1",
@@ -1752,13 +1762,13 @@
                   },
                   {
                       "path":  "Source/KNAT/UI/MainWindow.xaml",
-                      "sha256":  "1930d3cf6d22a3ef714efedeb1e022a2c854631adfd172eea307a94baa5e7a9e",
-                      "size":  269641
+                      "sha256":  "bec3461976790e3d33eb7ddfb6b6c5f8aef02a2e849fc032cf4339f642d274ae",
+                      "size":  271870
                   },
                   {
                       "path":  "Source/KNAT/UI/README.md",
-                      "sha256":  "8b634cd503d4793406ed66e0f6cfbf0c6606011585fef9daec5fad7a6cd3dd06",
-                      "size":  18736
+                      "sha256":  "456945ddf57a6041932395eb28ec9df8ba724d4494eee5abffe4687e09cd4a4d",
+                      "size":  18935
                   },
                   {
                       "path":  "Tests/Contract/README.md",
@@ -1787,23 +1797,23 @@
                   },
                   {
                       "path":  "Tests/Invoke-KNATFoundationSelfTest.ps1",
-                      "sha256":  "480933a373ad98068569bc8eb440c338c3a2b0790a0e2d83e76e19b4311f465d",
-                      "size":  150009
+                      "sha256":  "a150e663c4cbf9e9f16f92d667868294cf68fc61dc4d597de62c01c9a93d5d5d",
+                      "size":  150890
                   },
                   {
                       "path":  "Tests/Manual/Invoke-KNATFieldTest.ps1",
-                      "sha256":  "86ede0aef6551cda3b17c9a998ade9ee7895b42b5e6761cb7240a26dfc31f146",
-                      "size":  43676
+                      "sha256":  "3dfd775c7f58ce13f728f65c75109a4f17d0cc5ad545a234d60b2336e197164b",
+                      "size":  47263
                   },
                   {
                       "path":  "Tests/Manual/Invoke-KNATTaniumSmokeTest.ps1",
-                      "sha256":  "ac221e3bc45b1360004b8a96f39a31d551185f76c09de9887069962270478afa",
-                      "size":  22227
+                      "sha256":  "a69bbdd106c2c28d0facc19c2459f5ed1880c60b134dfe3deee4541bf4288a47",
+                      "size":  23896
                   },
                   {
                       "path":  "Tests/Manual/README.md",
-                      "sha256":  "92255b0299af069e8bdff86d139549b29dc011ca4724c2c2ed6ef98fc1257fff",
-                      "size":  6144
+                      "sha256":  "8181c0ee2489016a85c0f9c8d20ea0c6361bf34adf5e70a8fcf5b1cb1ca180ee",
+                      "size":  6385
                   },
                   {
                       "path":  "Tests/Unit/Application.Tests.ps1",
@@ -1817,8 +1827,8 @@
                   },
                   {
                       "path":  "Tests/Unit/Directory.Tests.ps1",
-                      "sha256":  "12d0d865cca7ec4c6d6ce7f159a52067868640b802537823f5a8fb3360d0cee7",
-                      "size":  61368
+                      "sha256":  "ac55e11fdf5aa848311bee9165cf469fdbb291ae2ebad4723a955f9f91e4840a",
+                      "size":  63896
                   },
                   {
                       "path":  "Tests/Unit/DRA.Tests.ps1",
@@ -1832,8 +1842,8 @@
                   },
                   {
                       "path":  "Tests/Unit/EndpointAction.Tests.ps1",
-                      "sha256":  "d64f9c0e1a415393c3b736cf18bc8ac271f563d01b585cd6c0a85e229b4be16c",
-                      "size":  108592
+                      "sha256":  "58f95f40f950165ef96b2bc67d59c3385825d23f5744b5509a8b8738a6490d6c",
+                      "size":  118952
                   },
                   {
                       "path":  "Tests/Unit/EndpointIdentity.Tests.ps1",
@@ -1842,8 +1852,8 @@
                   },
                   {
                       "path":  "Tests/Unit/EndpointOverview.Tests.ps1",
-                      "sha256":  "c846bd7b3eae7616dc2579db5b052dc7ba302a04a4f1a7cc4dbfb131be08132b",
-                      "size":  34984
+                      "sha256":  "e75a0139ea7f5b00e8f9100c7c0371cf53a4e6526ef483c8138f3ccfeb94a23d",
+                      "size":  35898
                   },
                   {
                       "path":  "Tests/Unit/Execution.Tests.ps1",
@@ -1857,8 +1867,8 @@
                   },
                   {
                       "path":  "Tests/Unit/FieldTestScript.Tests.ps1",
-                      "sha256":  "df476e4c79c50e427b51a48c7854bb2f31f7225c8dddafdd9693f5da97292495",
-                      "size":  14284
+                      "sha256":  "a0810eb30da13cd808ef7088b2a6cd6129f31b22f00b2c6208d9c4532e37a8fc",
+                      "size":  18471
                   },
                   {
                       "path":  "Tests/Unit/Gui.Tests.ps1",
@@ -1872,8 +1882,8 @@
                   },
                   {
                       "path":  "Tests/Unit/GuiEndpoint.Tests.ps1",
-                      "sha256":  "404d51e10f3340ed6f2d7ae5413a13e83fe4b3f844a36435a0233d74d757704c",
-                      "size":  35626
+                      "sha256":  "2bc1e1cfc8272990e01751a69cbf0f31954faa69fb1a66a728a9d5dada7f42bf",
+                      "size":  37899
                   },
                   {
                       "path":  "Tests/Unit/GuiOperationHistory.Tests.ps1",
@@ -1902,8 +1912,8 @@
                   },
                   {
                       "path":  "Tests/Unit/Inventory.Tests.ps1",
-                      "sha256":  "cbddfa8a0e72f96694094774e8c748781a282d87b3a4a28a5c350687002818b7",
-                      "size":  63399
+                      "sha256":  "0e8ceca17cec803dfc8aab6fcb68a9e907cb63fb5afbaf7207cba1941b7b6a24",
+                      "size":  64010
                   },
                   {
                       "path":  "Tests/Unit/Launcher.Tests.ps1",
@@ -1927,8 +1937,8 @@
                   },
                   {
                       "path":  "Tests/Unit/README.md",
-                      "sha256":  "dc3bfa5ff9acea01cc4bf7fe90656d17c9e424b0ae494b0949f205551475dc08",
-                      "size":  8971
+                      "sha256":  "8fbe7988a561e8e11a60c725c9c6e41c36a4fa45126de03c61a4aa70a2334e13",
+                      "size":  9225
                   },
                   {
                       "path":  "Tests/Unit/Results.Tests.ps1",
@@ -1947,8 +1957,8 @@
                   },
                   {
                       "path":  "Tests/Unit/TaniumCommands.Tests.ps1",
-                      "sha256":  "3a7213e44b67c974542647cface2635178a865023d2f21b36f28e8dcffdfa834",
-                      "size":  41640
+                      "sha256":  "4e4f628ed10cbf1a610d889bb189dc25a9bd7d475f8bdfb1c9c28723e84affbd",
+                      "size":  42811
                   },
                   {
                       "path":  "Tests/Unit/TaniumConfiguration.Tests.ps1",

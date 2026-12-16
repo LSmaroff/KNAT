@@ -1,3 +1,13 @@
+## 0.23.1 Field fixes
+
+- PowerShell remoting for an endpoint action goes through `Invoke-KNATEndpointRemoteCommand` only
+  (a static test allows `Invoke-Command` in that file and nowhere else). Add an operation there
+  with a fixed script block and validated arguments; never build a script block from text.
+- Run the Pester suite once from a normal token as well as elevated: on this PC
+  `runas /trustlevel:0x20000 "powershell.exe -NoProfile -File <script>"` starts a process without
+  the admin rights, which is how the token-save fault was reproduced. Tests that need admin rights
+  (BitLocker) must accept a clean refusal without them.
+
 ## 0.23.0 Endpoint workspace (window)
 
 `Documentation\UI-DESIGN-GUIDE.md` describes the window. Rules for changing its controller

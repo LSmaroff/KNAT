@@ -6,3 +6,7 @@
 
 # Local backup copies.
 *.original.md
+
+# Field-test results copied back from NIPR. They name computers, accounts and DoD IDs.
+KnatFieldTest*.zip
+KnatFieldTest*/

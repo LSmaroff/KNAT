@@ -34,6 +34,17 @@ function Write-KNATTaniumSavedApiToken {
     $secretPath = Get-KNATTaniumSecretPath -SecretRoot $SecretRoot
     $currentUser = [System.Security.Principal.WindowsIdentity]::GetCurrent().User
 
+    # Set-Acl also rewrites the audit section (SACL) when the item's access rules are already
+    # protected, and that needs SeSecurityPrivilege, which a normal account does not hold: a
+    # second save on a normal account then failed. SetAccessControl writes only the sections
+    # this code changed (the access rules), so it works on any account.
+    $setAccess = {
+        param([string]$Path, [System.Security.AccessControl.FileSystemSecurity]$Security)
+        $item = Get-Item -LiteralPath $Path -Force -ErrorAction Stop
+        if ($null -ne $item.PSObject.Methods['SetAccessControl']) { $item.SetAccessControl($Security) }
+        else { [System.IO.FileSystemAclExtensions]::SetAccessControl($item, $Security) }
+    }
+
     $folderCreated = $false
     if (-not [IO.Directory]::Exists($secretPath.Root)) {
         $null = [IO.Directory]::CreateDirectory($secretPath.Root)
@@ -49,7 +60,7 @@ function Write-KNATTaniumSavedApiToken {
             [System.Security.AccessControl.PropagationFlags]::None,
             [System.Security.AccessControl.AccessControlType]::Allow)
         $folderSecurity.AddAccessRule($folderRule)
-        Set-Acl -LiteralPath $secretPath.Root -AclObject $folderSecurity -ErrorAction Stop
+        & $setAccess $secretPath.Root $folderSecurity
     }
 
     $setFileAccess = {
@@ -61,7 +72,7 @@ function Write-KNATTaniumSavedApiToken {
             [System.Security.AccessControl.FileSystemRights]::FullControl,
             [System.Security.AccessControl.AccessControlType]::Allow)
         $fileSecurity.AddAccessRule($fileRule)
-        Set-Acl -LiteralPath $Path -AclObject $fileSecurity -ErrorAction Stop
+        & $setAccess $Path $fileSecurity
     }
 
     $savedAt = [datetimeoffset]::UtcNow

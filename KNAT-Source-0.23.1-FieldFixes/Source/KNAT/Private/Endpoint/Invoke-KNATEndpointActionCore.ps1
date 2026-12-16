@@ -298,8 +298,16 @@ function Invoke-KNATEndpointActionCore {
             $scheduleName = [string]$configMgrSchedules[$Action][1]
             $targetText = 'ConfigMgr {0}' -f $scheduleName
             try {
-                $methodResult = Invoke-KNATEndpointCimMethod -Context $Context -Namespace 'root\ccm' -ClassName 'SMS_Client' `
-                    -MethodName 'TriggerSchedule' -Arguments @{ sScheduleID = $scheduleId }
+                # SMS_Client methods fail with 0x8004101E (illegal operation) through a remote
+                # CIM session, so a remote computer runs the call itself over PowerShell
+                # remoting. The computer KNAT runs on is called through local CIM.
+                if ($null -eq $Context.CimSession) {
+                    $methodResult = Invoke-KNATEndpointCimMethod -Context $Context -Namespace 'root\ccm' -ClassName 'SMS_Client' `
+                        -MethodName 'TriggerSchedule' -Arguments @{ sScheduleID = $scheduleId }
+                }
+                else {
+                    $methodResult = Invoke-KNATEndpointRemoteCommand -Context $Context -Operation ConfigMgrTriggerSchedule -ScheduleId $scheduleId
+                }
             }
             catch {
                 # A computer without the ConfigMgr client has no root\ccm namespace (or no

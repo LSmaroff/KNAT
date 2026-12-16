@@ -108,8 +108,36 @@ $describeError = {
     return ('{0} {1}' -f ($id -split ',')[0], $message).Trim()
 }
 
+# Asks for the Tanium API token, hidden. Pasting works (Ctrl+V or a right-click in the console
+# window), but some consoles do not paste into a hidden prompt, so an empty answer offers the
+# token on the clipboard: one token-... value is used and the clipboard is then cleared. The
+# token is never shown or written; only the number of characters received is shown.
+$readTaniumToken = {
+    $prompt = 'Tanium API token (paste with Ctrl+V or a right-click; it stays hidden. Press Enter on an empty line to use the token on the clipboard)'
+    $typed = Read-Host -Prompt $prompt -AsSecureString
+    if ($null -ne $typed -and $typed.Length -gt 0) {
+        Write-Host ('Received {0} characters.' -f $typed.Length)
+        return $typed
+    }
+    $clipboardText = $null
+    try { $clipboardText = [string](Get-Clipboard -Raw -ErrorAction Stop) } catch { $clipboardText = $null }
+    $candidate = if ($null -ne $clipboardText) { $clipboardText.Trim() } else { '' }
+    $clipboardText = $null
+    if ($candidate -notmatch '^token-\S+$') {
+        $candidate = $null
+        throw 'No Tanium API token was entered, and the clipboard does not hold one (copy the token-... value and try again).'
+    }
+    $fromClipboard = New-Object System.Security.SecureString
+    foreach ($character in $candidate.ToCharArray()) { $fromClipboard.AppendChar($character) }
+    $fromClipboard.MakeReadOnly()
+    $candidate = $null
+    try { Set-Clipboard -Value $null -ErrorAction Stop; $cleared = 'the clipboard was cleared' } catch { $cleared = 'clear the clipboard yourself' }
+    Write-Host ('Used the token on the clipboard ({0} characters); {1}.' -f $fromClipboard.Length, $cleared)
+    return $fromClipboard
+}
+
 if ($null -eq $ApiToken) {
-    $ApiToken = Read-Host -Prompt 'Tanium API token (input is hidden)' -AsSecureString
+    $ApiToken = & $readTaniumToken
 }
 
 # In-memory configuration: shipped defaults plus this run's Tanium settings. The user and
