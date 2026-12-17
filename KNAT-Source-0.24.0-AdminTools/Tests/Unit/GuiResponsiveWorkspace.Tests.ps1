@@ -742,7 +742,7 @@ Describe 'KNAT GUI responsive workspace' {
             $allowed = @('EndpointConnectButton', 'EndpointServiceListButton', 'EndpointProcessListButton',
                 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton', 'DirectoryDetailButton',
                 'DirectoryCompareButton', 'DirectoryReportButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'DRAQueryButton',
-                'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton')
+                'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton', 'TaniumSearchButton')
             foreach ($target in $targets) {
                 ($allowed -contains $target) | Should Be $true
             }
@@ -943,7 +943,7 @@ Describe 'KNAT GUI responsive workspace' {
                 $found = & $script:RwModule { param($n) [bool](Get-Command -Name $n -ErrorAction SilentlyContinue) } $name
                 $found | Should Be $true
             }
-            $exported.Count | Should Be 91
+            $exported.Count | Should Be 93
         }
     }
 }

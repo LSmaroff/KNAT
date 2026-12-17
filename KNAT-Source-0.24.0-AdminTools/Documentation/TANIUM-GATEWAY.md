@@ -1852,6 +1852,10 @@ silent uninstall strings or group expressions.
 | 22 | `memberOf` exists on this Gateway version (otherwise `KNAT_TANIUM_SCHEMA_MISMATCH`) | smoke step 7 | document the minimum Gateway version |
 | 23 | A field filter on `installedApplications` drops endpoints without a match, as the guide says | smoke step 6 | resolution-first flow already ships |
 
+| 24 | 0.24.0: `EndpointFieldFilter` accepts `{sensor: {name}, op, value}` on stored (TDS) data, and which error an unregistered sensor gives (`validation_unregistered` assumed) | Tanium tab > Find computers > Any sensor, with a registered and an unregistered sensor | adjust the filter or the error mapping in a hotfix |
+| 25 | 0.24.0: field paths `serialNumber`, `ipAddress`, `macAddresses`, `lastLoggedInUser`, `manufacturer`, `model`, `os.name`, `domainName` are filterable, and with which operators (CONTAINS on each) | Find computers with each field and match | remove the field or match that Tanium refuses |
+| 26 | 0.24.0: the `sensors` query pages with `first`/`after`, and its nodes have `category`, `harvested`, `hidden` | Load Sensor List (a warning says when KNAT fell back to names only) | the names-only fallback already ships; the sensor name can always be typed |
+
 The `[Inferred]` items in sections 6-10 that are not in this table are behaviors of PowerShell or
 .NET that the unit tests cover on both hosts.
 

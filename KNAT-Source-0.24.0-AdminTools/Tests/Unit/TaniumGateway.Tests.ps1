@@ -676,12 +676,12 @@ Describe 'KNAT Tanium Gateway foundation' {
 
         It 'accepts every shipped query document and keeps each one read-only' {
             $names = & $script:Module { Get-KNATTaniumQueryText -ListNames }
-            @($names).Count | Should Be 15
+            @($names).Count | Should Be 20
             foreach ($name in $names) {
                 $document = & $script:Module { param ($Name) Get-KNATTaniumQueryText -Name $Name } $name
                 $document.Text | Should Match ('^query ' + $name + '\b')
                 { & $script:Module { param ($Text) Assert-KNATTaniumQueryText -Text $Text } $document.Text } | Should Not Throw
-                $document.RootField | Should Match '^(currentUserContext|endpoints|computerGroups|computerGroup|schemaType)$'
+                $document.RootField | Should Match '^(currentUserContext|endpoints|computerGroups|computerGroup|schemaType|sensors)$'
                 # Windows PowerShell 5.1's ConvertFrom-Json reads a "__type" key as a .NET type hint and
                 # fails, so an introspection field must always be aliased.
                 $document.Text | Should Not Match '(?m)^\s*__\w+'

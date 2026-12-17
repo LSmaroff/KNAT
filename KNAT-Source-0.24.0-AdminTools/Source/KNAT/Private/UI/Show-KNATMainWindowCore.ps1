@@ -113,7 +113,9 @@ function Show-KNATMainWindowCore {
         'DRAGroupMoveOperationIdTextBox', 'DRAGroupMoveRefreshOperationButton',
         'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerTextBox', 'TaniumSaveServerButton', 'TaniumApiTokenBox',
         'TaniumKeyExpiryTextBox', 'TaniumTokenExpiryBanner', 'TaniumTokenExpiryText', 'TaniumTokenHelpButton', 'TaniumTokenHelpPanel',
-        'TaniumHelpAddressTextBox', 'TaniumCopyAddressButton',
+        'TaniumHelpAddressTextBox', 'TaniumCopyAddressButton', 'TaniumSearchFieldComboBox', 'TaniumSearchMatchComboBox',
+        'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorPanel', 'TaniumSearchSensorTextBox',
+        'TaniumSearchSensorComboBox', 'TaniumLoadSensorsButton',
         'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
         'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
         'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
@@ -144,7 +146,7 @@ function Show-KNATMainWindowCore {
         'EndpointHomeView', 'EndpointQuickFixView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
         'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView', 'EndpointToolsView',
         'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
-        'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
+        'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultOpenEndpointMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
         'CommandPaletteOverlay', 'CommandPaletteScrim', 'CommandPaletteTextBox', 'CommandPaletteListBox', 'CommandPaletteEmptyText',
         'ShortcutSheetOverlay', 'ShortcutSheetScrim', 'ShortcutSheetCloseButton', 'ShortcutTabTitleText',
         'ShortcutEverywhereItemsControl', 'ShortcutTabItemsControl', 'ShortcutResultsItemsControl'
@@ -1338,7 +1340,7 @@ function Show-KNATMainWindowCore {
         $controls.OperationsRefreshButton, $controls.OperationsDetailButton,
         $controls.OperationsProgressButton, $controls.OperationsProgressHistoryButton,
         $controls.OperationsResultsButton,
-        $controls.TaniumSaveServerButton,
+        $controls.TaniumSaveServerButton, $controls.TaniumSearchButton, $controls.TaniumLoadSensorsButton,
         $controls.TaniumTestConnectionButton, $controls.TaniumForgetTokenButton,
         $controls.TaniumFindCertificatesButton, $controls.TaniumEndpointButton,
         $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton,
@@ -3316,7 +3318,8 @@ function Show-KNATMainWindowCore {
         # Nothing can be asked of Tanium until a server address is saved.
         $taniumServerReady = ($taniumApiEnabled -and -not [string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl))
         foreach ($taniumReadButton in @($controls.TaniumTestConnectionButton, $controls.TaniumEndpointButton,
-                $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton, $controls.TaniumGroupMembershipButton)) {
+                $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton, $controls.TaniumGroupMembershipButton,
+                $controls.TaniumSearchButton, $controls.TaniumLoadSensorsButton)) {
             $taniumReadButton.IsEnabled = ($idle -and $taniumServerReady)
         }
         $controls.TaniumSaveServerButton.IsEnabled = ($idle -and $taniumApiEnabled)
@@ -3623,6 +3626,99 @@ function Show-KNATMainWindowCore {
             & $refreshTaniumControls
         }
     })
+    # Find computers (0.24.0): one read of the data Tanium already holds, by an endpoint field or
+    # by the stored reading of any sensor. The sensor row is shown only for "Any sensor...".
+    $controls.TaniumSearchFieldComboBox.Add_SelectionChanged({
+        $selectedField = $controls.TaniumSearchFieldComboBox.SelectedItem
+        $isSensor = ($null -ne $selectedField -and [string]$selectedField.Tag -eq 'Sensor')
+        $controls.TaniumSearchSensorPanel.Visibility = if ($isSensor) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+    })
+    $controls.TaniumSearchSensorComboBox.Add_SelectionChanged({
+        $pickedSensor = $controls.TaniumSearchSensorComboBox.SelectedItem
+        if ($null -ne $pickedSensor) { $controls.TaniumSearchSensorTextBox.Text = [string]$pickedSensor }
+    })
+    $controls.TaniumSearchButton.Add_Click({
+        $request = & $prepareInput 'Find Tanium Computers' {
+            $searchField = [string]$controls.TaniumSearchFieldComboBox.SelectedItem.Tag
+            $searchMatch = [string]$controls.TaniumSearchMatchComboBox.SelectedItem.Tag
+            $searchSensor = $null
+            if ($searchField -eq 'Sensor') {
+                $searchSensor = ([string]$controls.TaniumSearchSensorTextBox.Text).Trim()
+                if ($searchSensor.Length -eq 0) {
+                    & $failInput $controls.TaniumSearchSensorTextBox 'Type the name of the sensor, or select Load Sensor List and pick one.'
+                }
+                if ($searchSensor -match '[\x00-\x1F\x7F]') {
+                    & $failInput $controls.TaniumSearchSensorTextBox 'The sensor name cannot contain control characters.'
+                }
+            }
+            $searchValue = ([string]$controls.TaniumSearchValueTextBox.Text).Trim()
+            if ($searchValue.Length -eq 0) {
+                & $failInput $controls.TaniumSearchValueTextBox 'Type what to look for.'
+            }
+            if ($searchValue -match '[\x00-\x1F\x7F]') {
+                & $failInput $controls.TaniumSearchValueTextBox 'The text to look for cannot contain control characters.'
+            }
+            & $checkTaniumToken
+            [pscustomobject]@{
+                By = $searchField; Match = $searchMatch; Value = $searchValue; Sensor = $searchSensor
+                IncludePrimaryUser = [bool]$controls.TaniumIncludePrimaryUserCheckBox.IsChecked
+            }
+        }
+        if ($null -eq $request) { return }
+        & $runAction 'Find Tanium Computers' {
+            $taniumWarnings = $null
+            try {
+                $parameters = @{ By = $request.By; Value = $request.Value; Match = $request.Match; Configuration = $Configuration; ApiToken = $ApiToken; ClientCertificate = $ClientCertificate }
+                if ($request.By -eq 'Sensor') { $parameters.Sensor = $request.Sensor }
+                if ($request.IncludePrimaryUser) { $parameters.IncludePrimaryUser = $true }
+                @(Find-KNATTaniumEndpoint @parameters -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables @{ request = $request }) -OnComplete $applyTaniumOutcome
+    })
+    $controls.TaniumLoadSensorsButton.Add_Click({
+        $request = & $prepareInput 'List Tanium Sensors' {
+            & $checkTaniumToken
+            [pscustomobject]@{ Ready = $true }
+        }
+        if ($null -eq $request) { return }
+        & $runAction 'List Tanium Sensors' {
+            $taniumWarnings = $null
+            try {
+                $sensorRows = @(Get-KNATTaniumSensor -Configuration $Configuration -ApiToken $ApiToken -ClientCertificate $ClientCertificate `
+                        -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+                # The pick list leaves out hidden sensors; the results table shows every row.
+                $ActionPayload.TaniumSensorNames = @($sensorRows | Where-Object { $_.Hidden -isnot [bool] -or -not $_.Hidden } | ForEach-Object { [string]$_.Name })
+                $sensorRows
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables) -OnComplete {
+            param($Outcome, $Context)
+            $taniumPayload = & $getTaniumPayload $Outcome
+            if ($taniumPayload.ContainsKey('TaniumSensorNames')) {
+                $controls.TaniumSearchSensorComboBox.Items.Clear()
+                foreach ($listedSensor in @($taniumPayload['TaniumSensorNames'])) {
+                    $null = $controls.TaniumSearchSensorComboBox.Items.Add([string]$listedSensor)
+                }
+                $controls.TaniumSearchSensorComboBox.IsEnabled = ($controls.TaniumSearchSensorComboBox.Items.Count -gt 0)
+            }
+            & $applyTaniumOutcome $Outcome $Context
+        }
+    })
     $controls.TaniumEndpointButton.Add_Click({
         $request = & $prepareInput 'Look Up Tanium Endpoints' {
             $names = ConvertFrom-KNATGuiTaniumInput -Text $controls.TaniumComputerNameTextBox.Text -Kind ComputerList `
@@ -3925,6 +4021,8 @@ function Show-KNATMainWindowCore {
         DRARestServerTextBox               = 'DRAQueryButton'
         DRAQueryAttributesTextBox          = 'DRAQueryButton'
         DRAQueryTimeoutTextBox             = 'DRAQueryButton'
+        TaniumSearchValueTextBox           = 'TaniumSearchButton'
+        TaniumSearchSensorTextBox          = 'TaniumSearchButton'
         TaniumComputerNameTextBox          = 'TaniumEndpointButton'
         TaniumApplicationFilterTextBox     = 'TaniumInstalledApplicationsButton'
         TaniumGroupNameTextBox             = 'TaniumGroupsButton'
@@ -4060,6 +4158,50 @@ function Show-KNATMainWindowCore {
         }
         $null = $cell.Focus()
     })
+    # A result row that is a computer (a Tanium endpoint, or an Active Directory computer with
+    # a DNS name) can be opened in the Endpoint tab: double-click, or "Open in Endpoint".
+    $getResultComputerName = {
+        param([AllowNull()][object]$Row)
+        if ($null -eq $Row -or $Row -isnot [pscustomobject]) { return $null }
+        $rowProperties = $Row.PSObject.Properties
+        $candidate = $null
+        if ($null -ne $rowProperties['TaniumId'] -and $null -ne $rowProperties['Name']) { $candidate = [string]$rowProperties['Name'].Value }
+        elseif ($null -ne $rowProperties['DNSHostName']) { $candidate = [string]$rowProperties['DNSHostName'].Value }
+        if ([string]::IsNullOrWhiteSpace($candidate)) { return $null }
+        $candidate = $candidate.Trim()
+        # Only a plain host name or fully qualified name goes into the target box.
+        if ($candidate.Length -gt 255 -or $candidate -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') { return $null }
+        return $candidate
+    }
+    $openResultInEndpoint = {
+        param([AllowNull()][object]$Row)
+        $computerName = & $getResultComputerName $Row
+        if ($null -eq $computerName) { return $false }
+        if ($state.ActionRunning) {
+            & $writeStatus 'Wait for the running action to finish, then open the computer.' -Tone Warn
+            return $true
+        }
+        # The same steps as choosing a computer in the command list: its page, then connect.
+        $controls.WorkspaceTabControl.SelectedItem = $ui.EndpointWorkspaceTabItem
+        $controls.TargetTextBox.Text = $computerName
+        & $showEndpointView 'Home' -NoFocus
+        & $focusLater $controls.TargetTextBox
+        if ($controls.EndpointConnectButton.IsEnabled) {
+            $controls.EndpointConnectButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+        return $true
+    }
+    $controls.ResultDataGrid.Add_MouseDoubleClick({
+        # Only a double-click on a cell counts (not on a header, a group, or the scroll bar).
+        $cell = & $findCell $args[1].OriginalSource
+        if ($null -eq $cell) { return }
+        $row = [Windows.Controls.DataGridRow]::GetRowContainingElement($cell)
+        if ($null -eq $row) { return }
+        if (& $openResultInEndpoint $row.Item) { $args[1].Handled = $true }
+    })
+    $ui.ResultOpenEndpointMenuItem.Add_Click({
+        $null = & $openResultInEndpoint $controls.ResultDataGrid.SelectedItem
+    })
     $controls.ResultDataGrid.Add_ContextMenuOpening({
         $menuArgs = $args[1]
         if ($controls.ResultDataGrid.Items.Count -eq 0) {
@@ -4073,6 +4215,8 @@ function Show-KNATMainWindowCore {
         $ui.ResultCopyRowMenuItem.IsEnabled = ($null -ne $cell)
         $ui.ResultCopyRowsMenuItem.IsEnabled = ($controls.ResultDataGrid.SelectedItems.Count -gt 0)
         $ui.ResultExportMenuItem.IsEnabled = $controls.ExportButton.IsEnabled
+        $openable = ($null -ne (& $getResultComputerName $controls.ResultDataGrid.SelectedItem))
+        $ui.ResultOpenEndpointMenuItem.Visibility = if ($openable) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
     })
     $ui.ResultCopyValueMenuItem.Add_Click({
         if ($null -eq $state.ContextCell) { return }
@@ -4267,7 +4411,7 @@ function Show-KNATMainWindowCore {
             'DirectoryDetailButton', 'DirectoryMembershipButton', 'DirectoryCompareButton', 'DirectoryReportButton',
             'DiagnosticSnapshotButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'OperationsProgressButton',
             'OperationsProgressHistoryButton', 'OperationsResultsButton', 'DRAQueryButton',
-            'TaniumTestConnectionButton', 'TaniumEndpointButton', 'TaniumInstalledApplicationsButton',
+            'TaniumTestConnectionButton', 'TaniumSearchButton', 'TaniumEndpointButton', 'TaniumInstalledApplicationsButton',
             'TaniumGroupsButton', 'TaniumGroupMembershipButton')) {
         $actionDescription = & $describeButton $controls[$actionName]
         [pscustomobject]@{

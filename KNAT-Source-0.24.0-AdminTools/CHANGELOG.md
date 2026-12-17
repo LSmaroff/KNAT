@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 91 commands, up from 73.
+tool), built in batches. The module exports 93 commands, up from 73.
 
 ### Added
 
@@ -58,6 +58,17 @@ tool), built in batches. The module exports 91 commands, up from 73.
   `Tanium.api.tokenExpiryWarningDays` (2) days before, and once expired, KNAT also says so
   at startup. **Forget Saved Key** removes the key and its date. Nothing is sent to Tanium
   until an address is saved, and live questions stay off (`Tanium.api.allowLiveQuestions`).
+
+- **Find computers in Tanium.** A new section on the Tanium tab searches the data the Tanium
+  Server already holds (computers are not contacted): by serial number, last logged-in user,
+  IP address, MAC address, computer name, model, manufacturer, operating system, or domain,
+  with Contains, Equals, Starts with, or Ends with (`Find-KNATTaniumEndpoint`). **Any
+  sensor...** searches the stored reading of a sensor you name or pick from **Load Sensor
+  List** (`Get-KNATTaniumSensor`) and shows the reading beside each computer; Tanium stores
+  readings only for the sensors its administrators registered, and KNAT says so for any other.
+  The value and the sensor name are sent as variables, never as query text. Double-click a
+  computer in the results (or right-click, **Open in Endpoint**) to open it in the Endpoint
+  tab and connect; this also works for Active Directory computer results.
 
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's

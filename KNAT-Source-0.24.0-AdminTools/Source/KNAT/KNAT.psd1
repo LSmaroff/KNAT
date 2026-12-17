@@ -100,6 +100,8 @@
         'Get-KNATTaniumApiTokenExpiration'
         'Set-KNATTaniumApiTokenExpiration'
         'Set-KNATTaniumServerUrl'
+        'Find-KNATTaniumEndpoint'
+        'Get-KNATTaniumSensor'
     )
     CmdletsToExport = @()
     VariablesToExport = @()
@@ -472,12 +474,14 @@
         'Public\Support\Get-KNATDiagnosticSnapshot.ps1'
         'Public\Support\Get-KNATRsatStatus.ps1'
         'Public\Support\Install-KNATRsat.ps1'
+        'Public\Tanium\Find-KNATTaniumEndpoint.ps1'
         'Public\Tanium\Get-KNATTaniumApiTokenExpiration.ps1'
         'Public\Tanium\Get-KNATTaniumClientCertificate.ps1'
         'Public\Tanium\Get-KNATTaniumComputerGroup.ps1'
         'Public\Tanium\Get-KNATTaniumEndpoint.ps1'
         'Public\Tanium\Get-KNATTaniumInstalledApplication.ps1'
         'Public\Tanium\Get-KNATTaniumProvider.ps1'
+        'Public\Tanium\Get-KNATTaniumSensor.ps1'
         'Public\Tanium\Invoke-KNATTaniumQuestion.ps1'
         'Public\Tanium\Remove-KNATTaniumApiToken.ps1'
         'Public\Tanium\Save-KNATTaniumApiToken.ps1'

@@ -3115,6 +3115,81 @@
                   <TextBlock Style="{StaticResource HintText}"
                              Text="KNAT sends the key only to the Tanium Server above, over HTTPS. It is never logged, shown, or written to the settings file. What you can see in Tanium comes from the key's persona."/>
 
+                  <ContentControl Style="{StaticResource SectionRule}" Content="Find computers"/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="210"/>
+                      <ColumnDefinition Width="140"/>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Search by" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Match" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Look for" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="TaniumSearchFieldComboBox" Grid.Row="1" Grid.Column="0" SelectedIndex="0" Margin="0,0,8,0"
+                              AutomationProperties.Name="Tanium search field">
+                      <ComboBoxItem Content="Serial number" Tag="SerialNumber"/>
+                      <ComboBoxItem Content="Last logged-in user" Tag="User"/>
+                      <ComboBoxItem Content="IP address" Tag="IPAddress"/>
+                      <ComboBoxItem Content="MAC address" Tag="MacAddress"/>
+                      <ComboBoxItem Content="Computer name" Tag="Name"/>
+                      <ComboBoxItem Content="Model" Tag="Model"/>
+                      <ComboBoxItem Content="Manufacturer" Tag="Manufacturer"/>
+                      <ComboBoxItem Content="Operating system" Tag="OperatingSystem"/>
+                      <ComboBoxItem Content="Domain" Tag="Domain"/>
+                      <ComboBoxItem Content="Any sensor..." Tag="Sensor"/>
+                    </ComboBox>
+                    <ComboBox x:Name="TaniumSearchMatchComboBox" Grid.Row="1" Grid.Column="1" SelectedIndex="0" Margin="0,0,8,0"
+                              AutomationProperties.Name="Tanium search match">
+                      <ComboBoxItem Content="Contains" Tag="Contains"/>
+                      <ComboBoxItem Content="Equals" Tag="Equals"/>
+                      <ComboBoxItem Content="Starts with" Tag="StartsWith"/>
+                      <ComboBoxItem Content="Ends with" Tag="EndsWith"/>
+                    </ComboBox>
+                    <TextBox x:Name="TaniumSearchValueTextBox" Grid.Row="1" Grid.Column="2" Margin="0,0,8,0" MaxLength="256"
+                             Tag="What to look for" AutomationProperties.Name="Tanium search value"
+                             ToolTip="The text to look for in the field or sensor chosen on the left. Press Enter to search."/>
+                    <Button x:Name="TaniumSearchButton" Grid.Row="1" Grid.Column="3" Margin="0" Style="{DynamicResource PrimaryButton}"
+                            IsEnabled="False" AutomationProperties.Name="Find Computers">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconSearch}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Find Computers" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <!-- Shown while "Any sensor..." is chosen -->
+                  <Grid x:Name="TaniumSearchSensorPanel" Margin="0,12,0,0" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Sensor name" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Or pick from the list" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumSearchSensorTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="128"
+                             Tag="Chassis Type" AutomationProperties.Name="Tanium sensor name"
+                             ToolTip="The exact name of a Tanium sensor, as shown in the Tanium Console. Press Enter to search."/>
+                    <ComboBox x:Name="TaniumSearchSensorComboBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" IsEnabled="False"
+                              AutomationProperties.Name="Tanium sensor list"
+                              ToolTip="Select Load Sensor List to fill this list from Tanium, then pick a sensor."/>
+                    <Button x:Name="TaniumLoadSensorsButton" Grid.Row="1" Grid.Column="2" Content="Load Sensor List" IsEnabled="False" Margin="0"
+                            ToolTip="Reads the names of the sensors from Tanium. The results table lists them with their descriptions."/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <TextBlock Style="{StaticResource HintText}"
+                             Text="Searches the data the Tanium Server already holds; computers are not contacted. Double-click a result to open that computer in Endpoint. A sensor search works for the sensors Tanium stores readings for, which your Tanium administrators choose. Users are shown for a search by user, or with the switch below."/>
+
                   <ContentControl Style="{StaticResource SectionRule}" Content="Endpoints (cached Tanium data)"/>
                   <Grid>
                     <Grid.RowDefinitions>
@@ -3907,6 +3982,11 @@
                       <MenuItem x:Name="ResultCopyRowsMenuItem" Header="Copy selected rows" InputGestureText="Ctrl+C">
                         <MenuItem.Icon>
                           <Path Style="{StaticResource Icon}" Data="{StaticResource IconCopy}"/>
+                        </MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="ResultOpenEndpointMenuItem" Header="Open in Endpoint" InputGestureText="Double-click">
+                        <MenuItem.Icon>
+                          <Path Style="{StaticResource Icon}" Data="{StaticResource IconMonitor}"/>
                         </MenuItem.Icon>
                       </MenuItem>
                       <Separator/>

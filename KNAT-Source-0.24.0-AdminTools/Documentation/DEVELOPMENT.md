@@ -11,6 +11,13 @@
   refuses a file it cannot read or would make invalid. The token's expiry is a date in
   `tanium-api-token.expiry.json` beside the saved token (never the token); Tanium does not
   report a caller's own expiry, so the operator types it.
+- Tanium search (0.24.0): `Find-KNATTaniumEndpoint` reuses the endpoint documents with one
+  `EndpointFieldFilter` (`{path, op, value}`, or `{sensor: {name}, op, value}` for a sensor) and
+  adds three `KnatEndpointSearchSensor` documents that read `sensorReadings` for the same
+  sensor. `Get-KNATTaniumSensor` pages the `sensors` list with no server-side filter and falls
+  back to `KnatSensorsMinimal` on a schema mismatch. The sensor filter, the `sensors` query, and
+  its `category`, `harvested`, and `hidden` fields were written from the Gateway reference
+  without a server to try them on: see section 15 of `TANIUM-GATEWAY.md`.
 - Results display: `ConvertTo-KNATGuiFriendlyValue`, `ConvertTo-KNATGuiFriendlyLabel`, and
   `Get-KNATGuiKeyColumn`; only the display rows change, never the objects behind JSON and Export.
   The property sheet groups fields by property name in `Get-KNATGuiDetailGroup` (first matching

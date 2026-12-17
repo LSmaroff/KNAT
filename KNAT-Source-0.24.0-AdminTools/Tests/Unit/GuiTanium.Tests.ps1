@@ -50,7 +50,7 @@ Describe 'KNAT GUI Tanium workspace' {
             'Find Tanium Client Certificates', 'Test Tanium Connection', 'Look Up Tanium Endpoints',
             'Get Tanium Installed Applications', 'List Tanium Computer Groups', 'Get Tanium Groups For Computer',
             'Save Tanium API Token', 'Forget Saved Tanium API Token', 'Ask Tanium Live Question',
-            'Wait For Tanium Question Answers'
+            'Wait For Tanium Question Answers', 'Find Tanium Computers', 'List Tanium Sensors'
         )
         $script:NotCancellableActions = @('Save Tanium API Token', 'Forget Saved Tanium API Token', 'Ask Tanium Live Question')
     }
@@ -183,6 +183,67 @@ Describe 'KNAT GUI Tanium workspace' {
                 $paletteBlock.Contains("'$name'") | Should Be $true
             }
             $paletteBlock | Should Not Match 'TaniumQuestion|TaniumForget|TaniumFindCertificates'
+        }
+
+        It 'offers the computer search with every field the command knows, and hides the sensor row until it is needed' {
+            $fields = @($script:Xaml.SelectNodes("//p:ComboBox[@x:Name='TaniumSearchFieldComboBox']/p:ComboBoxItem", $script:Ns) | ForEach-Object { $_.GetAttribute('Tag') })
+            $known = @((Get-Command -Module KNAT -Name Find-KNATTaniumEndpoint).Parameters['By'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })
+            (@($fields | Sort-Object) -join ',') | Should BeExactly (@($known | Sort-Object) -join ',')
+            $fields[0] | Should BeExactly 'SerialNumber'
+            $fields[-1] | Should BeExactly 'Sensor'
+            $matches = @($script:Xaml.SelectNodes("//p:ComboBox[@x:Name='TaniumSearchMatchComboBox']/p:ComboBoxItem", $script:Ns) | ForEach-Object { $_.GetAttribute('Tag') })
+            ($matches -join ',') | Should BeExactly 'Contains,Equals,StartsWith,EndsWith'
+            $script:Xaml.SelectSingleNode("//p:Grid[@x:Name='TaniumSearchSensorPanel']", $script:Ns).GetAttribute('Visibility') | Should BeExactly 'Collapsed'
+            foreach ($name in @('TaniumSearchFieldComboBox', 'TaniumSearchMatchComboBox', 'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorTextBox', 'TaniumSearchSensorComboBox')) {
+                $script:Xaml.SelectSingleNode("//*[@x:Name='$name']", $script:Ns).GetAttribute('AutomationProperties.Name') | Should Not BeNullOrEmpty
+            }
+            # The search and the sensor list start disabled, like every other Tanium read.
+            foreach ($name in @('TaniumSearchButton', 'TaniumLoadSensorsButton')) {
+                $script:Xaml.SelectSingleNode("//p:Button[@x:Name='$name']", $script:Ns).GetAttribute('IsEnabled') | Should BeExactly 'False'
+            }
+            $enterBlock = [regex]::Match($script:CoreText, '\$enterActions = @\{([\s\S]*?)\n    \}').Groups[1].Value
+            $enterBlock | Should Match "TaniumSearchValueTextBox\s+= 'TaniumSearchButton'"
+            $enterBlock | Should Match "TaniumSearchSensorTextBox\s+= 'TaniumSearchButton'"
+            $actionButtonsText = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$actionButtons'
+            foreach ($name in @('TaniumSearchButton', 'TaniumLoadSensorsButton', 'TaniumSaveServerButton')) {
+                $actionButtonsText.Contains("`$controls.$name") | Should Be $true
+            }
+            $script:CoreText | Should Match 'Find-KNATTaniumEndpoint @parameters'
+            $script:CoreText | Should Match 'Get-KNATTaniumSensor -Configuration \$Configuration -ApiToken \$ApiToken'
+        }
+
+        It 'opens only computer rows in Endpoint, and only plain host names' {
+            $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$getResultComputerName'
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $null = . ([scriptblock]::Create($HarnessText))
+                $rows = [ordered]@{
+                    Tanium   = [pscustomobject]@{ Name = ' pc1.example.mil '; TaniumId = '7'; SerialNumber = 'SN1' }
+                    Short    = [pscustomobject]@{ Name = 'PC-0142'; TaniumId = '8' }
+                    AD       = [pscustomobject]@{ Name = 'PC2'; DNSHostName = 'pc2.example.mil'; SamAccountName = 'PC2$' }
+                    Service  = [pscustomobject]@{ Name = 'Spooler'; DisplayName = 'Print Spooler'; State = 'Running' }
+                    Sensor   = [pscustomobject]@{ Name = 'Chassis Type'; Description = 'x' }
+                    NoName   = [pscustomobject]@{ Name = ''; TaniumId = '9' }
+                    Command  = [pscustomobject]@{ Name = 'pc1; calc.exe'; TaniumId = '10' }
+                    Spaces   = [pscustomobject]@{ Name = 'pc one'; TaniumId = '11' }
+                    Dash     = [pscustomobject]@{ Name = '-pc1'; TaniumId = '12' }
+                    EmptyDns = [pscustomobject]@{ Name = 'PC3'; DNSHostName = '' }
+                }
+                $out = New-Object 'System.Collections.Generic.List[string]'
+                foreach ($key in $rows.Keys) { $out.Add(('{0}={1}' -f $key, [string](& $getResultComputerName $rows[$key]))) }
+                $out.Add(('Null={0}' -f [string](& $getResultComputerName $null)))
+                $out.Add(('Text={0}' -f [string](& $getResultComputerName 'pc1')))
+                $out.ToArray()
+            } $harness
+            ($result -join ' ') | Should BeExactly 'Tanium=pc1.example.mil Short=PC-0142 AD=pc2.example.mil Service= Sensor= NoName= Command= Spaces= Dash= EmptyDns= Null= Text='
+            $menu = $script:Xaml.SelectSingleNode("//p:MenuItem[@x:Name='ResultOpenEndpointMenuItem']", $script:Ns)
+            $menu.GetAttribute('Header') | Should BeExactly 'Open in Endpoint'
+            $script:CoreText | Should Match '\$controls\.ResultDataGrid\.Add_MouseDoubleClick'
+            # Opening a computer goes through the Connect button, so it obeys the same checks.
+            $openText = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$openResultInEndpoint'
+            $openText | Should Match '\$controls\.EndpointConnectButton\.RaiseEvent'
+            $openText | Should Match '\$state\.ActionRunning'
         }
 
         It 'lists every Tanium button among the action buttons the busy state disables' {

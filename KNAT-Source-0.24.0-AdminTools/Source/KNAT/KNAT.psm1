@@ -145,6 +145,8 @@ $script:KNATPublicFunctions = @(
     'Get-KNATTaniumApiTokenExpiration'
     'Set-KNATTaniumApiTokenExpiration'
     'Set-KNATTaniumServerUrl'
+    'Find-KNATTaniumEndpoint'
+    'Get-KNATTaniumSensor'
 )
 foreach ($functionName in $script:KNATPublicFunctions) {
     if (-not (Test-Path -LiteralPath "Function:\$functionName")) {
