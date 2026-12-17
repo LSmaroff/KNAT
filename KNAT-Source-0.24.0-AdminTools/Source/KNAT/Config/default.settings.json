@@ -118,7 +118,7 @@
     "enabled": true,
     "displayServerNames": false,
     "api": {
-      "enabled": false,
+      "enabled": true,
       "serverUrl": "",
       "requestTimeoutSeconds": 60,
       "pageSize": 100,
@@ -129,7 +129,8 @@
       "busyRetryDelaySeconds": 60,
       "clientCertificateMode": "None",
       "clientCertificateThumbprint": "",
-      "allowTokenPersistence": false,
+      "allowTokenPersistence": true,
+      "tokenExpiryWarningDays": 2,
       "allowLiveQuestions": false,
       "liveQuestion": {
         "maximumTargets": 25,

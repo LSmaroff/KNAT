@@ -69,11 +69,13 @@ function Import-KNATConfiguration {
                         throw ($validation.Errors -join ' ')
                     }
 
-                    # Fail closed: while the user configuration is invalid, the DRA and Tanium API
-                    # gates keep their shipped values. A gate opened in the last-valid copy is not
-                    # reopened by a file that no longer loads; the operator has to correct the user
-                    # configuration. Tanium.enabled is not listed: it ships true, so resetting it
-                    # could only open half of the Tanium API gate.
+                    # Fail closed: while the user configuration is invalid, a gate that ships
+                    # closed stays closed. A gate opened in the last-valid copy is not reopened by
+                    # a file that no longer loads; the operator has to correct the user
+                    # configuration. A gate that ships open (Tanium.api.enabled and
+                    # allowTokenPersistence since 0.24.0) keeps the last-valid value, so a site
+                    # that closed it is not reopened either. Tanium.enabled is not listed: it
+                    # ships true.
                     $resetGates = New-Object System.Collections.Generic.List[string]
                     $gatePaths = @(
                         'DRA.enabled', 'DRA.allowInstallPrompt', 'DRA.allowGroupMove',
@@ -91,8 +93,8 @@ function Import-KNATConfiguration {
                         }
                         $gate = $segments[$segments.Length - 1]
                         $shippedValue = [bool]$shippedParent[$gate]
-                        if ([bool]$effectiveParent[$gate] -ne $shippedValue) {
-                            $effectiveParent[$gate] = $shippedValue
+                        if (-not $shippedValue -and [bool]$effectiveParent[$gate]) {
+                            $effectiveParent[$gate] = $false
                             $resetGates.Add($gatePath)
                         }
                     }

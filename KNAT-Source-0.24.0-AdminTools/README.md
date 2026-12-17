@@ -34,6 +34,9 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
   Microsoft Update Catalog and install it, or install an .msu or .cab you already have.
 - **Endpoint > Inventory**: User profiles. **Remote tools**: profile cleanup with your own
   script (preview first). **Software and updates**: deploy a PSAppDeployToolkit package.
+- **Tanium**: the tab is open by default. Type the Tanium Server address, paste your API key
+  (the tab shows how to get one), and say when it expires; KNAT remembers the key for your
+  Windows account and warns before it expires.
 - **Results**: one result shows as grouped cards in columns, several show key columns in a
   compact table with the cards of the selected row under it; sizes in GB, readable dates, Yes/No.
 - **Speed**: faster module load, and no blur or shadows without graphics acceleration.

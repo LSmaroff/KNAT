@@ -2950,9 +2950,16 @@
             <ScrollViewer Style="{StaticResource WorkspaceScroll}">
               <Grid MinWidth="700" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
                 <StackPanel Margin="6,0,6,12">
-                  <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10" Content="Connection"/>
+                  <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10" Content="Set up Tanium"/>
                   <TextBlock x:Name="TaniumConnectionStatusText" Style="{StaticResource BodyMuted}" Margin="0,0,0,12"
                              Text="Tanium Gateway is parked. Set Tanium.enabled and Tanium.api.enabled to true in an authorized configuration, then restart KNAT."/>
+                  <!-- When the saved API key expires. KNAT sets the text and the tone (Ok, Warn or Bad colours). -->
+                  <Border x:Name="TaniumTokenExpiryBanner" Visibility="Collapsed" Margin="0,0,0,12" Padding="12,8" CornerRadius="4"
+                          BorderThickness="1" BorderBrush="{DynamicResource NoticeLineBrush}" Background="{DynamicResource OkBackBrush}"
+                          HorizontalAlignment="Left" MaxWidth="1120">
+                    <TextBlock x:Name="TaniumTokenExpiryText" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}"
+                               AutomationProperties.LiveSetting="Polite" AutomationProperties.HelpText="Tanium API key expiry"/>
+                  </Border>
                   <Grid>
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>
@@ -2960,18 +2967,36 @@
                       <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" MinWidth="200"/>
-                      <ColumnDefinition Width="300"/>
+                      <ColumnDefinition Width="*" MinWidth="232"/>
                       <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tanium Server" Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="API token" Style="{StaticResource FieldLabel}"/>
-                    <TextBlock x:Name="TaniumServerText" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                               FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
-                               Text="Not configured" AutomationProperties.Name="Tanium Server"/>
-                    <PasswordBox x:Name="TaniumApiTokenBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" MaxLength="512"
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="1. Tanium Server address" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumServerTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="255"
+                             FontFamily="{StaticResource MonoFont}" Tag="tanium.example.mil" AutomationProperties.Name="Tanium Server address"
+                             ToolTip="The host name of your Tanium Server: the address you open the Tanium Console at. KNAT saves it in your settings on this PC."/>
+                    <Button x:Name="TaniumSaveServerButton" Grid.Row="1" Grid.Column="1" Content="Save Address" IsEnabled="False" Margin="0"
+                            ToolTip="Saves the address in your KNAT settings on this PC. Nothing is sent to Tanium."/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="230"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="2. API key (Tanium calls it an API token)" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="3. Key expires" Style="{StaticResource FieldLabel}"/>
+                    <PasswordBox x:Name="TaniumApiTokenBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="512"
                                  FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Tanium API token"
-                                 ToolTip="A Tanium API token (token-...). It is kept only in memory and is never logged or written to the configuration."/>
+                                 ToolTip="Paste the key from the Tanium Console (it starts with token-). It is never logged, shown, or written to the settings file."/>
+                    <TextBox x:Name="TaniumKeyExpiryTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" MaxLength="32"
+                             Tag="Days or date: 7 or 2026-12-23" AutomationProperties.Name="Tanium API key expiry"
+                             ToolTip="When this key stops working: the number of days you chose in Tanium (counted from today), or the date. KNAT warns you before it expires."/>
                     <Button x:Name="TaniumTestConnectionButton" Grid.Row="1" Grid.Column="2" Margin="0" Style="{DynamicResource PrimaryButton}"
                             IsEnabled="False" AutomationProperties.Name="Test Connection">
                       <StackPanel Orientation="Horizontal">
@@ -2982,12 +3007,94 @@
                     <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
                   </Grid>
                   <TextBlock x:Name="TaniumTokenHintText" Style="{StaticResource HintText}" Visibility="Collapsed"
-                             Text="Leave the token empty to use the token saved on this PC."/>
+                             Text="A key is saved on this PC. Leave the key box empty to use it, or paste a new key to replace it."/>
                   <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                    <CheckBox x:Name="TaniumRememberTokenCheckBox" Content="Remember on this PC" Visibility="Collapsed" VerticalAlignment="Center"
-                              ToolTip="After a successful Test Connection, KNAT saves the token encrypted for your Windows account on this PC (DPAPI)."/>
-                    <Button x:Name="TaniumForgetTokenButton" Content="Forget Saved Token" Visibility="Collapsed" IsEnabled="False" Margin="0"/>
+                    <CheckBox x:Name="TaniumRememberTokenCheckBox" Content="Remember on this PC" IsChecked="True" Visibility="Collapsed" VerticalAlignment="Center"
+                              Margin="0,0,12,0"
+                              ToolTip="After a successful Test Connection, KNAT saves the key encrypted for your Windows account on this PC (DPAPI)."/>
+                    <Button x:Name="TaniumForgetTokenButton" Content="Forget Saved Key" Visibility="Collapsed" IsEnabled="False" Margin="0,0,8,0"/>
+                    <Button x:Name="TaniumTokenHelpButton" Content="How to get an API key" Margin="0"
+                            ToolTip="Shows or hides the steps for creating an API key in the Tanium Console."
+                            AutomationProperties.Name="How to get a Tanium API key"/>
                   </StackPanel>
+                  <!-- The tutorial: shown when no key is saved, and from the button above -->
+                  <Border x:Name="TaniumTokenHelpPanel" Visibility="Collapsed" Margin="0,12,0,0" Padding="14,12,14,14" CornerRadius="6"
+                          Background="{DynamicResource BaseBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                          HorizontalAlignment="Left" MaxWidth="1120" AutomationProperties.Name="How to get a Tanium API key">
+                    <StackPanel>
+                      <TextBlock Text="Get an API key from the Tanium Console" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                      <TextBlock Style="{StaticResource HintText}" Margin="0,4,0,0"
+                                 Text="An API key lets KNAT read Tanium as you, with your Tanium permissions. Creating one takes about a minute. The labels can differ a little between Tanium versions."/>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="1" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Open the Tanium Console in your browser and sign in as usual. It is at the Tanium Server address above."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="2" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Open the main menu and go to Administration &gt; Permissions &gt; API Tokens."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="3" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Select New API Token."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="4" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Fill in the form. Notes: something you will recognise, such as KNAT. Expiration: the number of days the key should work; Tanium uses 7 if you leave it empty, and your Tanium administrators set the longest allowed. Trusted IP addresses: the address of this PC, shown below. The key works only from the addresses listed."/>
+                      </Grid>
+                      <Grid Margin="26,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto"/>
+                          <ColumnDefinition Width="*" MaxWidth="420"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="This PC" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TaniumHelpAddressTextBox" Grid.Column="1" IsReadOnly="True" Margin="0,0,8,0"
+                                 FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="IP address of this PC"
+                                 ToolTip="The IPv4 address of this PC, for the Trusted IP addresses box in Tanium. If Tanium still rejects the key, ask your Tanium administrators which address the server sees."/>
+                        <Button x:Name="TaniumCopyAddressButton" Grid.Column="2" Content="Copy Address" Margin="0"/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="5" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Select Save. Tanium shows the key only once, for a few minutes: select the Copy icon. The key starts with token-."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="6" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Back here, paste the key into API key (Ctrl+V), type the same number of days into Key expires, and select Test Connection. KNAT checks the key and remembers it on this PC, encrypted for your Windows account."/>
+                      </Grid>
+                      <TextBlock Style="{StaticResource HintText}" Margin="0,12,0,0"
+                                 Text="No API Tokens page, or no New API Token button? Your Tanium account needs the Token permission: ask your Tanium administrators. When a key expires or Tanium rejects it, create a new one the same way. To stop a key working, delete it on the API Tokens page."/>
+                    </StackPanel>
+                  </Border>
                   <Grid x:Name="TaniumCertificatePanel" Margin="0,12,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>
@@ -3006,7 +3113,7 @@
                     <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
                   </Grid>
                   <TextBlock Style="{StaticResource HintText}"
-                             Text="KNAT sends the token only to the configured Tanium Server over HTTPS. It is never logged, shown, or written to the configuration. Tanium permissions come from the token's persona."/>
+                             Text="KNAT sends the key only to the Tanium Server above, over HTTPS. It is never logged, shown, or written to the settings file. What you can see in Tanium comes from the key's persona."/>
 
                   <ContentControl Style="{StaticResource SectionRule}" Content="Endpoints (cached Tanium data)"/>
                   <Grid>

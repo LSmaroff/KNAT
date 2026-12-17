@@ -1800,6 +1800,12 @@ Results go to the shared Table / JSON / Session History panes and export, as for
 
 ### 14.2 What the KNAT operator does
 
+Since 0.24.0 the operator does this in the Tanium tab, with no file to edit: type the Tanium
+Server address and select Save Address; select "How to get an API key" for the Console steps;
+paste the key, enter when it expires (a date or the number of days), and select Test
+Connection. KNAT saves the key for the Windows account and warns before the expiry date. The
+steps below still work and are what the tab does.
+
 1. In `knat.user.json` set `Tanium.api.enabled` to `true` and `Tanium.api.serverUrl` to
    `https://<TaniumServer FQDN>`; leave `Tanium.enabled` true. Optionally set
    `clientCertificateMode` to `SmartCard` (and a thumbprint pin), `allowTokenPersistence`, and -

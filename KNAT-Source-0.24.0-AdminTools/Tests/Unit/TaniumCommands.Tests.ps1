@@ -15,6 +15,8 @@ function New-KNATTaniumCommandTestConfiguration {
         $configuration['Tanium']['enabled'] = $TaniumEnabled
         $configuration['Tanium']['api']['enabled'] = $ApiEnabled
         $configuration['Tanium']['api']['serverUrl'] = 'https://tanium.example.test'
+        # Token persistence ships on since 0.24.0; these tests open it case by case.
+        $configuration['Tanium']['api']['allowTokenPersistence'] = $false
         foreach ($key in $Api.Keys) { $configuration['Tanium']['api'][$key] = $Api[$key] }
         $configuration
     } $Api $ApiEnabled $TaniumEnabled
@@ -98,17 +100,20 @@ Describe 'KNAT Tanium commands' {
     }
 
     Context 'Provider state and diagnostics (no network)' {
-        It 'reports Disabled with the shipped configuration and does not throw' {
+        It 'reports NotConfigured with the shipped configuration and does not throw' {
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'p1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'p1\l.json') -DoNotUpdateLastValid
             $provider = Get-KNATTaniumProvider -Configuration $configuration -SecretRoot (Join-Path $TestDrive 'p1-secrets')
             $provider.PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.Provider'
-            $provider.State | Should Be 'Disabled'
-            $provider.Reason | Should Match 'Tanium.api.enabled'
-            $provider.GateOpen | Should Be $false
+            # 0.24.0: the gate ships open, but there is no server until the operator saves one.
+            $provider.State | Should Be 'NotConfigured'
+            $provider.Reason | Should Match 'serverUrl'
+            $provider.GateOpen | Should Be $true
             $provider.LiveQuestionsAllowed | Should Be $false
-            $provider.TokenPersistenceAllowed | Should Be $false
+            $provider.TokenPersistenceAllowed | Should Be $true
             $provider.ClientCertificateMode | Should Be 'None'
             $provider.SavedTokenState | Should Be 'None'
+            $provider.TokenExpiryState | Should Be 'Unknown'
+            $provider.TokenExpiresOn | Should BeNullOrEmpty
             $provider.NetworkActivityPerformed | Should Be $false
             Assert-MockCalled -ModuleName KNAT -CommandName Invoke-KNATTaniumHttpRequest -Times 0 -Exactly -Scope It
         }
@@ -147,12 +152,12 @@ Describe 'KNAT Tanium commands' {
 
         It 'adds a Tanium block to the diagnostic snapshot without reading the token' {
             Mock -ModuleName KNAT Get-KNATTaniumSecretPath {
-                [pscustomobject]@{ Root = $TestDrive; Path = (Join-Path $TestDrive 'diag-token.json'); TemporaryPath = (Join-Path $TestDrive 'diag-token.json.tmp'); IsDefault = $true }
+                [pscustomobject]@{ Root = $TestDrive; Path = (Join-Path $TestDrive 'diag-token.json'); TemporaryPath = (Join-Path $TestDrive 'diag-token.json.tmp'); ExpiryPath = (Join-Path $TestDrive 'diag-token.expiry.json'); IsDefault = $true }
             }
             Mock -ModuleName KNAT Read-KNATTaniumSavedApiToken { throw 'The diagnostic snapshot must not read the token.' }
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'd1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'd1\l.json') -DoNotUpdateLastValid
             $snapshot = Get-KNATDiagnosticSnapshot -Configuration $configuration
-            $snapshot.Tanium.ApiGateOpen | Should Be $false
+            $snapshot.Tanium.ApiGateOpen | Should Be $true
             $snapshot.Tanium.ServerConfigured | Should Be $false
             $snapshot.Tanium.SavedTokenPresent | Should Be $false
             $snapshot.Tanium.NetworkActivityPerformed | Should Be $false
@@ -434,9 +439,11 @@ Describe 'KNAT Tanium commands' {
             } $StatusCode $Body
         }
 
-        It 'throws KNAT_TANIUM_DISABLED with the shipped gates and sends nothing' {
+        It 'throws KNAT_TANIUM_NOT_CONFIGURED with the shipped configuration, KNAT_TANIUM_DISABLED with a closed gate, and sends nothing' {
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'c1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'c1\l.json') -DoNotUpdateLastValid
             $failure = Get-KNATTaniumCommandTestError { Test-KNATTaniumConnection -Configuration $configuration -ApiToken $script:TestToken }
+            $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_NOT_CONFIGURED'
+            $failure = Get-KNATTaniumCommandTestError { Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration -ApiEnabled $false) -ApiToken $script:TestToken }
             $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_DISABLED'
             Assert-MockCalled -ModuleName KNAT -CommandName Invoke-KNATTaniumHttpRequest -Times 0 -Exactly -Scope It
         }

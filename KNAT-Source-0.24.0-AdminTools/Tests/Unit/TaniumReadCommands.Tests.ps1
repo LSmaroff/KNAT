@@ -176,9 +176,17 @@ Describe 'KNAT Tanium cached reads' {
             }
         }
 
-        It 'refuses the shipped configuration with KNAT_TANIUM_DISABLED' {
+        It 'refuses the shipped configuration (no server) and a closed gate before any request' {
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'r1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'r1\l.json') -DoNotUpdateLastValid
             $failure = Get-KNATReadTestError { Get-KNATTaniumEndpoint -ComputerName 'pc1' -Configuration $configuration -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'r1-ops') }
+            $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_NOT_CONFIGURED'
+            $closed = & (Get-Module -Name KNAT) {
+                $data = Read-KNATJsonFile -Path (Join-Path $script:KNATModuleRoot 'Config\default.settings.json')
+                $data['Tanium']['api']['enabled'] = $false
+                $data['Tanium']['api']['serverUrl'] = 'https://tanium.example.test'
+                $data
+            }
+            $failure = Get-KNATReadTestError { Get-KNATTaniumEndpoint -ComputerName 'pc1' -Configuration $closed -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'r1-ops') }
             $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_DISABLED'
             Assert-MockCalled -ModuleName KNAT -CommandName Invoke-KNATTaniumHttpRequest -Times 0 -Exactly -Scope It
         }

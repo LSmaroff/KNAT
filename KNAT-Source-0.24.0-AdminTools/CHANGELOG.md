@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 88 commands, up from 73.
+tool), built in batches. The module exports 91 commands, up from 73.
 
 ### Added
 
@@ -44,6 +44,20 @@ tool), built in batches. The module exports 88 commands, up from 73.
   (Install, Uninstall, or Repair; NonInteractive), returns the exit code and the end of the
   toolkit log, and keeps the staged copy after a failure. Built from the operator's
   deployment script, without its credential prompt.
+
+- **Tanium setup in the app.** The Tanium tab is no longer parked: `Tanium.api.enabled` and
+  `Tanium.api.allowTokenPersistence` now ship `true`. The tab starts with a three-step setup:
+  the Tanium Server address (**Save Address** writes `Tanium.api.serverUrl` to the user's
+  settings with `Set-KNATTaniumServerUrl`, and the window uses it at once), the API key, and
+  when the key expires (a date, or the number of days chosen in Tanium). **How to get an API
+  key** shows six steps for the Tanium Console, with this PC's IP address to copy into the
+  key's trusted IP addresses; the steps are open until a key is saved. After a successful
+  **Test Connection** the key is saved for the Windows account (DPAPI, as before) and the
+  expiry date is recorded beside it (`Set-KNATTaniumApiTokenExpiration`,
+  `Get-KNATTaniumApiTokenExpiration`). A banner on the tab says when the key expires; from
+  `Tanium.api.tokenExpiryWarningDays` (2) days before, and once expired, KNAT also says so
+  at startup. **Forget Saved Key** removes the key and its date. Nothing is sent to Tanium
+  until an address is saved, and live questions stay off (`Tanium.api.allowLiveQuestions`).
 
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's

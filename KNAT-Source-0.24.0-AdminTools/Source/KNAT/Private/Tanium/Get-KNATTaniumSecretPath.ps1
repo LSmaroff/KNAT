@@ -9,7 +9,8 @@ function Get-KNATTaniumSecretPath {
         support bundle and operation history read. -SecretRoot replaces the folder, mainly for
         tests; it must be an absolute path on a local drive. UNC, URI, provider-qualified,
         wildcard, relative and mapped-network paths are rejected, as for the GUI operation root.
-        The folder does not have to exist. Nothing is created or read here.
+        The folder does not have to exist. Nothing is created or read here. ExpiryPath is the
+        file beside the token that records when the token expires (a date, never the token).
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -81,6 +82,7 @@ function Get-KNATTaniumSecretPath {
         Root          = $root
         Path          = [IO.Path]::Combine($root, 'tanium-api-token.json')
         TemporaryPath = [IO.Path]::Combine($root, 'tanium-api-token.json.tmp')
+        ExpiryPath    = [IO.Path]::Combine($root, 'tanium-api-token.expiry.json')
         IsDefault     = [bool]$isDefault
     }
     $result.PSObject.TypeNames.Insert(0, 'KNAT.Tanium.SecretPath')

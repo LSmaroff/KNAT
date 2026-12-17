@@ -27,7 +27,8 @@ function Remove-KNATTaniumApiToken {
     $removed = $false
     $hasToken = [IO.File]::Exists($secretPath.Path)
     $hasTemporary = [IO.File]::Exists($secretPath.TemporaryPath)
-    if ($hasToken -or $hasTemporary) {
+    $hasExpiry = [IO.File]::Exists($secretPath.ExpiryPath)
+    if ($hasToken -or $hasTemporary -or $hasExpiry) {
         if (-not $PSCmdlet.ShouldProcess($secretPath.Path, 'Delete the saved Tanium API token')) {
             return
         }
@@ -37,6 +38,10 @@ function Remove-KNATTaniumApiToken {
         }
         if ($hasTemporary) {
             [IO.File]::Delete($secretPath.TemporaryPath)
+        }
+        if ($hasExpiry) {
+            # The recorded expiry date belongs to the token that is being forgotten.
+            [IO.File]::Delete($secretPath.ExpiryPath)
         }
     }
 

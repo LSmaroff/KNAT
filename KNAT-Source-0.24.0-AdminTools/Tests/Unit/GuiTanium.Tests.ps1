@@ -269,13 +269,26 @@ Describe 'KNAT GUI Tanium workspace' {
             (& $evaluate $gateText ([ordered]@{})) | Should BeExactly 'False,False,False'
         }
 
-        It 'keeps the shipped configuration parked' {
+        It 'ships the tab open, with no server address, and still parks it when a site closes the gate' {
             $configuration = Get-KNATConfiguration `
                 -UserConfigurationPath (Join-Path $TestDrive 'none.json') `
                 -LastValidConfigurationPath (Join-Path $TestDrive 'last.json') -DoNotUpdateLastValid
             $configuration.Source | Should Be 'ShippedDefault'
             $settings = & $script:TaniumGuiModule { param($Configuration) Get-KNATTaniumApiSettings -Configuration $Configuration.EffectiveConfiguration } $configuration
-            $settings.GateOpen | Should Be $false
+            # 0.24.0: the shipped gates are open so an operator can set Tanium up in the tab. Until
+            # a server address is saved there is nothing to contact.
+            $settings.GateOpen | Should Be $true
+            $settings.TokenPersistenceAllowed | Should Be $true
+            $settings.LiveQuestionsAllowed | Should Be $false
+            $settings.ServerUrl | Should BeExactly ''
+            $settings.TokenExpiryWarningDays | Should Be 2
+            $closed = & $script:TaniumGuiModule {
+                $data = Read-KNATJsonFile -Path (Join-Path $script:KNATModuleRoot 'Config\default.settings.json')
+                $data['Tanium']['api']['enabled'] = $false
+                Get-KNATTaniumApiSettings -Configuration $data
+            }
+            $closed.GateOpen | Should Be $false
+            $closed.TokenPersistenceAllowed | Should Be $false
             $script:CoreText.Contains("`$controls.TaniumWorkspaceTabItem.Header = if (`$taniumApiEnabled) { 'Tanium' } else { 'Tanium (Parked)' }") | Should Be $true
             $script:CoreText.Contains("`$controls.TaniumWorkspaceTabItem.Tag = `$window.Resources['IconNodes']") | Should Be $true
         }
@@ -327,9 +340,37 @@ Describe 'KNAT GUI Tanium workspace' {
             ($null -eq $result.Pending) | Should Be $true
         }
 
+        It 'shows the key expiry banner in the tone of its state and hides it without a date' {
+            $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$showTaniumExpiry'
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $taniumApiEnabled = $true
+                $state = @{ TaniumProviderState = $null }
+                $controls = @{
+                    TaniumTokenExpiryBanner = New-Object Windows.Controls.Border
+                    TaniumTokenExpiryText   = New-Object Windows.Controls.TextBlock
+                }
+                $null = . ([scriptblock]::Create($HarnessText))
+                $rows = New-Object 'System.Collections.Generic.List[string]'
+                foreach ($expiryState in @('Valid', 'ExpiringSoon', 'Expired', 'Unknown')) {
+                    $state.TaniumProviderState = [pscustomobject]@{ TokenExpiryState = $expiryState; TokenExpiryMessage = "message for $expiryState" }
+                    & $showTaniumExpiry
+                    $rows.Add(('{0}:{1}:{2}' -f $expiryState, $controls.TaniumTokenExpiryBanner.Visibility, $controls.TaniumTokenExpiryText.Text))
+                }
+                $state.TaniumProviderState = $null
+                & $showTaniumExpiry
+                $rows.Add(('none:{0}' -f $controls.TaniumTokenExpiryBanner.Visibility))
+                $rows.ToArray()
+            } $harness
+            ($result -join ' | ') | Should BeExactly 'Valid:Visible:message for Valid | ExpiringSoon:Visible:message for ExpiringSoon | Expired:Visible:message for Expired | Unknown:Collapsed: | none:Collapsed'
+            $script:CoreText | Should Match "'Expired' \{ 'Bad' \} 'ExpiringSoon' \{ 'Warn' \} default \{ 'Ok' \}"
+        }
+
         It 'clears the token box when Tanium rejects the token, and tolerates outcomes without a payload' {
             $harness = @(
                 (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$getTaniumPayload'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$setTaniumHelpShown'),
                 (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$applyTaniumOutcome')
             ) -join [Environment]::NewLine
             $result = & $script:TaniumGuiModule {
@@ -338,7 +379,10 @@ Describe 'KNAT GUI Tanium workspace' {
                 $controls = @{
                     TaniumApiTokenBox          = New-Object Windows.Controls.PasswordBox
                     TaniumConnectionStatusText = New-Object Windows.Controls.TextBlock
+                    TaniumTokenHelpPanel       = New-Object Windows.Controls.Border
+                    TaniumTokenHelpButton      = New-Object Windows.Controls.Button
                 }
+                $controls.TaniumTokenHelpPanel.Visibility = [Windows.Visibility]::Collapsed
                 $null = . ([scriptblock]::Create($HarnessText))
                 $controls.TaniumApiTokenBox.Password = 'token-synthetic-test-value'
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; ErrorMessage = 'x' }) @{}
@@ -350,12 +394,15 @@ Describe 'KNAT GUI Tanium workspace' {
                     Kept = $kept; KeptAgain = $keptAgain
                     After = $controls.TaniumApiTokenBox.SecurePassword.Length
                     Status = [string]$controls.TaniumConnectionStatusText.Text
+                    Help = [string]$controls.TaniumTokenHelpPanel.Visibility
                 }
             } $harness
             $result.Kept | Should Be 26
             $result.KeptAgain | Should Be 26
             $result.After | Should Be 0
-            $result.Status | Should Match 'rejected the API token'
+            # A rejected key also opens the steps for getting a new one.
+            $result.Help | Should Be 'Visible'
+            $result.Status | Should Match 'rejected the API key'
             $result.Status.Contains('token-synthetic') | Should Be $false
         }
 
@@ -393,7 +440,7 @@ Describe 'KNAT GUI Tanium workspace' {
                 $outcomes.ToArray()
             } $harness
             $result.Count | Should Be 4
-            $result[0] | Should BeExactly 'refused:True:Enter the Tanium API token.'
+            $result[0] | Should BeExactly 'refused:True:Paste your Tanium API key. Select "How to get an API key" for the steps.'
             $result[1] | Should BeExactly 'accepted'
             $result[2] | Should Match '^refused:True:The value is not a Tanium API token\.'
             $result[2].Contains('not a token') | Should Be $false

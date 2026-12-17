@@ -111,7 +111,9 @@ function Show-KNATMainWindowCore {
         'DRAGroupMoveReasonTextBox', 'DRAGroupMoveConfirmationTextBox',
         'DRAGroupMoveWhatIfButton', 'DRAGroupMoveExecuteButton',
         'DRAGroupMoveOperationIdTextBox', 'DRAGroupMoveRefreshOperationButton',
-        'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerText', 'TaniumApiTokenBox',
+        'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerTextBox', 'TaniumSaveServerButton', 'TaniumApiTokenBox',
+        'TaniumKeyExpiryTextBox', 'TaniumTokenExpiryBanner', 'TaniumTokenExpiryText', 'TaniumTokenHelpButton', 'TaniumTokenHelpPanel',
+        'TaniumHelpAddressTextBox', 'TaniumCopyAddressButton',
         'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
         'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
         'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
@@ -247,8 +249,7 @@ function Show-KNATMainWindowCore {
     if ($taniumApiEnabled) {
         # The pause icon marks the parked tab only.
         $controls.TaniumWorkspaceTabItem.Tag = $window.Resources['IconNodes']
-        $controls.TaniumServerText.Text = if ([string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl)) { 'Not configured (Tanium.api.serverUrl)' } else { [string]$taniumSettings.ServerUrl }
-        $controls.TaniumServerText.ToolTip = $controls.TaniumServerText.Text
+        $controls.TaniumServerTextBox.Text = [string]$taniumSettings.ServerUrl
         $controls.TaniumRememberTokenCheckBox.Visibility = if ($taniumTokenPersistenceEnabled) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
         # The certificate picker is shown only in SmartCard mode without a pinned thumbprint;
         # with a pin, the commands always present the pinned certificate.
@@ -1337,6 +1338,7 @@ function Show-KNATMainWindowCore {
         $controls.OperationsRefreshButton, $controls.OperationsDetailButton,
         $controls.OperationsProgressButton, $controls.OperationsProgressHistoryButton,
         $controls.OperationsResultsButton,
+        $controls.TaniumSaveServerButton,
         $controls.TaniumTestConnectionButton, $controls.TaniumForgetTokenButton,
         $controls.TaniumFindCertificatesButton, $controls.TaniumEndpointButton,
         $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton,
@@ -3192,7 +3194,7 @@ function Show-KNATMainWindowCore {
         try {
             if ($typedToken.Length -eq 0) {
                 if ([string]$state.TaniumSavedTokenState -ne 'Available') {
-                    & $failInput $controls.TaniumApiTokenBox 'Enter the Tanium API token.'
+                    & $failInput $controls.TaniumApiTokenBox 'Paste your Tanium API key. Select "How to get an API key" for the steps.'
                 }
                 return
             }
@@ -3240,7 +3242,8 @@ function Show-KNATMainWindowCore {
         $taniumPayload = & $getTaniumPayload $Outcome
         if ($taniumPayload.ContainsKey('TaniumTokenRejected') -and [bool]$taniumPayload['TaniumTokenRejected']) {
             $controls.TaniumApiTokenBox.Clear()
-            $controls.TaniumConnectionStatusText.Text = 'Tanium rejected the API token, so KNAT cleared the token box. Create or rotate the token in the Tanium Console, then enter it again.'
+            $controls.TaniumConnectionStatusText.Text = 'Tanium rejected the API key, so KNAT cleared the key box. The key may have expired or been deleted, or this PC is not in its trusted IP addresses. Create a new key in the Tanium Console (steps below), then enter it here.'
+            & $setTaniumHelpShown $true
         }
     }
     $refreshTaniumTokenState = {
@@ -3254,22 +3257,49 @@ function Show-KNATMainWindowCore {
             $state.TaniumSavedTokenState = 'Unreadable'
         }
     }
+    # The tutorial panel and its button text.
+    $setTaniumHelpShown = {
+        param([bool]$Shown)
+        $controls.TaniumTokenHelpPanel.Visibility = if ($Shown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.TaniumTokenHelpButton.Content = if ($Shown) { 'Hide the steps' } else { 'How to get an API key' }
+    }
+    # The banner says when the saved key expires: green while valid, amber inside the warning
+    # days (Tanium.api.tokenExpiryWarningDays), red once expired. No date, no banner.
+    $showTaniumExpiry = {
+        $taniumProvider = $state.TaniumProviderState
+        $expiryState = if ($null -ne $taniumProvider) { [string]$taniumProvider.TokenExpiryState } else { 'Unknown' }
+        if (-not $taniumApiEnabled -or $expiryState -eq 'Unknown' -or [string]::IsNullOrEmpty($expiryState)) {
+            $controls.TaniumTokenExpiryBanner.Visibility = [Windows.Visibility]::Collapsed
+            $controls.TaniumTokenExpiryText.Text = ''
+            return
+        }
+        $tone = switch ($expiryState) { 'Expired' { 'Bad' } 'ExpiringSoon' { 'Warn' } default { 'Ok' } }
+        $controls.TaniumTokenExpiryBanner.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, ('{0}BackBrush' -f $tone))
+        $controls.TaniumTokenExpiryText.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, ('{0}Brush' -f $tone))
+        $controls.TaniumTokenExpiryText.Text = [string]$taniumProvider.TokenExpiryMessage
+        $controls.TaniumTokenExpiryBanner.Visibility = [Windows.Visibility]::Visible
+    }
     $showTaniumSetupStatus = {
         if (-not $taniumApiEnabled) { return }
+        & $showTaniumExpiry
         $setupParts = New-Object 'System.Collections.Generic.List[string]'
         $taniumProvider = $state.TaniumProviderState
         if ($null -ne $taniumProvider -and [string]$taniumProvider.State -eq 'NotConfigured') {
-            $setupParts.Add(('Tanium Gateway is enabled but not configured: {0}' -f [string]$taniumProvider.Reason))
+            if ([string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl) -and $null -eq $taniumSettings.ServerUrlProblem) {
+                $controls.TaniumConnectionStatusText.Text = 'Start here: type the address of your Tanium Server and select Save Address. Then paste your API key, say when it expires, and select Test Connection.'
+                return
+            }
+            $setupParts.Add(('The Tanium Server address is not usable: {0}' -f [string]$taniumProvider.Reason))
         }
         else {
             $setupParts.Add('Not tested in this session.')
         }
         $setupParts.Add($(switch ([string]$state.TaniumSavedTokenState) {
-            'Available' { 'The token saved on this PC is used while the token box is empty.' }
-            'OtherServer' { 'The token saved on this PC belongs to another Tanium Server and is ignored.' }
-            'IgnoredPersistenceDisabled' { 'A token saved on this PC is ignored because Tanium.api.allowTokenPersistence is off.' }
-            'Unreadable' { 'The token saved on this PC cannot be read; forget it and save it again.' }
-            default { 'Enter an API token to connect.' }
+            'Available' { 'The key saved on this PC is used while the key box is empty.' }
+            'OtherServer' { 'The key saved on this PC belongs to another Tanium Server and is ignored.' }
+            'IgnoredPersistenceDisabled' { 'A key saved on this PC is ignored because Tanium.api.allowTokenPersistence is off.' }
+            'Unreadable' { 'The key saved on this PC cannot be read; forget it and enter it again.' }
+            default { 'Paste your API key, say when it expires, and select Test Connection.' }
         }))
         if ($taniumSmartCardMode) {
             if ([string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint)) {
@@ -3283,12 +3313,15 @@ function Show-KNATMainWindowCore {
     }
     $refreshTaniumControls = {
         $idle = -not $state.ActionRunning
+        # Nothing can be asked of Tanium until a server address is saved.
+        $taniumServerReady = ($taniumApiEnabled -and -not [string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl))
         foreach ($taniumReadButton in @($controls.TaniumTestConnectionButton, $controls.TaniumEndpointButton,
                 $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton, $controls.TaniumGroupMembershipButton)) {
-            $taniumReadButton.IsEnabled = ($idle -and $taniumApiEnabled)
+            $taniumReadButton.IsEnabled = ($idle -and $taniumServerReady)
         }
+        $controls.TaniumSaveServerButton.IsEnabled = ($idle -and $taniumApiEnabled)
         $controls.TaniumFindCertificatesButton.IsEnabled = ($idle -and $taniumSmartCardMode)
-        $controls.TaniumQuestionButton.IsEnabled = ($idle -and $taniumLiveQuestionsEnabled -and $controls.TaniumQuestionSensorComboBox.Items.Count -gt 0)
+        $controls.TaniumQuestionButton.IsEnabled = ($idle -and $taniumServerReady -and $taniumLiveQuestionsEnabled -and $controls.TaniumQuestionSensorComboBox.Items.Count -gt 0)
         $savedTokenPresent = ([string]$state.TaniumSavedTokenState -ne 'None')
         $controls.TaniumForgetTokenButton.Visibility = if ($taniumApiEnabled -and ($taniumTokenPersistenceEnabled -or $savedTokenPresent)) {
             [Windows.Visibility]::Visible
@@ -3334,6 +3367,60 @@ function Show-KNATMainWindowCore {
     & $refreshTaniumTokenState
     & $showTaniumSetupStatus
     & $refreshTaniumControls
+    if ($taniumApiEnabled) {
+        # The tutorial starts open until a key is saved. The address is this PC's IPv4 address
+        # (read from the network adapters; nothing is sent) for Tanium's trusted IP addresses.
+        & $setTaniumHelpShown ([string]$state.TaniumSavedTokenState -ne 'Available')
+        $controls.TaniumHelpAddressTextBox.Text = (@(Get-KNATLocalIPv4Address) -join ', ')
+        # A key that is about to expire, or has expired, is reported once at startup.
+        $taniumStartupProvider = $state.TaniumProviderState
+        if ($null -ne $taniumStartupProvider -and [string]$taniumStartupProvider.TokenExpiryState -in @('ExpiringSoon', 'Expired')) {
+            & $addHistory -Action 'Tanium API key' -Status 'Warning' -RecordCount 0 -Message ([string]$taniumStartupProvider.TokenExpiryMessage)
+            & $writeStatus ([string]$taniumStartupProvider.TokenExpiryMessage) -Tone Warn -Lead 'Tanium API key'
+        }
+    }
+    $controls.TaniumTokenHelpButton.Add_Click({
+        & $setTaniumHelpShown ($controls.TaniumTokenHelpPanel.Visibility -ne [Windows.Visibility]::Visible)
+    })
+    $controls.TaniumCopyAddressButton.Add_Click({
+        $addressText = ([string]$controls.TaniumHelpAddressTextBox.Text).Trim()
+        if ($addressText.Length -eq 0) {
+            & $writeStatus 'KNAT could not read the IP address of this PC. Run ipconfig, or ask your Tanium administrators which address to trust.' -Tone Warn
+            return
+        }
+        & $copyToClipboard $addressText 'Copied the address of this PC' $addressText
+    })
+    # Saving the server address writes the user's settings file only. The running window then
+    # uses the new address at once: the effective configuration and the Tanium settings object
+    # are updated in place, so every later action reads the saved value.
+    $controls.TaniumSaveServerButton.Add_Click({
+        $change = & $prepareInput 'Save Tanium Server Address' {
+            try {
+                $saveParameters = @{ ServerUrl = [string]$controls.TaniumServerTextBox.Text; Confirm = $false }
+                $userPathProperty = $Configuration.PSObject.Properties['UserConfigurationPath']
+                if ($null -ne $userPathProperty -and -not [string]::IsNullOrWhiteSpace([string]$userPathProperty.Value)) {
+                    $saveParameters.UserConfigurationPath = [string]$userPathProperty.Value
+                }
+                Set-KNATTaniumServerUrl @saveParameters
+            }
+            catch {
+                & $failInput $controls.TaniumServerTextBox ([string]$_.Exception.Message)
+            }
+        }
+        if ($null -eq $change) { return }
+        $effectiveConfiguration['Tanium']['api']['serverUrl'] = [string]$change.ServerUrl
+        $savedSettings = Get-KNATTaniumApiSettings -Configuration $effectiveConfiguration
+        foreach ($settingName in @('ServerUrl', 'ServerHost', 'GraphqlUri', 'ServerUrlProblem')) {
+            $taniumSettings.$settingName = $savedSettings.$settingName
+        }
+        $controls.TaniumServerTextBox.Text = [string]$taniumSettings.ServerUrl
+        & $refreshTaniumTokenState
+        & $showTaniumSetupStatus
+        & $refreshTaniumControls
+        $savedMessage = if ([string]::IsNullOrEmpty([string]$change.ServerUrl)) { 'The Tanium Server address was removed from your settings.' } else { 'Saved the Tanium Server address {0} in your settings on this PC.' -f [string]$change.ServerUrl }
+        & $addHistory -Action 'Save Tanium Server Address' -Status 'Completed' -RecordCount 0 -Message $savedMessage
+        & $writeStatus $savedMessage -Tone Ok -Lead 'Save Tanium Server Address'
+    })
 
     # Saving runs only after a successful Test Connection with "Remember on this PC" checked, as
     # the action queued by that test's OnComplete. It writes the local DPAPI file only.
@@ -3348,9 +3435,13 @@ function Show-KNATMainWindowCore {
         } -Variables @{ Configuration = $Configuration; ApiToken = (& $getTaniumToken) } -NotCancellable -OnComplete {
             param($Outcome, $Context)
             & $refreshTaniumTokenState
+            & $showTaniumExpiry
+            & $refreshTaniumControls
             if ($Outcome.Status -eq 'Completed') {
-                $controls.TaniumRememberTokenCheckBox.IsChecked = $false
-                $controls.TaniumConnectionStatusText.Text = 'The token was saved on this PC, encrypted for your Windows account. Leave the token box empty to use it.'
+                # The typed copy is no longer needed: the saved key is used from here on.
+                $controls.TaniumApiTokenBox.Clear()
+                & $setTaniumHelpShown $false
+                $controls.TaniumConnectionStatusText.Text = 'Connected, and the key is saved on this PC, encrypted for your Windows account. KNAT uses it until you select Forget Saved Key.'
             }
         }
     }
@@ -3436,11 +3527,29 @@ function Show-KNATMainWindowCore {
     $controls.TaniumTestConnectionButton.Add_Click({
         $request = & $prepareInput 'Test Tanium Connection' {
             & $checkTaniumToken
-            $rememberToken = ($taniumTokenPersistenceEnabled -and [bool]$controls.TaniumRememberTokenCheckBox.IsChecked)
-            if ($rememberToken -and -not (& $testTaniumTokenTyped)) {
-                & $failInput $controls.TaniumApiTokenBox 'Enter the token to remember on this PC, or clear Remember on this PC.'
+            $tokenTyped = & $testTaniumTokenTyped
+            $rememberToken = ($taniumTokenPersistenceEnabled -and $tokenTyped -and [bool]$controls.TaniumRememberTokenCheckBox.IsChecked)
+            # A new key needs its expiry; with the saved key the box may stay empty, or hold a
+            # corrected date.
+            $expiresOn = $null
+            $expiryText = ([string]$controls.TaniumKeyExpiryTextBox.Text).Trim()
+            if ($expiryText.Length -eq 0) {
+                if ($tokenTyped) {
+                    & $failInput $controls.TaniumKeyExpiryTextBox 'Say when this key expires: the number of days you chose in Tanium (7 if you left it empty), or the date.'
+                }
             }
-            [pscustomobject]@{ RememberToken = $rememberToken }
+            else {
+                try {
+                    $expiresOn = ConvertTo-KNATTaniumExpiryDate -Text $expiryText
+                }
+                catch {
+                    & $failInput $controls.TaniumKeyExpiryTextBox ([string]$_.Exception.Message)
+                }
+                if ($expiresOn -lt [datetime]::Now.Date) {
+                    & $failInput $controls.TaniumKeyExpiryTextBox 'That date has passed. Enter the date the key you are using now expires.'
+                }
+            }
+            [pscustomobject]@{ RememberToken = $rememberToken; ExpiresOn = $expiresOn }
         }
         if ($null -eq $request) { return }
         & $runAction 'Test Tanium Connection' {
@@ -3460,7 +3569,7 @@ function Show-KNATMainWindowCore {
                 $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
                 if ($null -ne $ApiToken) { $ApiToken.Dispose() }
             }
-        } -Variables (& $newTaniumVariables) -Context @{ RememberToken = $request.RememberToken } -OnComplete {
+        } -Variables (& $newTaniumVariables) -Context @{ RememberToken = $request.RememberToken; ExpiresOn = $request.ExpiresOn } -OnComplete {
             param($Outcome, $Context)
             $taniumPayload = & $getTaniumPayload $Outcome
             $connectionTest = if ($taniumPayload.ContainsKey('ConnectionTest')) { $taniumPayload['ConnectionTest'] } else { $null }
@@ -3470,6 +3579,18 @@ function Show-KNATMainWindowCore {
                 if ([string]::IsNullOrWhiteSpace($userText)) { $userText = [string]$connectionTest.UserName }
                 $personaText = if ([bool]$connectionTest.DefaultPersona) { 'default persona' } else { 'persona {0}' -f [string]$connectionTest.PersonaName }
                 $controls.TaniumConnectionStatusText.Text = 'Connected to {0} as {1} ({2}){3}{4} ms{3}tested {5}' -f [string]$connectionTest.Server, $userText, $personaText, $separator, $connectionTest.LatencyMs, $testedAt
+                # The expiry is recorded only for a key that works. It is a date in a local file.
+                if ($Context.ExpiresOn -is [datetime]) {
+                    try {
+                        $null = Set-KNATTaniumApiTokenExpiration -ExpiresOn $Context.ExpiresOn -Configuration $Configuration -Confirm:$false
+                        $controls.TaniumKeyExpiryTextBox.Clear()
+                    }
+                    catch {
+                        & $writeStatus ('The connection works, but the expiry date could not be saved: {0}' -f $_.Exception.Message) -Tone Warn -Lead 'Test Tanium Connection'
+                    }
+                    & $refreshTaniumTokenState
+                    & $showTaniumExpiry
+                }
                 if ([bool]$Context.RememberToken -and [string]$connectionTest.TokenSource -eq 'Parameter' -and (& $testTaniumTokenTyped)) {
                     $state.ChainedAction = $startTaniumTokenSave
                 }
@@ -3483,7 +3604,7 @@ function Show-KNATMainWindowCore {
     $controls.TaniumForgetTokenButton.Add_Click({
         $confirmation = [Windows.MessageBox]::Show(
             $window,
-            'Forget the Tanium API token saved on this PC? KNAT deletes the encrypted token file. The token stays valid on the Tanium Server; revoke it in the Tanium Console if it may be exposed.',
+            'Forget the Tanium API key saved on this PC? KNAT deletes the encrypted key file and its expiry date. The key stays valid on the Tanium Server; delete it on the API Tokens page of the Tanium Console if it may be exposed.',
             'Forget Saved Tanium API Token',
             [Windows.MessageBoxButton]::YesNo,
             [Windows.MessageBoxImage]::Warning,
@@ -3499,6 +3620,7 @@ function Show-KNATMainWindowCore {
             param($Outcome, $Context)
             & $refreshTaniumTokenState
             & $showTaniumSetupStatus
+            & $refreshTaniumControls
         }
     })
     $controls.TaniumEndpointButton.Add_Click({

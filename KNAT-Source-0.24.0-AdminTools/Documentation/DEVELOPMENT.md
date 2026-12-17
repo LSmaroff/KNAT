@@ -5,6 +5,12 @@
   falls back to the per-file load, which names the file.
 - `Source\KNAT\Tools` holds scripts that KNAT copies to a computer and runs there (the
   operator's `Remove-InactiveUserProfiles.ps1`). They are not loaded into the module.
+- Tanium setup (0.24.0): the Tanium gates ship open and the operator saves the server address
+  in the tab. `Set-KNATTaniumServerUrl` (in `Public\Configuration`, because Tanium files hold no
+  `$script:` state) is the only code that writes `knat.user.json`; it changes one key and
+  refuses a file it cannot read or would make invalid. The token's expiry is a date in
+  `tanium-api-token.expiry.json` beside the saved token (never the token); Tanium does not
+  report a caller's own expiry, so the operator types it.
 - Results display: `ConvertTo-KNATGuiFriendlyValue`, `ConvertTo-KNATGuiFriendlyLabel`, and
   `Get-KNATGuiKeyColumn`; only the display rows change, never the objects behind JSON and Export.
   The property sheet groups fields by property name in `Get-KNATGuiDetailGroup` (first matching

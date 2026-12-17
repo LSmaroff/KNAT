@@ -25,7 +25,7 @@ Version 0.23.0 made the window endpoint-first and replaced the 0.21.0 "Ember" lo
 3. **Workspace tabs** (`WorkspaceTabControl`): a centred row with a gradient marker under the selected tab.
    - **Endpoint**: one computer at a time (below).
    - **Active Directory**: three sections in `DirectoryViewTabControl`: Search AD, AD Tools, AD Reports.
-   - **Tanium (Parked)**: disabled unless the Tanium gates are open.
+   - **Tanium**: open by default since 0.24.0 ("Tanium (Parked)" and disabled only when a site closes the Tanium gates).
    - **Operations**: local operation history, read-only.
    - **DRA (Parked)**: disabled unless the DRA gate is open.
    - **Diagnostics**: not in the row (`Visibility="Collapsed"`). Open it from the command bar: Ctrl+K, type "diag", and choose Diagnostics under "Go to".
@@ -122,9 +122,11 @@ Actual execution requires the exact plan-specific confirmation phrase and a fina
 
 ## Tanium Gateway workspace (0.22.0)
 
-The Tanium tab ships as "Tanium (Parked)", disabled, with the pause icon. When `Tanium.enabled` and `Tanium.api.enabled` are both the Boolean value `true` (read once at startup, as for DRA), it is named "Tanium" and offers:
+Since 0.24.0 the Tanium tab ships open: `Tanium.api.enabled` and `Tanium.api.allowTokenPersistence` ship `true`. It is "Tanium (Parked)", disabled, with the pause icon, only when a site sets `Tanium.enabled` or `Tanium.api.enabled` to something other than the Boolean value `true` (read once at startup, as for DRA). Open, it offers:
 
-- **Connection**: the configured server (read-only), the API token in a password box, **Test Connection**, and, in `SmartCard` mode without a pinned thumbprint, a client-certificate picker with **Find Certificates**. With `Tanium.api.allowTokenPersistence`, **Remember on this PC** and **Forget Saved Token** appear; an empty token box then uses the saved token.
+- **Set up Tanium** (0.24.0): three numbered fields. (1) `TaniumServerTextBox` and **Save Address** write `Tanium.api.serverUrl` to the user's settings (`Set-KNATTaniumServerUrl`); the window then updates the effective configuration and `$taniumSettings` in place, so no restart is needed. Until an address is saved, every Tanium read button is disabled. (2) The API key in the password box. (3) `TaniumKeyExpiryTextBox`: a date or a number of days (`ConvertTo-KNATTaniumExpiryDate`), required with a typed key. After a successful **Test Connection** the expiry is recorded (`Set-KNATTaniumApiTokenExpiration`) and, with **Remember on this PC** (on by default), the key is saved. `TaniumTokenExpiryBanner` shows the recorded expiry in the Ok, Warn, or Bad colours, and an expiring or expired key is also reported once at startup. **How to get an API key** (`TaniumTokenHelpButton`) shows or hides the six-step tutorial (`TaniumTokenHelpPanel`), which is open until a key is saved and opens again when Tanium rejects the key; it shows this PC's IPv4 address (`Get-KNATLocalIPv4Address`) with **Copy Address**.
+
+- **Connection**: **Test Connection**, and, in `SmartCard` mode without a pinned thumbprint, a client-certificate picker with **Find Certificates**. With `Tanium.api.allowTokenPersistence`, **Remember on this PC** and **Forget Saved Key** appear; an empty key box then uses the saved key.
 - **Endpoints (cached Tanium data)**: **Look Up Endpoints** for up to `Tanium.api.maximumLookupNames` names (commas, spaces, or new lines), with the primary and last logged-in user only when that option is on, and **Installed Applications** for one computer with an optional name filter.
 - **Computer groups**: **List Groups** (optional name, Exact or Contains) and **Groups for Computer** (one computer, from the Endpoints names).
 - **Live question**: computers (at most 25) and a sensor from `Tanium.api.liveQuestion.sensorAllowList`. Disabled unless `Tanium.api.allowLiveQuestions` is true.
