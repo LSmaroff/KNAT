@@ -70,6 +70,18 @@ tool), built in batches. The module exports 93 commands, up from 73.
   computer in the results (or right-click, **Open in Endpoint**) to open it in the Endpoint
   tab and connect; this also works for Active Directory computer results.
 
+- **Tanium connection problems say where they stop.** `KNAT_TANIUM_UNREACHABLE` covered three
+  different failures and the window showed the same code for each. Now: a connection that was
+  made and then dropped is `KNAT_TANIUM_CONNECTION_CLOSED` (it was reported as "could not
+  connect"); a failure at the Windows web proxy is `KNAT_TANIUM_PROXY` (it was reported as a
+  wrong server name); the messages name the port and say what to check. When **Test
+  Connection** gets no answer at all, KNAT checks the path step by step and lists the steps in
+  the results: the address, the name lookup, the web proxy Windows uses for this account, the
+  port, and the secure (TLS) connection, then one sentence on what to do. The check
+  (`Test-KNATTaniumConnection -Diagnose`, private `Test-KNATTaniumNetworkPath`) sends no
+  request and no API key, and never changes certificate validation. The result also carries
+  `ErrorDetail`, the scrubbed text Windows reported.
+
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's
   `Windows\Temp\KNAT-<id>` and removes them.

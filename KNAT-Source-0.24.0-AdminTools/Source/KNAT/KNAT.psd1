@@ -351,6 +351,7 @@
         'Private\Tanium\Start-KNATTaniumQuestion.ps1'
         'Private\Tanium\Test-KNATTaniumApiTokenFormat.ps1'
         'Private\Tanium\Test-KNATTaniumClientCertificate.ps1'
+        'Private\Tanium\Test-KNATTaniumNetworkPath.ps1'
         'Private\Tanium\Test-KNATTaniumServerUrl.ps1'
         'Private\Tanium\Update-KNATTaniumQuestionState.ps1'
         'Private\Tanium\Wait-KNATTaniumQuestion.ps1'

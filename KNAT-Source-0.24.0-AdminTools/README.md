@@ -38,6 +38,8 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
   (the tab shows how to get one), and say when it expires; KNAT remembers the key for your
   Windows account and warns before it expires. **Find computers** searches Tanium by serial
   number, user, address, model, or any stored sensor; double-click a result to open it in Endpoint.
+  When **Test Connection** cannot reach the server, the results list each step KNAT checked
+  (name, proxy, port, secure connection) and what to do next.
 - **Results**: one result shows as grouped cards in columns, several show key columns in a
   compact table with the cards of the selected row under it; sizes in GB, readable dates, Yes/No.
 - **Speed**: faster module load, and no blur or shadows without graphics acceleration.

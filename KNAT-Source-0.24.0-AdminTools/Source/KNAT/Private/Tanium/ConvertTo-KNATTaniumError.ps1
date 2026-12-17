@@ -45,6 +45,13 @@ function ConvertTo-KNATTaniumError {
         $certificateHint = ' If the Tanium Server requires a CAC/PIV client certificate, set Tanium.api.clientCertificateMode to SmartCard.'
     }
     $serverHost = [string]$Settings.ServerHost
+    $serverPort = 443
+    $graphqlUri = $null
+    $graphqlUriProperty = $Settings.PSObject.Properties['GraphqlUri']
+    if ($null -ne $graphqlUriProperty -and
+        [uri]::TryCreate([string]$graphqlUriProperty.Value, [System.UriKind]::Absolute, [ref]$graphqlUri)) {
+        $serverPort = $graphqlUri.Port
+    }
 
     if ($PSCmdlet.ParameterSetName -eq 'Http') {
         $status = [int]$HttpResponse.StatusCode
@@ -66,11 +73,19 @@ function ConvertTo-KNATTaniumError {
             switch ([string]$HttpResponse.TransportError) {
                 'NameResolution' {
                     return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_UNREACHABLE' -Category 'NameResolution' `
-                        -Message "The Tanium server name $serverHost could not be resolved. Check Tanium.api.serverUrl and DNS."
+                        -Message "The Tanium server name $serverHost could not be resolved: this PC cannot find a server with that name. Check the address for typing mistakes and use the full name shown in the browser when the Tanium Console is open (Tanium.api.serverUrl)."
                 }
                 'ConnectFailure' {
                     return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_UNREACHABLE' -Category 'Connectivity' `
-                        -Message "KNAT could not connect to the Tanium server $serverHost on its HTTPS port."
+                        -Message "KNAT could not connect to the Tanium server $serverHost on port $serverPort. The server was found, but nothing answered on that port from this PC: a firewall may block it, or Tanium listens on another port (add it to the address, for example https://${serverHost}:8443)."
+                }
+                'ConnectionClosed' {
+                    return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_CONNECTION_CLOSED' -Category 'Connectivity' `
+                        -Message ("The Tanium server $serverHost was reached on port $serverPort, but the connection was closed before any answer came back. This usually means the server or a device in front of it refused the secure (TLS) connection, or a web proxy cut the request off.{0}" -f $certificateHint)
+                }
+                'Proxy' {
+                    return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_PROXY' -Category 'Connectivity' `
+                        -Message "The web proxy set up in Windows for this account stopped the request to the Tanium server $serverHost, or could not be found. The Tanium server normally has to be reached directly: ask for $serverHost to be added to the proxy bypass list."
                 }
                 'Timeout' {
                     return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_TIMEOUT' -Category 'Timeout' `
@@ -92,7 +107,7 @@ function ConvertTo-KNATTaniumError {
                 }
                 default {
                     return New-KNATTaniumFailure @failure -Code 'KNAT_TANIUM_UNREACHABLE' -Category 'Connectivity' `
-                        -Message "The request to the Tanium server $serverHost failed before an HTTP response was received."
+                        -Message "The request to the Tanium server $serverHost failed before an HTTP response was received. Windows reported: $(Protect-KNATTaniumText -Text ([string]$HttpResponse.TransportMessage) -MaximumLength 300)"
                 }
             }
         }

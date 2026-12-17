@@ -401,6 +401,21 @@ Describe 'KNAT GUI Tanium workspace' {
             ($null -eq $result.Pending) | Should Be $true
         }
 
+        It 'asks Test Connection for the step-by-step check and shows the steps in order' {
+            $coreText = $script:CoreAst.Extent.Text
+            $coreText | Should Match 'Test-KNATTaniumConnection -Configuration \$Configuration -ApiToken \$ApiToken `\s+-ClientCertificate \$ClientCertificate -Diagnose '
+            # The steps become the result rows; the single result never carries the nested list.
+            $coreText.Contains('$connectionTest | Select-Object -Property * -ExcludeProperty NetworkChecks') | Should Be $true
+            # The conclusion (last step) is the status line and the selected row.
+            $coreText.Contains('$networkChecks[$networkChecks.Count - 1].Detail') | Should Be $true
+            $coreText.Contains('$controls.ResultDataGrid.SelectedIndex = $networkChecks.Count - 1') | Should Be $true
+            # "Outcome" gets the status pill but is not a grouping column, so step order is kept.
+            $coreText.Contains("'^(Status|Severity|Outcome)$'") | Should Be $true
+            $coreText.Contains('foreach ($candidate in @(''Status'', ''State'', ''Severity'', ''IsMember'', ''Result''))') | Should Be $true
+            $rows = @(& $script:TaniumGuiModule { Test-KNATTaniumNetworkPath -Settings ([pscustomobject]@{ GraphqlUri = ''; ClientCertificateMode = 'None' }) })
+            (@($rows[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should BeExactly 'Step,Check,Outcome,Detail'
+        }
+
         It 'shows the key expiry banner in the tone of its state and hides it without a date' {
             $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$showTaniumExpiry'
             $result = & $script:TaniumGuiModule {

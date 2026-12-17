@@ -7,12 +7,17 @@ function ConvertFrom-KNATTaniumWebError {
         Pure helper, so both host shapes can be tested with synthetic objects:
         - Windows PowerShell 5.1: System.Net.WebException. Status NameResolutionFailure,
           ConnectFailure, Timeout, TrustFailure and SecureChannelFailure are transport errors;
+          SendFailure, ReceiveFailure, ConnectionClosed, KeepAliveFailure and PipelineFailure mean
+          the connection was made and then dropped (ConnectionClosed);
+          ProxyNameResolutionFailure and RequestProhibitedByProxy point at the web proxy (Proxy);
           ProtocolError carries an HttpWebResponse with the status code, the Location header and
           the body stream.
         - PowerShell 7: Microsoft.PowerShell.Commands.HttpResponseException with an
           HttpResponseMessage (status, Headers.Location) and the body in ErrorDetails.Message;
           System.Net.Http.HttpRequestException (HttpRequestError, inner SocketException or
           AuthenticationException); TaskCanceledException or TimeoutException for timeouts.
+        A reset or aborted socket (SocketException ConnectionReset, ConnectionAborted, Shutdown)
+        is ConnectionClosed on both hosts: the server was reached, so it is not a connect failure.
         Every member is read through PSObject.Properties, so a missing member never throws under
         strict mode. Messages and bodies are scrubbed with Protect-KNATTaniumText. Only the host
         of a redirect Location is returned.
@@ -80,6 +85,8 @@ function ConvertFrom-KNATTaniumWebError {
     $isTimeout = $false
     $isNameResolution = $false
     $isConnect = $false
+    $isClosed = $false
+    $isProxy = $false
     $isRedirectLimit = ([string]$ErrorRecord.FullyQualifiedErrorId) -like 'MaximumRedirectExceeded*'
     if (([string]$ErrorRecord.FullyQualifiedErrorId) -like 'ConnectionTimeoutReached*') {
         $isTimeout = $true
@@ -97,8 +104,14 @@ function ConvertFrom-KNATTaniumWebError {
         if ($exception -is [System.Net.WebException]) {
             switch ([string](& $getMember $exception 'Status')) {
                 'NameResolutionFailure' { $isNameResolution = $true }
-                'ProxyNameResolutionFailure' { $isNameResolution = $true }
+                'ProxyNameResolutionFailure' { $isProxy = $true }
+                'RequestProhibitedByProxy' { $isProxy = $true }
                 'ConnectFailure' { $isConnect = $true }
+                'SendFailure' { $isClosed = $true }
+                'ReceiveFailure' { $isClosed = $true }
+                'ConnectionClosed' { $isClosed = $true }
+                'KeepAliveFailure' { $isClosed = $true }
+                'PipelineFailure' { $isClosed = $true }
                 'Timeout' { $isTimeout = $true }
                 'TrustFailure' { $isTrust = $true }
                 'SecureChannelFailure' { $isSecureChannel = $true }
@@ -178,6 +191,8 @@ function ConvertFrom-KNATTaniumWebError {
                 'NameResolutionError' { $isNameResolution = $true }
                 'ConnectionError' { $isConnect = $true }
                 'SecureConnectionError' { $isSecureChannel = $true }
+                'ProxyTunnelError' { $isProxy = $true }
+                'ResponseEnded' { $isClosed = $true }
             }
             continue
         }
@@ -187,6 +202,9 @@ function ConvertFrom-KNATTaniumWebError {
                 'NoData' { $isNameResolution = $true }
                 'TryAgain' { $isNameResolution = $true }
                 'TimedOut' { $isTimeout = $true }
+                'ConnectionReset' { $isClosed = $true }
+                'ConnectionAborted' { $isClosed = $true }
+                'Shutdown' { $isClosed = $true }
                 default { $isConnect = $true }
             }
         }
@@ -205,12 +223,16 @@ function ConvertFrom-KNATTaniumWebError {
 
     $transportError = 'None'
     if ($statusCode -eq 0) {
-        # Order matters: a timeout in PowerShell 7 also carries an aborted SocketException, and a
-        # trust failure is also a secure-channel failure.
+        # Order matters: a timeout in PowerShell 7 also carries an aborted SocketException, a
+        # trust failure is also a secure-channel failure, and a proxy name that cannot be resolved
+        # is a proxy problem, not a wrong Tanium address. A dropped connection (ConnectionClosed)
+        # wins over ConnectFailure: the server answered the connect and then hung up.
         $transportError = if ($isTrust) { 'TrustFailure' }
         elseif ($isSecureChannel) { 'SecureChannel' }
         elseif ($isTimeout) { 'Timeout' }
+        elseif ($isProxy) { 'Proxy' }
         elseif ($isNameResolution) { 'NameResolution' }
+        elseif ($isClosed) { 'ConnectionClosed' }
         elseif ($isConnect) { 'ConnectFailure' }
         else { 'Other' }
     }

@@ -3558,11 +3558,19 @@ function Show-KNATMainWindowCore {
         & $runAction 'Test Tanium Connection' {
             $taniumWarnings = $null
             try {
+                # -Diagnose: when no answer comes back at all, the path to the server is checked
+                # step by step (name, proxy, port, secure connection). Those steps become the
+                # result rows, so the window says where the request stopped.
                 $connectionTest = Test-KNATTaniumConnection -Configuration $Configuration -ApiToken $ApiToken `
-                    -ClientCertificate $ClientCertificate -WarningVariable taniumWarnings -WarningAction SilentlyContinue
+                    -ClientCertificate $ClientCertificate -Diagnose -WarningVariable taniumWarnings -WarningAction SilentlyContinue
                 if ([string]$connectionTest.State -eq 'TokenRejected') { $ActionPayload.TaniumTokenRejected = $true }
                 $ActionPayload.ConnectionTest = $connectionTest
-                $connectionTest
+                if (@($connectionTest.NetworkChecks).Count -gt 0) {
+                    $connectionTest.NetworkChecks
+                }
+                else {
+                    $connectionTest | Select-Object -Property * -ExcludeProperty NetworkChecks
+                }
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
@@ -3599,7 +3607,18 @@ function Show-KNATMainWindowCore {
                 }
             }
             elseif ($null -ne $connectionTest) {
-                $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}): {2}' -f [string]$connectionTest.State, $testedAt, [string]$connectionTest.ErrorMessage
+                $networkChecks = @($connectionTest.NetworkChecks)
+                if ($networkChecks.Count -gt 0) {
+                    # The last step is the plain-words conclusion; it is also selected in the
+                    # results so its full text shows in the details.
+                    $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}). {2} Each step KNAT checked is listed in the results below.' -f [string]$connectionTest.State, $testedAt, [string]$networkChecks[$networkChecks.Count - 1].Detail
+                    if ($controls.ResultDataGrid.Items.Count -eq $networkChecks.Count) {
+                        $controls.ResultDataGrid.SelectedIndex = $networkChecks.Count - 1
+                    }
+                }
+                else {
+                    $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}): {2}' -f [string]$connectionTest.State, $testedAt, [string]$connectionTest.ErrorMessage
+                }
             }
             & $applyTaniumOutcome $Outcome $Context
         }
@@ -3983,7 +4002,7 @@ function Show-KNATMainWindowCore {
         if ($column -is [Windows.Controls.DataGridTextColumn]) {
             $column.ElementStyle = $window.Resources['TrimmedCellText']
             $propertyName = [string]$args[1].PropertyName
-            if ($propertyName -match '^(Status|Severity)$' -or $propertyName -match 'State$') {
+            if ($propertyName -match '^(Status|Severity|Outcome)$' -or $propertyName -match 'State$') {
                 $column.CellStyle = $window.Resources['StatusCell']
             }
             elseif ($monoColumnNames -contains $propertyName) {

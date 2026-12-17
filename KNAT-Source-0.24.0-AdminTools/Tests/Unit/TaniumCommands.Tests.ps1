@@ -520,6 +520,66 @@ Describe 'KNAT Tanium commands' {
             }
         }
 
+        # Failures without an HTTP answer (Pester 3 has no nested Context, so these sit here).
+        Mock -ModuleName KNAT Test-KNATTaniumNetworkPath {
+            [pscustomobject]@{ Step = 1; Check = 'Address'; Outcome = 'Passed'; Detail = 'mock' }
+            [pscustomobject]@{ Step = 2; Check = 'What this means'; Outcome = 'Failed'; Detail = 'mock conclusion' }
+        }
+        $setTransportFailure = {
+            param ([string]$TransportError, [string]$TransportMessage)
+            & $script:Module {
+                param ($TransportError, $TransportMessage)
+                $script:KNATTestConnectionResponse = [pscustomobject]@{
+                    SchemaVersion = '1.0'; StatusCode = 0; Body = $null; BodyTooLarge = $false; RedirectHost = $null
+                    TransportError = $TransportError; TransportMessage = $TransportMessage; ExceptionType = 'System.Net.WebException'; DurationMs = [long]5
+                }
+            } $TransportError $TransportMessage
+        }
+
+        $transportRows = @(
+            @{ Transport = 'NameResolution'; State = 'Unreachable'; Code = 'KNAT_TANIUM_UNREACHABLE' }
+            @{ Transport = 'ConnectFailure'; State = 'Unreachable'; Code = 'KNAT_TANIUM_UNREACHABLE' }
+            @{ Transport = 'ConnectionClosed'; State = 'ConnectionClosed'; Code = 'KNAT_TANIUM_CONNECTION_CLOSED' }
+            @{ Transport = 'Proxy'; State = 'ProxyBlocked'; Code = 'KNAT_TANIUM_PROXY' }
+            @{ Transport = 'Timeout'; State = 'Timeout'; Code = 'KNAT_TANIUM_TIMEOUT' }
+        )
+        foreach ($transportRow in $transportRows) {
+            It "returns State $($transportRow.State) for a $($transportRow.Transport) failure, with what Windows reported" {
+                & $setTransportFailure $transportRow.Transport 'Windows said so token-CANARY0123456789abcdef'
+                $result = Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration) -ApiToken $script:TestToken -WarningAction SilentlyContinue
+                $result.Succeeded | Should Be $false
+                $result.State | Should Be $transportRow.State
+                $result.ErrorCode | Should BeExactly $transportRow.Code
+                $result.ErrorDetail | Should Match 'Windows said so'
+                $result.ErrorDetail.Contains('CANARY') | Should Be $false
+                # Without -Diagnose the step-by-step check does not run.
+                @($result.NetworkChecks).Count | Should Be 0
+                Assert-MockCalled -ModuleName KNAT -CommandName Test-KNATTaniumNetworkPath -Times 0 -Exactly -Scope It
+            }
+        }
+
+        It 'adds the step-by-step check with -Diagnose' {
+            & $setTransportFailure 'ConnectFailure' 'Unable to connect to the remote server'
+            $result = Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration) -ApiToken $script:TestToken -Diagnose -WarningAction SilentlyContinue
+            $result.State | Should Be 'Unreachable'
+            @($result.NetworkChecks).Count | Should Be 2
+            $result.NetworkChecks[1].Detail | Should BeExactly 'mock conclusion'
+            Assert-MockCalled -ModuleName KNAT -CommandName Test-KNATTaniumNetworkPath -Times 1 -Exactly -Scope It
+        }
+
+        It 'does not run the step-by-step check when the server answered or the test passed' {
+            & $setResponse 401 ''
+            $rejected = Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration) -ApiToken $script:TestToken -Diagnose -WarningAction SilentlyContinue
+            $rejected.State | Should Be 'TokenRejected'
+            @($rejected.NetworkChecks).Count | Should Be 0
+            & $setResponse 200 '{"data":{"now":"2026-12-09T10:00:00Z","currentUserContext":{"user":{"id":"42"},"persona":{"id":"7","name":"KNAT Read Only"}}}}'
+            $connected = Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration) -ApiToken $script:TestToken -Diagnose -WarningAction SilentlyContinue
+            $connected.Succeeded | Should Be $true
+            @($connected.NetworkChecks).Count | Should Be 0
+            $connected.ErrorDetail | Should BeNullOrEmpty
+            Assert-MockCalled -ModuleName KNAT -CommandName Test-KNATTaniumNetworkPath -Times 0 -Exactly -Scope It
+        }
+
         It 'reports a body without the user context as InvalidResponse' {
             & $setResponse 200 '{"data":{"now":"2026-12-09T10:00:00Z","currentUserContext":null}}'
             $result = Test-KNATTaniumConnection -Configuration (New-KNATTaniumCommandTestConfiguration) -ApiToken $script:TestToken -WarningAction SilentlyContinue

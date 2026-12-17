@@ -344,7 +344,8 @@ Output `KNAT.Tanium.ClientCertificate`: `Subject`, `Issuer`, `Thumbprint`, `Frie
 
 ### 5.3 Test-KNATTaniumConnection
 
-Parameters: the shared network parameters. No operation record (like the DRA provider check).
+Parameters: the shared network parameters, and `-Diagnose`. No operation record (like the DRA
+provider check).
 
 Query `KnatConnectionTest` (section 7). Server-side failures do not throw: they return a result
 with `Succeeded = $false`. Local precondition failures throw (section 5 shared rules).
@@ -354,7 +355,7 @@ Output `KNAT.Tanium.ConnectionTest`:
 | Property | Meaning |
 |---|---|
 | `Succeeded` | bool |
-| `State` | `Connected`, `TokenRejected`, `Forbidden`, `GatewayNotFound`, `GatewayUnavailable`, `Busy`, `TlsTrustFailure`, `TlsHandshakeFailure`, `RedirectRefused`, `Unreachable`, `Timeout`, `InvalidResponse`, `SchemaMismatch`, `Failed` |
+| `State` | `Connected`, `TokenRejected`, `Forbidden`, `GatewayNotFound`, `GatewayUnavailable`, `Busy`, `TlsTrustFailure`, `TlsHandshakeFailure`, `RedirectRefused`, `Unreachable`, `ConnectionClosed`, `ProxyBlocked`, `Timeout`, `InvalidResponse`, `SchemaMismatch`, `Failed` |
 | `Server` | host name only |
 | `ServerTime` | from `now` |
 | `LatencyMs` | seam duration of the successful attempt |
@@ -363,6 +364,8 @@ Output `KNAT.Tanium.ConnectionTest`:
 | `TokenSource` | `Parameter` or `Saved` |
 | `ClientCertificateThumbprint` | null when none was presented |
 | `ErrorCode`, `ErrorMessage` | null on success; scrubbed |
+| `ErrorDetail` | what Windows or the server reported (the technical message); null on success; scrubbed |
+| `NetworkChecks` | empty unless `-Diagnose` was given and no HTTP answer came back; see below |
 | `Warnings` | string array |
 | `RetrievedAt` | UTC |
 
@@ -370,6 +373,27 @@ Warning when `DefaultPersona`: "The token uses the default persona. Tanium recom
 limited to submitting only query requests for integrations such as KNAT (Tanium Gateway User
 Guide, 'Create a persona limited to submitting only query requests')." KNAT cannot prove a persona
 is read-only without sending a mutation, and it never sends one.
+
+`-Diagnose` (0.24.0): after `KNAT_TANIUM_UNREACHABLE`, `KNAT_TANIUM_CONNECTION_CLOSED`,
+`KNAT_TANIUM_PROXY`, `KNAT_TANIUM_TIMEOUT`, `KNAT_TANIUM_TLS_TRUST` or `KNAT_TANIUM_TLS_HANDSHAKE`
+the private `Test-KNATTaniumNetworkPath` checks the path to the server and returns one
+`KNAT.Tanium.NetworkCheck` per step (`Step`, `Check`, `Outcome` = Passed, Failed, Warning or
+Skipped, `Detail`):
+
+1. Address: the host and port KNAT calls.
+2. Find the server name: a DNS lookup (skipped for an IP address).
+3. Web proxy: whether Windows sends this address through a proxy for this account
+   (`[System.Net.WebRequest]::GetSystemWebProxy()`); a proxy is a Warning.
+4. Connect to port N: a plain TCP connection made directly, to at most four addresses.
+5. Secure connection (TLS): a handshake on that connection with the normal Windows certificate
+   validation (TLS 1.2 in Windows PowerShell 5.1, the Windows default in PowerShell 7). No client
+   certificate is presented, so no PIN prompt appears.
+6. What this means: one sentence about the first step that failed.
+
+Each step waits at most 8 seconds. The check sends nothing after the handshake: no HTTP request,
+no token, no query. It does not change or skip certificate validation. It is the only Tanium code
+besides the seam that opens a connection. [Unverified - check on NIPR]: the proxy answer for an
+account whose proxy comes from a PAC file.
 
 ### 5.4 Get-KNATTaniumEndpoint
 
@@ -1253,6 +1277,9 @@ Transport and HTTP:
 |---|---|---|---|
 | DNS failure | `KNAT_TANIUM_UNREACHABLE` | NameResolution | no |
 | Connection refused / unreachable | `KNAT_TANIUM_UNREACHABLE` | Connectivity | no |
+| Connected, then closed before any answer (reset, send or receive failure) | `KNAT_TANIUM_CONNECTION_CLOSED` | Connectivity | no |
+| Web proxy not found, or the proxy refused the request | `KNAT_TANIUM_PROXY` | Connectivity | no |
+| Any other failure before an HTTP answer | `KNAT_TANIUM_UNREACHABLE` (message ends with what Windows reported) | Connectivity | no |
 | Timeout | `KNAT_TANIUM_TIMEOUT` | Timeout | no |
 | Server certificate not trusted | `KNAT_TANIUM_TLS_TRUST` | Connectivity | no |
 | Other TLS handshake failure | `KNAT_TANIUM_TLS_HANDSHAKE` | Connectivity | no (hint, section 8.3) |
@@ -1346,6 +1373,7 @@ Source\KNAT\Private\Tanium\
   Get-KNATTaniumSecurityProtocolUpdate.ps1  # pure TLS decision
   Invoke-KNATTaniumHttpRequest.ps1        # THE network seam
   ConvertFrom-KNATTaniumWebError.ps1      # pure exception normalizer
+  Test-KNATTaniumNetworkPath.ps1          # 0.24.0: DNS, proxy, port and TLS steps; sends no request
   Get-KNATTaniumQueryText.ps1             # constant documents
   Invoke-KNATTaniumGraphQL.ps1            # guard, body, seam, retry, parse, map
   ConvertTo-KNATTaniumError.ps1           # HTTP/transport/GraphQL -> KNAT code table
