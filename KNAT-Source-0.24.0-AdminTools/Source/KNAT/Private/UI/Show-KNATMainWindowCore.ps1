@@ -53,7 +53,7 @@ function Show-KNATMainWindowCore {
         'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton', 'EndpointScriptFolderTextBox',
         'EndpointScriptBrowseButton', 'EndpointScriptListButton', 'EndpointScriptComboBox', 'EndpointScriptRunOnComboBox',
         'EndpointScriptRunButton', 'EndpointCopyDestinationTextBox', 'EndpointCopyFileButton',
-        'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox',
+        'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox', 'ResultDetailsCheckBox',
         'EndpointPackagePathTextBox', 'EndpointPackageBrowseButton', 'EndpointPackageTypeComboBox', 'EndpointPackageDeployButton',
         'EndpointProfileDaysTextBox', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
         'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
@@ -120,7 +120,7 @@ function Show-KNATMainWindowCore {
         'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
         'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
-        'ResultDetailPanel', 'ResultDetailList', 'ResultDetailTitleText', 'ResultTableColumn', 'ResultDetailColumn',
+        'ResultDetailPanel', 'ResultDetailList', 'ResultDetailTitleText', 'ResultTableRow', 'ResultDetailRow',
         'ExportButton', 'ClearButton', 'StatusText',
         'ResultSplitter', 'ResultSummaryText', 'ActionProgressBar', 'CancelActionButton'
     )
@@ -315,6 +315,8 @@ function Show-KNATMainWindowCore {
         ElevationPromptShown = $false
         LastDisplayRows   = @()
         ResultKeyColumns  = $null
+        ResultDetailGroups = @()
+        ResultDetailColumnCount = 0
         LastStatusColumn  = $null
         OperationRows     = @()
         History           = (New-Object 'System.Collections.Generic.List[object]')
@@ -491,28 +493,48 @@ function Show-KNATMainWindowCore {
             $ui.ResultEmptyTips.Visibility = [Windows.Visibility]::Collapsed
         }
     }
-    # 0.24.0 results layout. One row: only the details list, at full width. Several rows: the
-    # key columns (or every column with "All columns") and the details of the selected row.
+    # 0.24.0 results layout (property sheet). The fields of one row are grouped into cards and
+    # the cards are laid out in columns. One row: only the cards, at full height. Several rows:
+    # the key columns (or every column with "All columns"), and under the table the cards of the
+    # selected row, unless "Details" is cleared.
+    $layoutResultDetails = {
+        # About 300 px for each column; a narrow pane keeps one column.
+        $width = [double]$controls.ResultDetailPanel.ActualWidth
+        $columnCount = if ($width -le 0) { 3 } else { [int][Math]::Max(1, [Math]::Min(6, [Math]::Floor($width / 300))) }
+        $groups = @($state.ResultDetailGroups)
+        $state.ResultDetailColumnCount = $columnCount
+        if ($groups.Count -eq 0) {
+            $controls.ResultDetailList.ItemsSource = $null
+            return
+        }
+        $controls.ResultDetailList.ItemsSource = @(Split-KNATGuiDetailGroup -Group $groups -ColumnCount $columnCount)
+    }
     $showResultDetails = {
         param([AllowNull()][object]$Row)
         if ($null -eq $Row -or $null -eq $Row.PSObject -or $Row -isnot [pscustomobject]) {
+            $state.ResultDetailGroups = @()
             $controls.ResultDetailList.ItemsSource = $null
             $controls.ResultDetailTitleText.Text = 'Details'
             return
         }
-        $items = New-Object 'System.Collections.Generic.List[object]'
-        foreach ($property in @($Row.PSObject.Properties)) {
-            $text = if ($null -eq $property.Value) { '' } else { [string]$property.Value }
-            if ([string]::IsNullOrWhiteSpace($text)) { continue }
-            $items.Add([pscustomobject]@{ Label = (ConvertTo-KNATGuiFriendlyLabel -Name $property.Name); Value = $text })
-        }
-        $controls.ResultDetailList.ItemsSource = $items.ToArray()
+        $state.ResultDetailGroups = @(Get-KNATGuiDetailGroup -Row $Row)
+        & $layoutResultDetails
         $title = 'Details'
         foreach ($titleName in @('DisplayName', 'Name', 'ComputerName', 'Title', 'UserName', 'Action')) {
             $titleProperty = $Row.PSObject.Properties[$titleName]
             if ($null -ne $titleProperty -and -not [string]::IsNullOrWhiteSpace([string]$titleProperty.Value)) { $title = [string]$titleProperty.Value; break }
         }
         $controls.ResultDetailTitleText.Text = $title
+    }
+    # Under a table the cards take at most 40% of the height of the results area.
+    $sizeResultDetails = {
+        if ($controls.ResultDataGrid.Visibility -ne [Windows.Visibility]::Visible) {
+            $controls.ResultDetailPanel.MaxHeight = [double]::PositiveInfinity
+            return
+        }
+        $area = $controls.ResultDetailPanel.Parent
+        $height = if ($null -ne $area) { [double]$area.ActualHeight } else { 0 }
+        $controls.ResultDetailPanel.MaxHeight = if ($height -gt 0) { [Math]::Max(96, [Math]::Floor($height * 0.4)) } else { 200 }
     }
     $bindResultRows = {
         $rows = @($state.LastDisplayRows)
@@ -535,36 +557,75 @@ function Show-KNATMainWindowCore {
             $resultView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription ([string]$state.LastStatusColumn)))
             $controls.ResultDataGrid.ItemsSource = $resultView
         }
+        $star = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+        # "Details" only matters under a table; one result is always shown as cards.
+        $controls.ResultDetailsCheckBox.Visibility = if ($rows.Count -gt 1) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.ResultAllColumnsCheckBox.Visibility = $controls.ResultDetailsCheckBox.Visibility
         if ($rows.Count -eq 0) {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
             $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 0
+            $controls.ResultTableRow.Height = $star
+            $controls.ResultDetailRow.Height = [Windows.GridLength]::Auto
             & $showResultDetails $null
         }
         elseif ($rows.Count -eq 1) {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Collapsed
             $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
             $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 0
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 0
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+            $controls.ResultDetailTitleText.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultTableRow.Height = New-Object Windows.GridLength 0
+            $controls.ResultDetailRow.Height = $star
             & $showResultDetails $rows[0]
         }
         else {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
-            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
-            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 10, 0, 0, 0
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 380
+            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 0, 8, 0, 0
+            # The selected row already names the cards, so the title line is left out to save a row.
+            $controls.ResultDetailTitleText.Visibility = [Windows.Visibility]::Collapsed
+            $controls.ResultTableRow.Height = $star
+            $controls.ResultDetailRow.Height = [Windows.GridLength]::Auto
             $controls.ResultDataGrid.SelectedIndex = 0
-            & $showResultDetails $controls.ResultDataGrid.SelectedItem
+            if ([bool]$controls.ResultDetailsCheckBox.IsChecked) {
+                $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+                & $showResultDetails $controls.ResultDataGrid.SelectedItem
+            }
+            else {
+                $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
+                & $showResultDetails $null
+            }
         }
+        & $sizeResultDetails
     }
     $controls.ResultDataGrid.Add_SelectionChanged({
         if ($controls.ResultDataGrid.Visibility -ne [Windows.Visibility]::Visible) { return }
+        if ($controls.ResultDetailPanel.Visibility -ne [Windows.Visibility]::Visible) { return }
         & $showResultDetails $controls.ResultDataGrid.SelectedItem
     })
     $controls.ResultAllColumnsCheckBox.Add_Click({ & $bindResultRows })
+    $controls.ResultDetailsCheckBox.Add_Click({
+        $selectedIndex = $controls.ResultDataGrid.SelectedIndex
+        if (@($state.LastDisplayRows).Count -le 1) { return }
+        if ([bool]$controls.ResultDetailsCheckBox.IsChecked) {
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+            if ($selectedIndex -lt 0) { $controls.ResultDataGrid.SelectedIndex = 0 }
+            & $showResultDetails $controls.ResultDataGrid.SelectedItem
+        }
+        else {
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
+            & $showResultDetails $null
+        }
+        & $sizeResultDetails
+    })
+    # A wider or narrower pane changes the number of card columns; a taller one, the room for the cards.
+    $controls.ResultDetailPanel.Add_SizeChanged({
+        if (-not $args[1].WidthChanged) { return }
+        $width = [double]$controls.ResultDetailPanel.ActualWidth
+        $columnCount = [int][Math]::Max(1, [Math]::Min(6, [Math]::Floor($width / 300)))
+        if ($columnCount -ne [int]$state.ResultDetailColumnCount) { & $layoutResultDetails }
+    })
+    $controls.ResultDetailPanel.Parent.Add_SizeChanged({
+        if ($args[1].HeightChanged) { & $sizeResultDetails }
+    })
     $resetEmptyState = {
         $ui.ResultEmptyTitleText.Text = 'Run an action to see results here'
         $ui.ResultEmptyDetailText.Text = 'Table and JSON show the latest run. Session History lists every action in this session.'

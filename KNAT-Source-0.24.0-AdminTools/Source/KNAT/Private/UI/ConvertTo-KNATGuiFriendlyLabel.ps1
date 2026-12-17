@@ -1,7 +1,7 @@
 function ConvertTo-KNATGuiFriendlyLabel {
     <#
     .SYNOPSIS
-        Turns a property name into a short label for the results table and details panel.
+        Turns a property name into a short label for the results table and details cards.
     .DESCRIPTION
         Splits PascalCase into words and drops a unit suffix that the formatted value already
         shows: TotalPhysicalMemoryBytes becomes "Total physical memory", LastLogonDate

@@ -51,12 +51,18 @@ tool), built in batches. The module exports 88 commands, up from 73.
 
 ### Changed
 
-- **Results pane.** One result (Computer Summary, an object detail) shows as a Name / Value list.
-  Several results show only the key columns, and a details panel on the right lists every field
-  of the selected row; "All columns" in the results header brings back every column. Column
+- **Results pane (property sheet).** One result (Computer Summary, an object detail) shows as
+  cards: its fields are grouped (General, Status, Windows, Hardware, Storage, Network, Users and
+  accounts, Dates and times, Files and paths, Identifiers, Record) and the cards are laid out
+  in as many columns as the pane has room for. Several results show only the key columns, and
+  the cards of the selected row sit under the table; "Details" in the results header hides
+  them to give the table the whole height, and "All columns" brings back every column. Column
   headers read as words ("Total physical memory").
+- **Compact tables.** Rows are 22 px high (28 before) with 12.5 px text, so long lists show
+  more rows at once.
 - **Readable values.** Sizes show as GB, MB, or TB instead of bytes, dates as local
-  `yyyy-MM-dd HH:mm`, True and False as Yes and No, and time spans as "2 d 1 h 10 min". JSON,
+  `yyyy-MM-dd HH:mm`, True and False as Yes and No, percentages as "30.2%", and time spans as
+  "2 d 1 h 10 min". JSON,
   Copy, and Export keep the original values.
 - **Speed.** The module loads its 360 source files as one script block (about 2.5 times faster
   here, more with antivirus scanning); the per-file load remains as a fallback that names a file

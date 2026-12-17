@@ -1,10 +1,10 @@
 function ConvertTo-KNATGuiFriendlyValue {
     <#
     .SYNOPSIS
-        Formats one value for reading in the results table and details panel.
+        Formats one value for reading in the results table and details cards.
     .DESCRIPTION
         Sizes in properties named ...Bytes, ...KB, or ...MB become "15.8 GB", "512 MB", or
-        "40 KB". Dates become local "yyyy-MM-dd HH:mm" (with seconds for event times).
+        "40 KB". Numbers in properties named ...Percent become "30.2%". Dates become local "yyyy-MM-dd HH:mm" (with seconds for event times).
         True and False become Yes and No. A time span becomes "3 d 4 h 12 min". Other values
         are returned unchanged. Only the display changes: JSON, Copy, and Export keep the
         original values.
@@ -29,6 +29,9 @@ function ConvertTo-KNATGuiFriendlyValue {
             if ($bytes -ge 1MB) { return ('{0} MB' -f ([math]::Round($bytes / 1MB, 0)).ToString($culture)) }
             if ($bytes -ge 1KB) { return ('{0} KB' -f ([math]::Round($bytes / 1KB, 0)).ToString($culture)) }
             return ('{0} bytes' -f [int64]$bytes)
+        }
+        if ($Name -cmatch 'Percent$') {
+            return ('{0}%' -f ([math]::Round([double]$Value, 1)).ToString([Globalization.CultureInfo]::InvariantCulture))
         }
     }
     $withSeconds = (-not [string]::IsNullOrEmpty($Name) -and $Name -match '(?i)TimeCreated|Timestamp|EventTime|^Time$')
