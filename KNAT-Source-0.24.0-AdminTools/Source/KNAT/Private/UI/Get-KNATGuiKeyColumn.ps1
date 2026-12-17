@@ -8,7 +8,7 @@ function Get-KNATGuiKeyColumn {
         descriptions and command lines), columns that are
         empty in every row, and columns that have the same value in every row, and returns at
         most -MaximumColumns names. A status column, when there is one, is always kept. The
-        details panel still shows every field.
+        details cards still show every field.
     #>
     [CmdletBinding()]
     [OutputType([string[]])]

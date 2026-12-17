@@ -1340,16 +1340,16 @@
       <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
     </Style>
 
-    <!-- Tables: no fill of their own, an Overlay header strip (28 high, radius 4) and 28 px rows (26 when grouped).
-         The selected row gets the Selection fill with radius 4. -->
+    <!-- Tables: no fill of their own, an Overlay header strip (26 high, radius 4) and compact 22 px rows with
+         12.5 px text, so long lists show more rows. The selected row gets the Selection fill with radius 4. -->
     <Style TargetType="DataGrid">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource TableEdgeBrush}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="RowHeight" Value="28"/>
-      <Setter Property="ColumnHeaderHeight" Value="28"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="RowHeight" Value="22"/>
+      <Setter Property="ColumnHeaderHeight" Value="26"/>
       <Setter Property="GridLinesVisibility" Value="None"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="RowBackground" Value="Transparent"/>
@@ -1422,11 +1422,6 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsGrouping" Value="True">
-          <Setter Property="RowHeight" Value="26"/>
-        </Trigger>
-      </Style.Triggers>
     </Style>
     <Style x:Key="ColumnGripper" TargetType="Thumb">
       <Setter Property="Width" Value="8"/>
@@ -1582,7 +1577,7 @@
           <ControlTemplate TargetType="DataGridCell">
             <Border Background="Transparent" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
               <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"
-                      Height="22" Padding="8,0" HorizontalAlignment="Left" VerticalAlignment="Center" TextElement.FontSize="12">
+                      Height="18" Padding="7,0" HorizontalAlignment="Left" VerticalAlignment="Center" TextElement.FontSize="11.5">
                 <ContentPresenter VerticalAlignment="Center"/>
               </Border>
             </Border>
@@ -3645,6 +3640,7 @@
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- The summary of the rows on show. The status line beside it says the same after a run, so the
                      summary is not drawn; KNAT still fills it for the empty-table text and for screen readers. -->
@@ -3692,8 +3688,12 @@
                 </Button>
                 <CheckBox x:Name="ResultAllColumnsCheckBox" Grid.Column="6" Content="All columns" Margin="8,0,0,0" VerticalAlignment="Center"
                           FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
-                          ToolTip="Shows every column in the table instead of the key columns. The details panel always shows every field."
+                          ToolTip="Shows every column in the table instead of the key columns. The details cards always show every field."
                           AutomationProperties.Name="Show all columns"/>
+                <CheckBox x:Name="ResultDetailsCheckBox" Grid.Column="7" Content="Details" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
+                          FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                          ToolTip="Shows the fields of the selected row in cards under the table. Clear it to give the table the whole height."
+                          AutomationProperties.Name="Show details of the selected row"/>
                 <Button x:Name="ExportButton" Grid.Column="4" Style="{StaticResource GhostButton}" IsEnabled="False" Margin="0,0,4,0"
                         Foreground="{DynamicResource MutedBrush}"
                         ToolTip="Export writes only to an operator-selected local JSON or CSV file."
@@ -3717,48 +3717,65 @@
             </TabControl.Tag>
             <TabItem Header="Table" Style="{StaticResource SegmentTab}">
               <Grid>
-                <!-- 0.24.0: several rows show the key columns, and the details panel on the right lists every
-                     field of the selected row. One row shows only the details list, at full width. -->
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition x:Name="ResultTableColumn" Width="*"/>
-                  <ColumnDefinition x:Name="ResultDetailColumn" Width="0"/>
-                </Grid.ColumnDefinitions>
-                <Border x:Name="ResultDetailPanel" Grid.Column="1" Margin="10,0,0,0" Padding="12,8,6,8" CornerRadius="4"
-                        Background="{DynamicResource BaseBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
-                        Visibility="Collapsed">
+                <!-- 0.24.0 property sheet: every field of one result, grouped into cards that are laid out in
+                     columns. One row shows only the cards, at full height. Several rows show the table with
+                     the cards of the selected row under it (KNAT limits their height; "Details" hides them). -->
+                <Grid.RowDefinitions>
+                  <RowDefinition x:Name="ResultTableRow" Height="*"/>
+                  <RowDefinition x:Name="ResultDetailRow" Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border x:Name="ResultDetailPanel" Grid.Row="1" Margin="0,8,0,0" Visibility="Collapsed">
                   <DockPanel>
-                    <TextBlock x:Name="ResultDetailTitleText" DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="SemiBold"
+                    <TextBlock x:Name="ResultDetailTitleText" DockPanel.Dock="Top" Margin="2,0,0,6" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" Text="Details"/>
-                    <ItemsControl x:Name="ResultDetailList" AutomationProperties.Name="Details of the selected row"
-                                  VirtualizingPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True">
-                      <ItemsControl.Template>
-                        <ControlTemplate TargetType="ItemsControl">
-                          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <ItemsPresenter/>
-                          </ScrollViewer>
-                        </ControlTemplate>
-                      </ItemsControl.Template>
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <VirtualizingStackPanel/>
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Grid Margin="0,2,0,2">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="190"/>
-                              <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
-                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,1,10,0"/>
-                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                     BorderThickness="0" Background="Transparent" Padding="0" FontSize="13"
-                                     Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="{Binding Label}"/>
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ScrollViewer x:Name="ResultDetailScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  Focusable="False">
+                      <!-- One item per column (KNAT picks the column count from the width); each column holds cards -->
+                      <ItemsControl x:Name="ResultDetailList" Focusable="False" AutomationProperties.Name="Details of the selected row">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <UniformGrid Rows="1"/>
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" Margin="0,0,8,0" VerticalAlignment="Top">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Margin="0,0,0,8" Padding="10,7,8,8" CornerRadius="6" Background="{DynamicResource BaseBrush}"
+                                          BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"
+                                                 Foreground="{DynamicResource AccentLightBrush}" TextTrimming="CharacterEllipsis"/>
+                                      <!-- The label column is as wide as the longest label of the card (190 at most) -->
+                                      <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Grid.IsSharedSizeScope="True"
+                                                    AutomationProperties.Name="{Binding Title}">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                            <Grid Margin="0,1,0,1">
+                                              <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" MaxWidth="190" SharedSizeGroup="DetailLabel"/>
+                                                <ColumnDefinition Width="*"/>
+                                              </Grid.ColumnDefinitions>
+                                              <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
+                                                         TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,0,14,0"/>
+                                              <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                       BorderThickness="0" Background="Transparent" Padding="0" FontSize="12.5"
+                                                       MinHeight="0" VerticalContentAlignment="Top" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="{Binding Label}"/>
+                                            </Grid>
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </StackPanel>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
                   </DockPanel>
                 </Border>
                 <DataGrid x:Name="ResultDataGrid" IsReadOnly="True" AutoGenerateColumns="True"

@@ -7,6 +7,9 @@
   operator's `Remove-InactiveUserProfiles.ps1`). They are not loaded into the module.
 - Results display: `ConvertTo-KNATGuiFriendlyValue`, `ConvertTo-KNATGuiFriendlyLabel`, and
   `Get-KNATGuiKeyColumn`; only the display rows change, never the objects behind JSON and Export.
+  The property sheet groups fields by property name in `Get-KNATGuiDetailGroup` (first matching
+  pattern wins; add a name there when a new result puts a field in the wrong card) and lays the
+  groups out in columns with `Split-KNATGuiDetailGroup`.
 - New remoting seam `Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1`: the only code
   that opens a PowerShell session for the 0.24.0 commands. Add an operation there as a fixed
   script block and list it in its `ValidateSet`; the static tests in
