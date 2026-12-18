@@ -291,7 +291,7 @@ The Endpoint tab works on one computer at a time. Top to bottom:
 
 | Tile | Style | Opens | Admin only |
 |---|---|---|---|
-| Remote tools (`EndpointToolsTileButton`, 0.24.0) | `TileSmall` | `EndpointToolsView`: Remote Desktop, Computer Management, Event Viewer, Services console, Open C$ share, Group Policy report, BitLocker recovery key; Your scripts (folder, Browse, List scripts, script, run on the computer or this PC, Run script); copy a file to a folder on the computer | Yes |
+| Remote tools (`EndpointToolsTileButton`, 0.24.0) | `TileSmall` | `EndpointToolsView`: Remote Desktop, Computer Management, Event Viewer, Services console, Open C$ share, Group Policy report, BitLocker recovery key; Your scripts (folder, Browse, List scripts, script, run on the computer or this PC, Run script); copy a file to a folder on the computer; Storage map (drive letter, Scan drive, Show last map: the map opens in its own window, `StorageMapWindow.xaml`, whose block colours are data colours from `Get-KNATGuiStorageMapPalette`, not brush keys) | Yes |
 | Quick fixes (`EndpointQuickFixTileButton`, 0.23.1) | `Tile` | `EndpointQuickFixView`: Flush DNS cache, Update Group Policy, Clear print queue, Restart print spooler, ConfigMgr machine policy, Restart Tanium client (the same actions as the buttons in their own views) | Yes |
 | Remote PowerShell (`EndpointConsoleTileButton`) | `Tile` | A separate PowerShell window connected to the computer (`Start-KNATRemoteConsole`); no view | Yes |
 | Restart / log off (`EndpointPowerTileButton`) | `Tile` | `EndpointPowerView`: Restart, Shut down, the signed-in user list, Refresh users, Log off user | Yes |

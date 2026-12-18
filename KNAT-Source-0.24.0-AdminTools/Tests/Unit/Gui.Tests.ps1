@@ -38,6 +38,7 @@ Describe 'KNAT WPF GUI workspace' {
             'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox', 'ResultDetailsCheckBox',
             'EndpointPackagePathTextBox', 'EndpointPackageBrowseButton', 'EndpointPackageTypeComboBox', 'EndpointPackageDeployButton',
             'EndpointProfileDaysTextBox', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
+            'EndpointStorageDriveTextBox', 'EndpointStorageScanButton', 'EndpointStorageShowButton',
             'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
             'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
             'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',

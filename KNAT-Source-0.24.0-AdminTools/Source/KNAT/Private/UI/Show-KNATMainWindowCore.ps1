@@ -56,6 +56,7 @@ function Show-KNATMainWindowCore {
         'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox', 'ResultDetailsCheckBox',
         'EndpointPackagePathTextBox', 'EndpointPackageBrowseButton', 'EndpointPackageTypeComboBox', 'EndpointPackageDeployButton',
         'EndpointProfileDaysTextBox', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
+        'EndpointStorageDriveTextBox', 'EndpointStorageScanButton', 'EndpointStorageShowButton',
         'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
         'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
         'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
@@ -343,6 +344,8 @@ function Show-KNATMainWindowCore {
         InvalidMarks      = @{}
         RecentTargets     = (New-Object 'System.Collections.Generic.List[object]')
         RecentMenuTarget  = $null
+        StorageMap        = $null
+        StorageMapWindow  = $null
         BusyTab           = $null
         OpenOverlay       = $null
         OverlayReturnFocus = $null
@@ -1314,6 +1317,7 @@ function Show-KNATMainWindowCore {
         $controls.EndpointKbSearchButton, $controls.EndpointScriptBrowseButton, $controls.EndpointScriptListButton,
         $controls.RsatStatusButton, $controls.RsatInstallButton,
         $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
+        $controls.EndpointStorageScanButton,
         $controls.EndpointPackageBrowseButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
         $controls.EndpointEventViewerButton, $controls.EndpointServicesConsoleButton, $controls.EndpointAdminShareButton,
@@ -1608,6 +1612,7 @@ function Show-KNATMainWindowCore {
 
     $adminOnlyControls = @(
         $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
+        $controls.EndpointStorageScanButton,
         $controls.EndpointUninstallButton, $controls.EndpointKbInstallSelectedButton, $controls.EndpointKbInstallFileButton,
         $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
@@ -2416,6 +2421,61 @@ function Show-KNATMainWindowCore {
     }
     $controls.EndpointProfilePreviewButton.Add_Click({ & $runProfileCleanup })
     $controls.EndpointProfileRemoveButton.Add_Click({ & $runProfileCleanup -Live })
+
+    # Storage map: the scan runs on the computer (read-only); the map opens in its own window,
+    # which stays open beside this one. A new scan replaces the open map.
+    $storageMapXamlPath = Join-Path -Path (Split-Path -Path $XamlPath -Parent) -ChildPath 'StorageMapWindow.xaml'
+    $showStorageMap = {
+        if ($null -eq $state.StorageMap) { return }
+        try {
+            if ($null -ne $state.StorageMapWindow) {
+                try { $state.StorageMapWindow.Close() } catch { $null = $_ }
+                $state.StorageMapWindow = $null
+            }
+            $state.StorageMapWindow = Show-KNATGuiStorageMapWindow -Map $state.StorageMap -XamlPath $storageMapXamlPath -Owner $window
+        }
+        catch {
+            & $writeStatus ('The storage map could not be shown: {0} The largest folders are in the results.' -f $_.Exception.Message) -Tone Warn -Lead 'Storage map'
+        }
+    }
+    $controls.EndpointStorageScanButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Storage map' {
+            $target = & $getTarget
+            $driveText = ([string]$controls.EndpointStorageDriveTextBox.Text).Trim()
+            if ($driveText -notmatch '^[A-Za-z]:?\\?$') { & $failInput $controls.EndpointStorageDriveTextBox 'Enter a drive letter, such as C.' }
+            [pscustomobject]@{ Target = $target; Drive = $driveText.Substring(0, 1).ToUpperInvariant() }
+        }
+        if ($null -eq $request) { return }
+        & $rememberTarget $request.Target
+        & $runAction ('Scan drive {0}:' -f $request.Drive) {
+            $map = Get-KNATStorageMap -ComputerName $request.Target -Drive $request.Drive -Configuration $Configuration
+            $ActionPayload['StorageMap'] = $map
+            # The results list what is at the top of the drive, largest first.
+            $used = [double]$map.UsedBytes
+            @($map.Nodes | Where-Object { $_.ParentId -eq 0 } | Sort-Object -Property SizeBytes -Descending | ForEach-Object {
+                    [pscustomobject]@{
+                        ComputerName     = $map.ComputerName
+                        Path             = $_.Path
+                        Kind             = $_.Kind
+                        SizeBytes        = $_.SizeBytes
+                        UsedSpacePercent = $(if ($used -gt 0) { [math]::Round(100.0 * $_.SizeBytes / $used, 1) } else { $null })
+                        FileCount        = $_.FileCount
+                    }
+                })
+        } -Variables @{ request = $request; Configuration = $Configuration } -OnComplete {
+            param($Outcome, $Context)
+            $map = $null
+            if ($null -ne $Outcome.Payload -and $Outcome.Payload.ContainsKey('StorageMap')) { $map = $Outcome.Payload['StorageMap'] }
+            if ($null -eq $map) { return }
+            $state.StorageMap = $map
+            $controls.EndpointStorageShowButton.IsEnabled = $true
+            $tone = if ([bool]$map.Truncated) { 'Warn' } else { 'Ok' }
+            & $writeStatus ([string]$map.Message) -Tone $tone -Lead ('Drive {0}' -f [string]$map.Drive)
+            & $showStorageMap
+        }
+    })
+    $controls.EndpointStorageShowButton.Add_Click({ & $showStorageMap })
 
     # Relaunch elevated: offered on an admin account that is not elevated. The new process is
     # started through the same launcher; this window closes only when it started.
@@ -4946,6 +5006,11 @@ function Show-KNATMainWindowCore {
         $toastTimer.Stop()
         Close-KNATGuiActionWorker -Worker $state.Worker
         $state.Worker = $null
+        # The storage map is a window of its own; it closes with this one.
+        if ($null -ne $state.StorageMapWindow) {
+            try { $state.StorageMapWindow.Close() } catch { $null = $_ }
+            $state.StorageMapWindow = $null
+        }
         # The typed Tanium token lives only in the PasswordBox; clear it with the window.
         $controls.TaniumApiTokenBox.Clear()
     }

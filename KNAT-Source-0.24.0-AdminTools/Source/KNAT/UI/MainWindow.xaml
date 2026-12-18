@@ -2179,7 +2179,7 @@
                     </UniformGrid>
                     <UniformGrid Columns="5">
                       <Button x:Name="EndpointToolsTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconTerminal}"
-                              Content="Re_mote tools" AutomationProperties.HelpText="RDP, consoles, C$, GPResult, BitLocker"/>
+                              Content="Re_mote tools" AutomationProperties.HelpText="RDP, consoles, C$, GPResult, storage map"/>
                       <Button x:Name="EndpointInventoryTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconList}"
                               Content="_Inventory" AutomationProperties.HelpText="Hardware, network, sessions, events"/>
                       <Button x:Name="EndpointHealthTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconHeart}"
@@ -2265,6 +2265,16 @@
                       <Button x:Name="EndpointCopyFileButton" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Content="Copy _a file here..." Margin="0,0,8,0"
                               ToolTip="Copies a file from this PC to the folder on the computer and checks it."/>
                     </Grid>
+                    <TextBlock Text="Storage map" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                    <WrapPanel>
+                      <TextBlock Text="Drive" VerticalAlignment="Center" Margin="0,0,8,8" Foreground="{DynamicResource MutedBrush}"/>
+                      <TextBox x:Name="EndpointStorageDriveTextBox" Width="44" Text="C" MaxLength="3" Margin="0,0,8,8" AutomationProperties.Name="Drive letter to scan"
+                               ToolTip="The drive on the computer to measure, such as C."/>
+                      <Button x:Name="EndpointStorageScanButton" Content="Sca_n drive" Margin="0,0,8,8"
+                              ToolTip="Measures every folder on the drive and shows what is using the space as a map of blocks. Reads folder listings only; nothing on the computer is changed. A full drive can take a few minutes."/>
+                      <Button x:Name="EndpointStorageShowButton" Content="S_how last map" Margin="0,0,8,8" IsEnabled="False"
+                              ToolTip="Opens the map of the last scan again."/>
+                    </WrapPanel>
                     <TextBlock Text="Profile cleanup" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
                     <WrapPanel>
                       <TextBlock Text="Unused for" VerticalAlignment="Center" Margin="0,0,8,8" Foreground="{DynamicResource MutedBrush}"/>
@@ -2277,7 +2287,7 @@
                               ToolTip="Removes the profiles that meet the rules. Loaded, special, roaming and excluded profiles are never removed. Asks first."/>
                     </WrapPanel>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
-                               Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept."/>
+                               Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept. The storage map opens in its own window; the largest folders are also listed in the results."/>
                   </StackPanel>
 
                   <!-- Restart / log off -->

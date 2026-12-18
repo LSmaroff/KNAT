@@ -100,6 +100,12 @@ leaks into the later `It` blocks of that `Context`, so give each mocked test its
   signed in starts the fix, somebody signed in or a failed check asks, a log off always asks,
   No starts nothing), admin-only controls, and `Start-KNATElevatedRelaunch` with `Start-Process`
   mocked. Nothing contacts or changes a computer.
+- `StorageMap.Tests.ps1` validates the storage map: reading the scan text into folder and
+  file records, `Get-KNATStorageMap` with the remote operation mocked (totals, summary, time
+  limit, drive letter only, no names in the log), that the scan operation only lists folders,
+  one real two-second scan of this computer's system drive (read-only), the block layout
+  (areas match sizes, no overlap), the blocks of a made-up drive, the colours (text contrast
+  on every fill), and the map window built without being shown.
 - `GuiTanium.Tests.ps1` validates the 0.22.0 Tanium tab: it ships parked, disabled and third
   with the pause icon; the API token is taken in a PasswordBox (styled like the text fields)
   and read only as SecureString copies, never as plain text; no token or session travels as a

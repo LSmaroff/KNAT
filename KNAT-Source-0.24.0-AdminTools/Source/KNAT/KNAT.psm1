@@ -134,6 +134,7 @@ $script:KNATPublicFunctions = @(
     'Uninstall-KNATSoftware'
     'Install-KNATUpdatePackage'
     'Get-KNATScriptCatalog'
+    'Get-KNATStorageMap'
     'Invoke-KNATScript'
     'Copy-KNATFileToComputer'
     'Find-KNATUpdateCatalog'

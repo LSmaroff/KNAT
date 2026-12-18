@@ -30,6 +30,9 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
 - **Endpoint > Remote tools**: Remote Desktop, Computer Management, Event Viewer, Services
   console, C$ share, Group Policy (GPResult) report, BitLocker recovery key, your scripts (run on
   the computer or on this PC), and copy a file to the computer.
+- **Endpoint > Remote tools > Storage map**: **Scan drive** shows what is filling a drive of
+  the computer as a map of coloured blocks (a bigger block uses more space). Double-click a
+  folder to look inside it. The scan only reads folder listings; it changes nothing.
 - **Endpoint > Software and updates**: uninstall a program silently; find an update in the
   Microsoft Update Catalog and install it, or install an .msu or .cab you already have.
 - **Endpoint > Inventory**: User profiles. **Remote tools**: profile cleanup with your own

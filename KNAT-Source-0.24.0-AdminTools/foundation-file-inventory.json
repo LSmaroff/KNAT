@@ -2,13 +2,13 @@
     "files":  [
                   {
                       "path":  "Build/README.md",
-                      "sha256":  "f4d33de9b6a067b78f2df9c1b9ac7feb963dcc111b945c4fa8b612a5d6f5ec64",
+                      "sha256":  "64d577e6013c2162ec0dbb1e59c643fa1853e85608cff3a72a8e11327864744a",
                       "size":  10660
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "1ad14371db1ff8a0aadab608c4598acadce91a04479d62b9bde2903202a27f8b",
-                      "size":  69708
+                      "sha256":  "738ed9b185477b4a9ddbe11a0f5ce62cbfb8a65a5e04d96358c227c23a0dcd81",
+                      "size":  70667
                   },
                   {
                       "path":  "Documentation/DEVELOPMENT.md",
@@ -22,8 +22,8 @@
                   },
                   {
                       "path":  "Documentation/ENDPOINT-ACTIONS.md",
-                      "sha256":  "bbedc8442dc24eb4a499f878000e4ecb8f644c05fb05c91942fcd8bf40b22057",
-                      "size":  23777
+                      "sha256":  "e6818ca1691b0ae0e3b113a9535634af97f2c8e921bfde6490b663794d78bdc0",
+                      "size":  24650
                   },
                   {
                       "path":  "Documentation/TANIUM-GATEWAY.md",
@@ -32,8 +32,8 @@
                   },
                   {
                       "path":  "Documentation/UI-DESIGN-GUIDE.md",
-                      "sha256":  "8295e31c5a945281523ecadcb7f530be513716f8d7ae075f93b358d91a4818e8",
-                      "size":  90525
+                      "sha256":  "c1a5b2a28cde56e1942de683b855f3da7f66ec78cc998cbfc73c8e7388fba821",
+                      "size":  90728
                   },
                   {
                       "path":  "Examples/DRA/MoveToOU_Grps.csv",
@@ -52,8 +52,8 @@
                   },
                   {
                       "path":  "README.md",
-                      "sha256":  "c39a2b9e038d7ad975a9121e2b429c6d833b9b967d2ae139a1274fc7f2316164",
-                      "size":  58982
+                      "sha256":  "809a6aa8363fb083361459aad979e14cdc27e0292a4ffc1f5caee2518d1f82f7",
+                      "size":  59255
                   },
                   {
                       "path":  "Source/KNAT/Config/default.settings.json",
@@ -67,13 +67,13 @@
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psd1",
-                      "sha256":  "ffbd65a7ee97949c7d02132db6bf74228055f806bd0fee7febba0bdd7a7e22f7",
-                      "size":  26845
+                      "sha256":  "c363045fc062fc5336fcc2e68731b935a2487308be21c0ea2dc2816e6f16a6c6",
+                      "size":  27456
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psm1",
-                      "sha256":  "b085daa86687b02d9dda4b76862a99c12a9ccb076dafd0fb2fe40e06545c6456",
-                      "size":  5197
+                      "sha256":  "ac5b42d25acc235525de6354e54a9f0f614ad3bd381dd9554559fd30e503b840",
+                      "size":  5223
                   },
                   {
                       "path":  "Source/KNAT/Private/Application/New-KNATApplicationSession.ps1",
@@ -456,6 +456,11 @@
                       "size":  2245
                   },
                   {
+                      "path":  "Source/KNAT/Private/Endpoint/ConvertFrom-KNATStorageScanText.ps1",
+                      "sha256":  "391d4fec6658b6b225e7c65b2e87a57fe2820d755a9ae37f55328a2c5ca5092d",
+                      "size":  2944
+                  },
+                  {
                       "path":  "Source/KNAT/Private/Endpoint/ConvertTo-KNATEndpointReturnCodeText.ps1",
                       "sha256":  "17dd8ba34ecb31d61106ae7b9a582edf019e4ef3d27ed12fe98d8f3d874131f2",
                       "size":  3838
@@ -542,8 +547,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATRemoteSessionOperation.ps1",
-                      "sha256":  "64ad3ebccfd2d2d9b21bf74e8456ed52b6f3777206dbd32a04b251bc0c1520e4",
-                      "size":  19905
+                      "sha256":  "8f75d0afc967f0843e4f6743023cd1782996aec003e8c94327beb7bf66d8ceda",
+                      "size":  35893
                   },
                   {
                       "path":  "Source/KNAT/Private/Endpoint/Invoke-KNATUpdateCatalogRequest.ps1",
@@ -1386,6 +1391,11 @@
                       "size":  5618
                   },
                   {
+                      "path":  "Source/KNAT/Private/UI/Find-KNATGuiStorageMapItem.ps1",
+                      "sha256":  "2851f5a8fbe4168d75510a6a90a5a2e979d5db6e2586048bf85e195d82798819",
+                      "size":  852
+                  },
+                  {
                       "path":  "Source/KNAT/Private/UI/Get-KNATGuiAvailability.ps1",
                       "sha256":  "6630c352aa438c9c4c9cad302471759a746510e374d66f7d2fe01391e17961e0",
                       "size":  2065
@@ -1441,6 +1451,26 @@
                       "size":  2911
                   },
                   {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiStorageMapIndex.ps1",
+                      "sha256":  "fcf24995cee646c4d4c243c6e34b71a0ea7916fdd891ffed1528c3c07a89e098",
+                      "size":  1181
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiStorageMapItemText.ps1",
+                      "sha256":  "1ff92fc84d9552f3e413f881f5f98557523b42b226734a61b5fe7174826bf4a4",
+                      "size":  2040
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiStorageMapPalette.ps1",
+                      "sha256":  "6eac868ad48aa33e2d570fe06f1668cc27b7ed02265b8c3e54b67196d82f716c",
+                      "size":  3965
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiStorageMapScene.ps1",
+                      "sha256":  "8784e029d0429c666bdd41a83857d1336918495bfa0ef9241c01aa215b12a1e1",
+                      "size":  4834
+                  },
+                  {
                       "path":  "Source/KNAT/Private/UI/Get-KNATGuiTaniumEndpointSummary.ps1",
                       "sha256":  "fed4ec3aeee020ce8db1bfc277e6c872d8f3c881c4216498c0533c3b261cdf4b",
                       "size":  6537
@@ -1449,6 +1479,11 @@
                       "path":  "Source/KNAT/Private/UI/Get-KNATGuiTaniumQuestionConfirmationText.ps1",
                       "sha256":  "03ed2dfea0dd2eb82d739adb94618af0a920923703a45dbb175c1aeebd4b76ef",
                       "size":  2120
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiTreemapLayout.ps1",
+                      "sha256":  "0810d3860c34eece1d0fc6a64ab8309d48d5903fd4205b4b9bd0febfc073e34c",
+                      "size":  3673
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Invoke-KNATGuiActionWork.ps1",
@@ -1476,14 +1511,19 @@
                       "size":  3508
                   },
                   {
+                      "path":  "Source/KNAT/Private/UI/Show-KNATGuiStorageMapWindow.ps1",
+                      "sha256":  "8b9516385da9a255ef39624bee1cfe3a6f757f5d4af88169cd8eba9b00f1b629",
+                      "size":  13491
+                  },
+                  {
                       "path":  "Source/KNAT/Private/UI/Show-KNATMainWindow.ps1",
                       "sha256":  "edca7b821277263363a3d6476296bcd785542740a559b609a25584193e540f2d",
                       "size":  3537
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Show-KNATMainWindowCore.ps1",
-                      "sha256":  "65397143a198d48fef59ba8ccffdbb13eb969948f12304293c69dc25c7998eac",
-                      "size":  303820
+                      "sha256":  "fc07c636a6f89afa024f1ae4e2062b7230bad74672ea30b2efbeeca1eabe2833",
+                      "size":  307636
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Split-KNATGuiDetailGroup.ps1",
@@ -1509,6 +1549,11 @@
                       "path":  "Source/KNAT/Private/UI/Test-KNATGuiDRAGroupMoveConfirmation.ps1",
                       "sha256":  "6f39678a1e0d6737f2ec2ca399c0bac4ce94c017bc6cf274b12aea687563e361",
                       "size":  534
+                  },
+                  {
+                      "path":  "Source/KNAT/Private/UI/Update-KNATGuiStorageMapView.ps1",
+                      "sha256":  "edbe056a676d8d9c02db28eab9732e0a3949beb4735f2fc6f1950b635d603d4e",
+                      "size":  6789
                   },
                   {
                       "path":  "Source/KNAT/Providers/README.md",
@@ -1679,6 +1724,11 @@
                       "path":  "Source/KNAT/Public/Endpoint/Get-KNATSignedInUser.ps1",
                       "sha256":  "432d9a11bfe1e736f9c659f88dc52373fe82d9e29d9ed9f172369b811560b3a5",
                       "size":  2892
+                  },
+                  {
+                      "path":  "Source/KNAT/Public/Endpoint/Get-KNATStorageMap.ps1",
+                      "sha256":  "7bb9fb39adeb1a80c0cd48b680c15dd76bf6b113f4be7b6c058346d1b6541612",
+                      "size":  7883
                   },
                   {
                       "path":  "Source/KNAT/Public/Endpoint/Install-KNATUpdatePackage.ps1",
@@ -1992,13 +2042,18 @@
                   },
                   {
                       "path":  "Source/KNAT/UI/MainWindow.xaml",
-                      "sha256":  "43d75eb10e8d6d07a138538ecff40a4d5f16c2f4f6e5c2f286a44087d0f27614",
-                      "size":  314174
+                      "sha256":  "82af2be679af7ce5075dd6823ddbfabb031bb05a7bd51e67b91cbd53fa8031c4",
+                      "size":  315385
                   },
                   {
                       "path":  "Source/KNAT/UI/README.md",
-                      "sha256":  "09cb18513ec257c6c024c69e0fc9292489258c6e51bf841d97385306c6016ac4",
-                      "size":  23531
+                      "sha256":  "8f52126954515cddbac7a5de02be5d55200c0520aa6b34aaa143c4480f58fed0",
+                      "size":  25655
+                  },
+                  {
+                      "path":  "Source/KNAT/UI/StorageMapWindow.xaml",
+                      "sha256":  "18645961d6753bab56362f9f4d4880a4b72f1a6ea6c15663dd86c0348b59a924",
+                      "size":  2770
                   },
                   {
                       "path":  "Tests/Contract/README.md",
@@ -2047,7 +2102,7 @@
                   },
                   {
                       "path":  "Tests/Unit/Application.Tests.ps1",
-                      "sha256":  "9e17a011d067ad41b488d93956696b1f8c2bbd9e3e806db355e583904e8e5a9b",
+                      "sha256":  "ca8a3fd24a4dbb40f118c882d1556b5cacaf38fd066b3de374ccd238613a6f34",
                       "size":  11187
                   },
                   {
@@ -2072,8 +2127,8 @@
                   },
                   {
                       "path":  "Tests/Unit/EndpointAction.Tests.ps1",
-                      "sha256":  "05beb286548ce68427587d6bf22116ce46f33fb699d6e637e8052ce028a473e8",
-                      "size":  149823
+                      "sha256":  "516de7840eb76367f10c8dc0dba18eb7e36c52b57b406499f0a5a872264dfd74",
+                      "size":  149861
                   },
                   {
                       "path":  "Tests/Unit/EndpointIdentity.Tests.ps1",
@@ -2082,7 +2137,7 @@
                   },
                   {
                       "path":  "Tests/Unit/EndpointOverview.Tests.ps1",
-                      "sha256":  "f9335cf372ff370c3fdc369306f881c1b3452f5d326a1b2040f9ffa80dba2577",
+                      "sha256":  "1f967fbf10dc6340e84d3447546e60e28a94048d3a75731415c4d0ba4fe4c6c8",
                       "size":  35898
                   },
                   {
@@ -2102,8 +2157,8 @@
                   },
                   {
                       "path":  "Tests/Unit/Gui.Tests.ps1",
-                      "sha256":  "a8fa878e6fd6b6d9a59663ec5f9e6ae477fd62fb44b579210ee4a7bf519186d7",
-                      "size":  49114
+                      "sha256":  "2ff3f8b6fae50fab2cee5521a73fd4106733f83a82ffdd6f0020a3a59dc182fa",
+                      "size":  49216
                   },
                   {
                       "path":  "Tests/Unit/GuiDRAGroupMove.Tests.ps1",
@@ -2112,17 +2167,17 @@
                   },
                   {
                       "path":  "Tests/Unit/GuiEndpoint.Tests.ps1",
-                      "sha256":  "17dff3ebd8c8cafe38500ffa622701f13fb08e025fc226fe24fc3347808903c8",
-                      "size":  38442
+                      "sha256":  "96b2a816e78844790794866878d0a849036a14e98775f2889a432222f37d3c3f",
+                      "size":  38484
                   },
                   {
                       "path":  "Tests/Unit/GuiOperationHistory.Tests.ps1",
-                      "sha256":  "b3f80f6f092c1a723d5e4d89074e699b77130dd1f5963d3a2e4eadc22353da08",
+                      "sha256":  "6b2e541ec28fec0f45f41b21e5a9fd670e23cf2b4e38e1046f1f04d8a87e3bc9",
                       "size":  52152
                   },
                   {
                       "path":  "Tests/Unit/GuiResponsiveWorkspace.Tests.ps1",
-                      "sha256":  "0a383d92ea5f61ed24215115c10437e8104eba69372e9cbc4e70c9f670b2a7ab",
+                      "sha256":  "0f3dbbcc665980d8cd6c79fcbb9ac817794e44beec0ac41f175980438d764395",
                       "size":  67743
                   },
                   {
@@ -2167,8 +2222,8 @@
                   },
                   {
                       "path":  "Tests/Unit/README.md",
-                      "sha256":  "18c262334fee520645b5c67c6ed9f3a270d71479595eb3e0bf2265a6a4503592",
-                      "size":  9718
+                      "sha256":  "0077786b28395e7c32c49bcefcc8c7ff9ba3fc4d2935a8f94c9af0685794d5d5",
+                      "size":  10247
                   },
                   {
                       "path":  "Tests/Unit/Results.Tests.ps1",
@@ -2179,6 +2234,11 @@
                       "path":  "Tests/Unit/SharedHelpers.Tests.ps1",
                       "sha256":  "dfba6f6a8e73d8de7cc37d07e6058f59f4b57e5c9c6bcff5d401a1e864addd69",
                       "size":  4002
+                  },
+                  {
+                      "path":  "Tests/Unit/StorageMap.Tests.ps1",
+                      "sha256":  "0b3bf52f0d563e150b8ff25f5e6e5fab444bb769feedf94119d4b856003d07a2",
+                      "size":  31515
                   },
                   {
                       "path":  "Tests/Unit/Support.Tests.ps1",

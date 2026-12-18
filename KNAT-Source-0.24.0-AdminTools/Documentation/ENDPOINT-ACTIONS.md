@@ -300,12 +300,22 @@ log.
 | `Remove-KNATUserProfile` | Runs the shipped `Tools\Remove-InactiveUserProfiles.ps1` (`-WhatIf` with `-Preview`) and reads its log back | PowerShell remoting |
 | `Invoke-KNATPackageDeployment` | Copies a PSAppDeployToolkit folder and runs it as SYSTEM through a temporary scheduled task | PowerShell remoting |
 | `Copy-KNATFileToComputer` | Copies a file into a folder on one or more computers and compares SHA-256 | PowerShell remoting |
+| `Get-KNATStorageMap` | Adds up file sizes per folder on one drive and returns the largest folders and files as a tree; reads folder listings only | PowerShell remoting |
 
 `Invoke-KNATRemoteSessionOperation` is the only code that opens a remoting session for these
 commands. Its operations are fixed script blocks (UninstallSoftware, InstallUpdatePackage,
-RunScript, CopyFile, RemoveUserProfiles, DeployPackage); values arrive as arguments. Staged files go to a new
+RunScript, CopyFile, RemoveUserProfiles, DeployPackage, ScanStorage); values arrive as arguments. Staged files go to a new
 `Windows\Temp\KNAT-<id>` folder on the target, which is removed afterwards. A script run on the
 target cannot reach network shares with your credentials (the second hop).
+
+ScanStorage stages nothing and changes nothing. It compiles one small class on the computer
+(`Add-Type`) that lists folders with the Windows calls FindFirstFileExW, FindNextFileW and
+FindClose, in steps of 0.4 seconds so that Cancel takes effect quickly; where compiling is not
+allowed it walks the folders in PowerShell instead (slower, `Method` says which). It skips
+junctions and folder links, counts cloud files that are not downloaded as zero, and returns
+only the largest folders and files (`-MaximumNodes`); folder and file names are never logged.
+[Unverified - check on NIPR]: whether `Add-Type` is allowed in a remoting session there, and
+how long a full drive takes.
 
 ## Rules for changing this code
 

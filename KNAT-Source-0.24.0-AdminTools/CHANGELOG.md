@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 94 commands, up from 73.
+tool), built in batches. The module exports 95 commands, up from 73.
 
 ### Added
 
@@ -44,6 +44,18 @@ tool), built in batches. The module exports 94 commands, up from 73.
   (Install, Uninstall, or Repair; NonInteractive), returns the exit code and the end of the
   toolkit log, and keeps the staged copy after a failure. Built from the operator's
   deployment script, without its credential prompt.
+
+- **Storage map** (Remote tools): **Scan drive** measures every folder on a drive of the
+  computer and opens a map of coloured blocks in its own window: one block per folder or
+  large file, a bigger block uses more space, and a folder's contents are drawn inside its
+  block. Pointing at a block shows its path, size, share of the used space and file count;
+  double-click a folder to look inside it, **Up one folder**, Backspace or the folder trail
+  to go back; right-click copies the path or opens the folder in File Explorer. The largest
+  top-level folders are also listed in the results. **Show last map** opens the map again.
+  `Get-KNATStorageMap` does the scan: it reads folder listings only (no file is opened,
+  nothing is changed), does not follow junctions or folder links, counts cloud files that
+  are not downloaded as zero, and returns what it has when it runs out of time. A whole
+  drive takes from seconds to a few minutes.
 
 - **Tanium setup in the app.** The Tanium tab is no longer parked: `Tanium.api.enabled` and
   `Tanium.api.allowTokenPersistence` now ship `true`. The tab starts with a three-step setup:
