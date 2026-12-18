@@ -387,13 +387,26 @@ Skipped, `Detail`):
 4. Connect to port N: a plain TCP connection made directly, to at most four addresses.
 5. Secure connection (TLS): a handshake on that connection with the normal Windows certificate
    validation (TLS 1.2 in Windows PowerShell 5.1, the Windows default in PowerShell 7). No client
-   certificate is presented, so no PIN prompt appears.
-6. What this means: one sentence about the first step that failed.
+   certificate is presented, so no PIN prompt appears. The step says when the server asked for a
+   client certificate (Windows asks KNAT a second time which certificate to present).
+6. Answer without an API key: one test request on that connection, `POST` to the Gateway path
+   with the body `{}`, no `session` header and no query. Only the first line of the answer is
+   read. Any HTTP answer, even 401 or 403, passes: requests from this PC get through. A closed
+   connection or no answer fails. Skipped when step 5 did not pass.
+7. KNAT's request: what the real request reported (the KNAT code and the scrubbed text from
+   Windows).
+8. What this means: one sentence about the first thing that went wrong. When steps 1 to 5 pass,
+   it separates four cases: the server asked for a client certificate and
+   `clientCertificateMode` is `None`; the server drops even the test request; the server
+   answers the test request but KNAT's request timed out; the server answers the test request
+   and KNAT's request failed in another way (the text from Windows is repeated here).
 
-Each step waits at most 8 seconds. The check sends nothing after the handshake: no HTTP request,
-no token, no query. It does not change or skip certificate validation. It is the only Tanium code
-besides the seam that opens a connection. [Unverified - check on NIPR]: the proxy answer for an
-account whose proxy comes from a PAC file.
+Each step waits at most 8 seconds. The check never uses the token and sends no query. It does not
+change or skip certificate validation, and sends nothing to a server whose certificate Windows
+does not trust. It is the only Tanium code besides the seam that opens a connection.
+[Unverified - check on NIPR]: the proxy answer for an account whose proxy comes from a PAC file;
+whether a Tanium Server that enforces CAC/PIV asks for the certificate during the handshake
+(detected in step 5) or only after the request arrives (seen in step 6).
 
 ### 5.4 Get-KNATTaniumEndpoint
 
@@ -1373,7 +1386,7 @@ Source\KNAT\Private\Tanium\
   Get-KNATTaniumSecurityProtocolUpdate.ps1  # pure TLS decision
   Invoke-KNATTaniumHttpRequest.ps1        # THE network seam
   ConvertFrom-KNATTaniumWebError.ps1      # pure exception normalizer
-  Test-KNATTaniumNetworkPath.ps1          # 0.24.0: DNS, proxy, port and TLS steps; sends no request
+  Test-KNATTaniumNetworkPath.ps1          # 0.24.0: DNS, proxy, port, TLS and a test request without a key
   Get-KNATTaniumQueryText.ps1             # constant documents
   Invoke-KNATTaniumGraphQL.ps1            # guard, body, seam, retry, parse, map
   ConvertTo-KNATTaniumError.ps1           # HTTP/transport/GraphQL -> KNAT code table

@@ -495,17 +495,34 @@ Describe 'KNAT Tanium Gateway foundation' {
 
         It 'stops at the name when Windows cannot find the server' {
             $rows = @(& $runCheck 'https://knat-no-such-server.invalid/plugin/products/gateway/graphql')
-            $rows.Count | Should Be 6
-            (@($rows | ForEach-Object { $_.Step }) -join ',') | Should BeExactly '1,2,3,4,5,6'
+            $rows.Count | Should Be 7
+            (@($rows | ForEach-Object { $_.Step }) -join ',') | Should BeExactly '1,2,3,4,5,6,7'
             $rows[0].PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.NetworkCheck'
             $rows[0].Detail | Should Match 'knat-no-such-server.invalid on port 443'
             $rows[1].Check | Should BeExactly 'Find the server name'
             $rows[1].Outcome | Should BeExactly 'Failed'
             $rows[3].Outcome | Should BeExactly 'Skipped'
             $rows[4].Outcome | Should BeExactly 'Skipped'
-            $rows[5].Check | Should BeExactly 'What this means'
-            $rows[5].Outcome | Should BeExactly 'Failed'
-            $rows[5].Detail | Should Match 'cannot find the server name'
+            $rows[5].Check | Should BeExactly 'Answer without an API key'
+            $rows[5].Outcome | Should BeExactly 'Skipped'
+            $rows[6].Check | Should BeExactly 'What this means'
+            $rows[6].Outcome | Should BeExactly 'Failed'
+            $rows[6].Detail | Should Match 'cannot find the server name'
+        }
+
+        It "adds what KNAT's request reported when the caller passes it on" {
+            $rows = @(& $script:Module {
+                    $settings = [pscustomobject]@{ GraphqlUri = 'https://knat-no-such-server.invalid/plugin/products/gateway/graphql'; ClientCertificateMode = 'None' }
+                    Test-KNATTaniumNetworkPath -Settings $settings -StepTimeoutSeconds 3 -FailureCode 'KNAT_TANIUM_UNREACHABLE' `
+                        -FailureDetail 'The remote name could not be resolved token-CANARY0123456789abcdef' -RequestTimeoutSeconds 60
+                })
+            $rows.Count | Should Be 8
+            $rows[6].Check | Should BeExactly "KNAT's request"
+            $rows[6].Outcome | Should BeExactly 'Failed'
+            $rows[6].Detail | Should Match 'Windows reported: The remote name could not be resolved'
+            $rows[6].Detail | Should Match '\(KNAT_TANIUM_UNREACHABLE\)$'
+            $rows[6].Detail.Contains('CANARY') | Should Be $false
+            $rows[7].Check | Should BeExactly 'What this means'
         }
 
         It 'reports a port that nothing listens on' {
@@ -518,7 +535,8 @@ Describe 'KNAT Tanium Gateway foundation' {
             $rows[3].Check | Should BeExactly ('Connect to port {0}' -f $port)
             $rows[3].Outcome | Should BeExactly 'Failed'
             $rows[4].Outcome | Should BeExactly 'Skipped'
-            $rows[5].Detail | Should Match ('port {0} does not answer' -f $port)
+            $rows[5].Outcome | Should BeExactly 'Skipped'
+            $rows[-1].Detail | Should Match ('port {0} does not answer' -f $port)
         }
 
         It 'reports a port that answers but does not speak TLS, and sends no request' {
@@ -531,8 +549,11 @@ Describe 'KNAT Tanium Gateway foundation' {
                 $rows[3].Outcome | Should BeExactly 'Passed'
                 $rows[4].Check | Should BeExactly 'Secure connection (TLS)'
                 $rows[4].Outcome | Should BeExactly 'Failed'
-                $rows[5].Outcome | Should BeExactly 'Failed'
-                $rows[5].Detail | Should Match 'will not set up a secure connection'
+                # No test request goes to a server that did not complete the handshake.
+                $rows[5].Check | Should BeExactly 'Answer without an API key'
+                $rows[5].Outcome | Should BeExactly 'Skipped'
+                $rows[-1].Outcome | Should BeExactly 'Failed'
+                $rows[-1].Detail | Should Match 'will not set up a secure connection'
                 # Whatever reached the listener is a TLS hello, never an HTTP request or a token.
                 $accept.Wait(2000) | Should Be $true
                 $server = $accept.Result
@@ -556,11 +577,19 @@ Describe 'KNAT Tanium Gateway foundation' {
             }
         }
 
-        It 'never changes certificate validation' {
+        It 'never changes certificate validation and never handles the key' {
             $text = [IO.File]::ReadAllText((Join-Path $sourceRoot 'Source\KNAT\Private\Tanium\Test-KNATTaniumNetworkPath.ps1'))
             $text.Contains('ValidationCallback') | Should Be $false
             $text.Contains('Invoke-WebRequest') | Should Be $false
             $text.Contains('ApiToken') | Should Be $false
+            # The test request has a fixed body and no session header.
+            $text.Contains('session') | Should Be $false
+            $text.Contains('SecureString') | Should Be $false
+            $text.Contains('Content-Length: 2`r`nConnection: close`r`n`r`n{{}}') | Should Be $true
+            # The only certificate callback answers "no client certificate"; the server
+            # certificate callback stays $null, so Windows validates it.
+            $text.Contains('-ArgumentList $client.GetStream(), $false, $null, $chooseNone') | Should Be $true
+            $text.Contains('return $null') | Should Be $true
         }
     }
 

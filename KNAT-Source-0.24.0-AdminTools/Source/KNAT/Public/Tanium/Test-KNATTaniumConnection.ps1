@@ -17,8 +17,9 @@ function Test-KNATTaniumConnection {
 
         With -Diagnose, a failure without an HTTP answer (unreachable, connection closed, proxy,
         timeout, TLS) is followed by a step-by-step check of the path to the server: name lookup,
-        web proxy, port and secure connection. The steps are in NetworkChecks. That check sends
-        no request and no token.
+        web proxy, port, secure connection, and one test request that carries no API key and no
+        query. The steps are in NetworkChecks, with what Windows reported for the failed request
+        and one sentence about the cause. That check never uses the token.
 
         When the token uses the default persona, a warning recommends a persona limited to
         submitting only query requests. KNAT cannot prove that a persona is read-only without
@@ -174,7 +175,8 @@ function Test-KNATTaniumConnection {
         )
         if ($Diagnose -and $noAnswerCodes -contains $code) {
             try {
-                $networkChecks = @(Test-KNATTaniumNetworkPath -Settings $settings)
+                $reported = if (-not [string]::IsNullOrWhiteSpace($errorDetail)) { $errorDetail } else { $errorMessage }
+                $networkChecks = @(Test-KNATTaniumNetworkPath -Settings $settings -FailureCode $code -FailureDetail $reported -RequestTimeoutSeconds $TimeoutSeconds)
             }
             catch {
                 $warnings.Add('The step-by-step connection check could not run: {0}' -f (Protect-KNATTaniumText -Text ([string]$_.Exception.Message)))

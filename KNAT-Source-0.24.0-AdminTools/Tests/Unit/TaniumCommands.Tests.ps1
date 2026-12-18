@@ -565,6 +565,10 @@ Describe 'KNAT Tanium commands' {
             @($result.NetworkChecks).Count | Should Be 2
             $result.NetworkChecks[1].Detail | Should BeExactly 'mock conclusion'
             Assert-MockCalled -ModuleName KNAT -CommandName Test-KNATTaniumNetworkPath -Times 1 -Exactly -Scope It
+            # The check is told what the request reported, so it can repeat it in the steps.
+            Assert-MockCalled -ModuleName KNAT -CommandName Test-KNATTaniumNetworkPath -Times 1 -Exactly -Scope It -ParameterFilter {
+                $FailureCode -eq 'KNAT_TANIUM_UNREACHABLE' -and -not [string]::IsNullOrWhiteSpace($FailureDetail) -and $RequestTimeoutSeconds -gt 0
+            }
         }
 
         It 'does not run the step-by-step check when the server answered or the test passed' {

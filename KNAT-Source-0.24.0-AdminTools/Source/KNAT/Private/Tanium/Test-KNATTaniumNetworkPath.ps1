@@ -10,19 +10,30 @@ function Test-KNATTaniumNetworkPath {
         3. Web proxy: whether Windows sends this address through a proxy for this account.
         4. Connect to the port: a plain TCP connection, made directly (not through the proxy).
         5. Secure connection: a TLS handshake on that connection, with the normal Windows
-           certificate validation. No client certificate is presented, so no PIN prompt appears.
-        6. What this means: one plain sentence about the first step that failed.
+           certificate validation. No client certificate is presented, so no PIN prompt appears;
+           the step says when the server asked for one (CAC/PIV).
+        6. Answer without an API key: one small test request on that connection, to the same
+           path, with no key and no query. Any HTTP answer, even a refusal, shows that requests
+           from this PC get through; a closed connection shows that they do not.
+        7. KNAT's request (only with -FailureCode): what the real request reported.
+        8. What this means: one plain sentence about the first thing that went wrong.
 
-        Nothing is sent after the handshake: no HTTP request, no API token, no query. The
-        connection is closed at once. Certificate validation is never changed or skipped; a
-        certificate that Windows does not trust fails step 5 and is reported.
+        The API key is never used here, and no query is sent. Certificate validation is never
+        changed or skipped; a certificate that Windows does not trust fails step 5, and then
+        nothing is sent at all.
 
         Returns one KNAT.Tanium.NetworkCheck per step: Step, Check, Outcome (Passed, Failed,
         Warning or Skipped) and Detail. Never throws for a network failure.
     .PARAMETER Settings
         The object from Get-KNATTaniumApiSettings. GraphqlUri gives the host and port.
     .PARAMETER StepTimeoutSeconds
-        The longest each of the lookup, connect and handshake steps may take.
+        The longest each of the lookup, connect, handshake and test-request steps may take.
+    .PARAMETER FailureCode
+        The KNAT_TANIUM_* code of the request that failed. Adds the "KNAT's request" step.
+    .PARAMETER FailureDetail
+        What Windows reported for that request (already scrubbed).
+    .PARAMETER RequestTimeoutSeconds
+        The timeout the failed request used, for the sentence about a timeout.
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -31,7 +42,18 @@ function Test-KNATTaniumNetworkPath {
         [object]$Settings,
 
         [ValidateRange(1, 60)]
-        [int]$StepTimeoutSeconds = 8
+        [int]$StepTimeoutSeconds = 8,
+
+        [AllowNull()]
+        [AllowEmptyString()]
+        [string]$FailureCode,
+
+        [AllowNull()]
+        [AllowEmptyString()]
+        [string]$FailureDetail,
+
+        [ValidateRange(0, 3600)]
+        [int]$RequestTimeoutSeconds = 0
     )
 
     $rows = New-Object System.Collections.Generic.List[object]
@@ -43,7 +65,7 @@ function Test-KNATTaniumNetworkPath {
             Step    = $rows.Count + 1
             Check   = $Check
             Outcome = $Outcome
-            Detail  = Protect-KNATTaniumText -Text $Detail -MaximumLength 600
+            Detail  = Protect-KNATTaniumText -Text $Detail -MaximumLength 900
         }
         $row.PSObject.TypeNames.Insert(0, 'KNAT.Tanium.NetworkCheck')
         $rows.Add($row)
@@ -135,6 +157,10 @@ function Test-KNATTaniumNetworkPath {
     $client = $null
     $connected = $false
     $handshake = 'Skipped'
+    $certificateAsked = $false
+    $probe = 'Skipped'
+    $probeAnswer = ''
+    $smartCardMode = ([string]$Settings.ClientCertificateMode -eq 'SmartCard')
     try {
         if (-not $nameFound) {
             & $addRow $portCheck 'Skipped' 'Not checked, because the server name was not found.'
@@ -185,7 +211,17 @@ function Test-KNATTaniumNetworkPath {
             try {
                 $client.ReceiveTimeout = $timeoutMs
                 $client.SendTimeout = $timeoutMs
-                $secureStream = New-Object System.Net.Security.SslStream -ArgumentList $client.GetStream(), $false
+                # Windows asks which client certificate to present once when the handshake
+                # starts, and a second time when the server requests one. The answer is always
+                # "none"; the second question is how KNAT learns that the server wants a CAC/PIV
+                # certificate. The server certificate is still validated by Windows ($null).
+                $selection = @{ Calls = 0 }
+                $chooseNone = [System.Net.Security.LocalCertificateSelectionCallback] {
+                    param($Source, $TargetHost, $LocalCertificates, $RemoteCertificate, $AcceptableIssuers)
+                    $selection.Calls = $selection.Calls + 1
+                    return $null
+                }.GetNewClosure()
+                $secureStream = New-Object System.Net.Security.SslStream -ArgumentList $client.GetStream(), $false, $null, $chooseNone
                 # Windows PowerShell 5.1 would offer TLS 1.0 here by default; KNAT requests use
                 # TLS 1.2. PowerShell 7 lets Windows choose.
                 $protocols = if ($PSVersionTable.PSEdition -eq 'Core') {
@@ -196,11 +232,64 @@ function Test-KNATTaniumNetworkPath {
                 }
                 $secureStream.AuthenticateAsClient($serverHost, $null, $protocols, $false)
                 $handshake = 'Passed'
+                $certificateAsked = ($selection.Calls -gt 1)
                 $certificateText = ''
                 if ($null -ne $secureStream.RemoteCertificate) {
                     $certificateText = ' The server certificate ({0}) is trusted and valid until {1}.' -f $secureStream.RemoteCertificate.Subject, $secureStream.RemoteCertificate.GetExpirationDateString()
                 }
-                & $addRow 'Secure connection (TLS)' 'Passed' ('The secure connection works ({0}).{1}' -f $secureStream.SslProtocol, $certificateText)
+                $askedText = if ($certificateAsked) { ' The server asked for a client certificate (CAC/PIV); this check presented none.' } else { '' }
+                & $addRow 'Secure connection (TLS)' 'Passed' ('The secure connection works ({0}).{1}{2}' -f $secureStream.SslProtocol, $certificateText, $askedText)
+
+                # Step 6: one test request with no API key and no query, to see whether the
+                # server answers requests from this PC at all. Only the first line is read.
+                $probeCheck = 'Answer without an API key'
+                try {
+                    $hostHeader = if ($serverHost.Contains(':')) { '[{0}]' -f $serverHost } else { $serverHost }
+                    if (-not $target.IsDefaultPort) { $hostHeader = '{0}:{1}' -f $hostHeader, $serverPort }
+                    $requestText = "POST {0} HTTP/1.1`r`nHost: {1}`r`nUser-Agent: KNAT-ConnectionCheck`r`nAccept: application/json`r`nContent-Type: application/json`r`nContent-Length: 2`r`nConnection: close`r`n`r`n{{}}" -f $target.AbsolutePath, $hostHeader
+                    $requestBytes = [System.Text.Encoding]::ASCII.GetBytes($requestText)
+                    $secureStream.Write($requestBytes, 0, $requestBytes.Length)
+                    $secureStream.Flush()
+                    $buffer = New-Object byte[] 512
+                    $received = New-Object System.Text.StringBuilder
+                    while ($received.Length -lt 512) {
+                        $count = $secureStream.Read($buffer, 0, $buffer.Length)
+                        if ($count -le 0) { break }
+                        $null = $received.Append([System.Text.Encoding]::ASCII.GetString($buffer, 0, $count))
+                        if ($received.ToString().IndexOf("`n") -ge 0) { break }
+                    }
+                    if ($selection.Calls -gt 1) { $certificateAsked = $true }
+                    $firstLine = (($received.ToString() -split "`n")[0]).Trim()
+                    if ($firstLine -match '^HTTP/\d(?:\.\d)?\s+(\d{3})\b\s*(.*)$') {
+                        $probe = 'Answered'
+                        $probeAnswer = ('HTTP {0} {1}' -f $Matches[1], $Matches[2]).Trim()
+                        $expected = if ($Matches[1] -in @('400', '401', '403', '405')) { ' A refusal is the expected answer without a key.' } else { '' }
+                        & $addRow $probeCheck 'Passed' ('The server answered a test request that carried no API key: {0}.{1} So requests from this PC reach the server and are answered.' -f $probeAnswer, $expected)
+                    }
+                    elseif ($received.Length -eq 0) {
+                        $probe = 'NoAnswer'
+                        & $addRow $probeCheck 'Failed' 'The server closed the connection without answering a test request (no API key was sent).'
+                    }
+                    else {
+                        $probe = 'NoAnswer'
+                        & $addRow $probeCheck 'Failed' 'The server answered a test request (no API key was sent) with something that is not HTTP, so this may not be a Tanium server.'
+                    }
+                }
+                catch {
+                    if ($selection.Calls -gt 1) { $certificateAsked = $true }
+                    $probe = 'NoAnswer'
+                    $probeChain = & $readChain $_
+                    $timedOut = $false
+                    foreach ($exception in $probeChain) {
+                        if ($exception -is [System.Net.Sockets.SocketException] -and [string]$exception.SocketErrorCode -eq 'TimedOut') { $timedOut = $true }
+                    }
+                    if ($timedOut) {
+                        & $addRow $probeCheck 'Failed' ('The server did not answer a test request (no API key was sent) within {0} seconds.' -f $StepTimeoutSeconds)
+                    }
+                    else {
+                        & $addRow $probeCheck 'Failed' ('The server closed the connection without answering a test request (no API key was sent): {0}' -f [string]$probeChain[$probeChain.Count - 1].Message)
+                    }
+                }
             }
             catch {
                 $chain = & $readChain $_
@@ -230,13 +319,39 @@ function Test-KNATTaniumNetworkPath {
                 if ($null -ne $secureStream) { $secureStream.Dispose() }
             }
         }
+        if ($handshake -ne 'Passed') {
+            & $addRow 'Answer without an API key' 'Skipped' 'Not checked, because the secure connection was not set up.'
+        }
     }
     finally {
         if ($null -ne $client) { $client.Close() }
     }
 
-    # Step 6: one sentence about the first thing that went wrong.
-    $certificateHint = if ([string]$Settings.ClientCertificateMode -eq 'SmartCard') {
+    # Step 7: what the real request reported, when the caller passed it on.
+    $requestProblem = ''
+    if (-not [string]::IsNullOrWhiteSpace($FailureCode)) {
+        $requestProblem = switch ($FailureCode) {
+            'KNAT_TANIUM_CONNECTION_CLOSED' { 'The connection was closed before an answer came back.' }
+            'KNAT_TANIUM_TIMEOUT' {
+                if ($RequestTimeoutSeconds -gt 0) { 'No answer came back within {0} seconds.' -f $RequestTimeoutSeconds } else { 'No answer came back in time.' }
+            }
+            'KNAT_TANIUM_TLS_HANDSHAKE' { 'The secure connection for the request could not be set up.' }
+            'KNAT_TANIUM_TLS_TRUST' { 'Windows did not trust the certificate of the server.' }
+            'KNAT_TANIUM_PROXY' { 'The web proxy stopped the request.' }
+            default { 'The request failed without an answer from the server.' }
+        }
+        if (-not [string]::IsNullOrWhiteSpace($FailureDetail)) {
+            $reported = $FailureDetail.Trim()
+            if ($reported.Length -gt 400) { $reported = $reported.Substring(0, 400) + '...' }
+            if ($reported -notmatch '[.!?]$') { $reported = $reported + '.' }
+            $requestProblem = '{0} Windows reported: {1}' -f $requestProblem, $reported
+        }
+        & $addRow "KNAT's request" 'Failed' ('{0} ({1})' -f $requestProblem, $FailureCode)
+    }
+
+    # Last step: one sentence about the first thing that went wrong.
+    $smartCardAdvice = 'In your KNAT settings file (knat.user.json in the KNAT Config folder), set Tanium.api.clientCertificateMode to "SmartCard", start KNAT again and select Test Connection.'
+    $certificateHint = if ($smartCardMode) {
         ' This check does not present your CAC/PIV certificate.'
     }
     else {
@@ -261,8 +376,25 @@ function Test-KNATTaniumNetworkPath {
     elseif ($handshake -ne 'Passed') {
         & $addRow 'What this means' 'Failed' ('The server answers on port {0} but will not set up a secure connection with this PC.{1} A device in front of the server may also be refusing this PC.' -f $serverPort, $certificateHint)
     }
+    elseif ($certificateAsked -and -not $smartCardMode) {
+        & $addRow 'What this means' 'Failed' ('The server asks for a CAC/PIV certificate, and KNAT is set to present none. That is the most likely reason the request gets no answer. {0}' -f $smartCardAdvice)
+    }
+    elseif ($probe -eq 'NoAnswer' -and $smartCardMode) {
+        $ownRequest = if ($requestProblem.Length -gt 0) { " KNAT's own request, which does present it, failed: {0}" -f $requestProblem } else { '' }
+        & $addRow 'What this means' 'Warning' ('The secure connection works. The test request was not answered, which is expected when the server requires your CAC/PIV certificate, because this check does not present it.{0}' -f $ownRequest)
+    }
+    elseif ($probe -eq 'NoAnswer') {
+        & $addRow 'What this means' 'Failed' ('The secure connection works, but the server, or a security device in front of it, drops the connection as soon as a request arrives, even one without a key. A server that requires a CAC/PIV certificate behaves like this. {0} If that changes nothing, ask the Tanium administrators whether this PC is allowed to call the Tanium API (Tanium Gateway) at this address.' -f $smartCardAdvice)
+    }
+    elseif ($FailureCode -eq 'KNAT_TANIUM_TIMEOUT') {
+        $waited = if ($RequestTimeoutSeconds -gt 0) { 'within {0} seconds' -f $RequestTimeoutSeconds } else { 'in time' }
+        & $addRow 'What this means' 'Warning' ("The server answers a simple request at once ({0}), but did not answer KNAT's request {1}. Tanium Gateway may be busy or stopped. Try again in a few minutes; if it happens again, ask the Tanium administrators whether the Tanium Gateway service is running." -f $probeAnswer, $waited)
+    }
+    elseif ($requestProblem.Length -gt 0) {
+        & $addRow 'What this means' 'Warning' ("The server answers a request that has no key ({0}), so the path from this PC is fine, but KNAT's own request failed. {1} Select Test Connection again; if it fails the same way, send this text to the person who supports KNAT." -f $probeAnswer, $requestProblem)
+    }
     else {
-        & $addRow 'What this means' 'Warning' 'The name, the port and the secure connection all work from this PC, so the path to the server is fine. The request itself was cut off. Select Test Connection again; if it fails the same way, give the text after "Windows reported" to the person who supports KNAT.'
+        & $addRow 'What this means' 'Passed' ('The name, the port and the secure connection all work from this PC, and the server answers a request that has no key ({0}).' -f $probeAnswer)
     }
 
     return $rows.ToArray()

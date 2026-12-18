@@ -77,10 +77,13 @@ tool), built in batches. The module exports 93 commands, up from 73.
   wrong server name); the messages name the port and say what to check. When **Test
   Connection** gets no answer at all, KNAT checks the path step by step and lists the steps in
   the results: the address, the name lookup, the web proxy Windows uses for this account, the
-  port, and the secure (TLS) connection, then one sentence on what to do. The check
-  (`Test-KNATTaniumConnection -Diagnose`, private `Test-KNATTaniumNetworkPath`) sends no
-  request and no API key, and never changes certificate validation. The result also carries
-  `ErrorDetail`, the scrubbed text Windows reported.
+  port, the secure (TLS) connection, whether the server answers a test request that carries no
+  API key, and what Windows reported for KNAT's own request, then one sentence on what to do.
+  The check says when the server asks for a CAC/PIV certificate that KNAT is not set to
+  present. The check (`Test-KNATTaniumConnection -Diagnose`, private
+  `Test-KNATTaniumNetworkPath`) never uses the API key, sends no query, and never changes
+  certificate validation. The result also carries `ErrorDetail`, the scrubbed text Windows
+  reported.
 
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's
