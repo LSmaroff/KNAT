@@ -103,7 +103,9 @@ What is new:
   Target box on the Endpoint tab. KNAT shows whether the computer answered, who is signed in
   (with the name and title from Active Directory), the operating system, the model, the uptime,
   and whether a restart is pending. `Get-KNATEndpointOverview` and `Get-KNATSignedInUser` do the
-  same from the command line.
+  same from the command line. When the computer does not answer and Tanium is set up, KNAT
+  asks Tanium instead and shows when Tanium last saw it, who used it last, and its IP address,
+  model and serial number.
 - **Action tiles.** Remote PowerShell, Restart / log off, Policy and client refresh, Software and
   updates, Inventory, Health checks, Processes and printing, and Services. Health checks are now
   a tile on the Endpoint page; there is no separate Health tab.

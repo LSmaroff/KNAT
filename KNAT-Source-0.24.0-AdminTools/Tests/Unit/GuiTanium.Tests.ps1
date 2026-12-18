@@ -418,6 +418,121 @@ Describe 'KNAT GUI Tanium workspace' {
             (@($rows[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should BeExactly 'Step,Check,Outcome,Detail'
         }
 
+        It 'summarizes what Tanium last knew about a computer that did not answer' {
+            $now = [datetimeoffset]'2026-12-18T12:00:00Z'
+            $summarize = {
+                param($Rows, $Now)
+                & $script:TaniumGuiModule { param($Rows, $Now) Get-KNATGuiTaniumEndpointSummary -Record $Rows -Now $Now -Separator ' / ' } $Rows $Now
+            }
+            $found = [pscustomobject]@{
+                Status = 'Found'; Name = 'PC1.example.test'; IPAddress = '10.0.0.5'; OperatingSystem = 'Windows 11 Enterprise'; Model = 'Model X'
+                SerialNumber = 'SN123'; LastSeen = $now.AddDays(-3).AddHours(-1); LastLoggedInUser = 'EXAMPLE\jdoe'; PrimaryUserEmail = 'jdoe@example.test'
+            }
+            $one = & $summarize @($found) $now
+            $one.State | Should BeExactly 'Found'
+            $one.UserText | Should Match '^Tanium last saw it 3 days ago \(\d{4}-\d\d-\d\d \d\d:\d\d\)\. Last user: EXAMPLE\\jdoe\.$'
+            $one.SystemText | Should BeExactly 'PC1.example.test / IP 10.0.0.5 / Windows 11 Enterprise / Model X / serial SN123'
+
+            # Ages, and the primary user when no last user is known.
+            $recent = [pscustomobject]@{ Status = 'Found'; Name = 'PC1'; LastSeen = $now.AddMinutes(-40); LastLoggedInUser = ''; PrimaryUserEmail = 'jdoe@example.test' }
+            (& $summarize @($recent) $now).UserText | Should Match '^Tanium last saw it 40 minutes ago .*Primary user: jdoe@example\.test\.$'
+            $recent.LastSeen = $now.AddHours(-5)
+            (& $summarize @($recent) $now).UserText | Should Match '5 hours ago'
+            $recent.LastSeen = $now.AddHours(-30)
+            (& $summarize @($recent) $now).UserText | Should Match '1 day ago'
+            $recent.LastSeen = $null
+            (& $summarize @($recent) $now).UserText | Should Match 'not when it last saw it'
+
+            # Several matches: the most recently seen is described, and the text says so.
+            $older = [pscustomobject]@{ Status = 'Found'; Name = 'PC1.old.example.test'; LastSeen = $now.AddDays(-90); LastLoggedInUser = 'old' }
+            $many = & $summarize @($older, $found) $now
+            $many.SystemText | Should Match '^PC1\.example\.test'
+            $many.UserText | Should Match '2 computers in Tanium match this name'
+
+            (& $summarize @([pscustomobject]@{ Status = 'NotFound'; Name = $null }) $now).State | Should BeExactly 'NotFound'
+            (& $summarize @([pscustomobject]@{ Status = 'NotFound'; Name = $null }) $now).UserText | Should Match 'no computer with this name'
+            $noAnswer = & $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_CONNECTION_CLOSED'; ErrorMessage = 'x' }) $now
+            $noAnswer.State | Should BeExactly 'Failed'
+            $noAnswer.UserText | Should Match 'did not answer.*Test Connection'
+            (& $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_TOKEN_REJECTED'; ErrorMessage = 'x' }) $now).UserText | Should Match 'rejected the API key'
+            (& $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_FORBIDDEN'; ErrorMessage = 'The persona does not allow this.' }) $now).UserText | Should Match 'could not be asked about this computer: The persona'
+            (& $summarize @() $now).State | Should BeExactly 'None'
+        }
+
+        It 'looks an unreachable computer up in Tanium only when Tanium is ready, and shows the answer' {
+            $harness = @(
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$testTaniumTokenTyped'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$queueEndpointTaniumLookup'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$applyEndpointTaniumLookup')
+            ) -join [Environment]::NewLine
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $separator = ' / '
+                $taniumApiEnabled = $true
+                $taniumSettings = [pscustomobject]@{ ServerUrl = '' }
+                $state = @{ TaniumSavedTokenState = 'None'; EndpointTaniumTarget = $null; ChainedAction = $null }
+                $controls = @{ TaniumApiTokenBox = New-Object Windows.Controls.PasswordBox }
+                $ui = @{
+                    EndpointStateText  = New-Object Windows.Controls.TextBlock
+                    EndpointUserText   = New-Object Windows.Controls.TextBlock
+                    EndpointSystemText = New-Object Windows.Controls.TextBlock
+                }
+                $startEndpointTaniumLookup = { 'started' }
+                $null = . ([scriptblock]::Create($HarnessText))
+                $seen = [ordered]@{}
+                # No address and no key: nothing is queued, and the page says where to set it up.
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.NotReady = ($null -eq $state.ChainedAction); $seen.NotReadyText = [string]$ui.EndpointUserText.Text
+                $taniumSettings.ServerUrl = 'https://tanium.example.test'
+                $state.TaniumSavedTokenState = 'Available'
+                # The local computer and IP addresses are never looked up.
+                foreach ($skipped in @('.', 'localhost', '10.0.0.5', '', 'bad name')) { & $queueEndpointTaniumLookup $skipped }
+                $seen.Skipped = ($null -eq $state.ChainedAction)
+                & $queueEndpointTaniumLookup ' PC1 '
+                $seen.Queued = ($null -ne $state.ChainedAction); $seen.Target = [string]$state.EndpointTaniumTarget
+                # A typed key is enough without a saved one.
+                $state.ChainedAction = $null; $state.TaniumSavedTokenState = 'None'
+                $controls.TaniumApiTokenBox.Password = 'token-synthetic-test-value'
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.QueuedTyped = ($null -ne $state.ChainedAction)
+                # With the Tanium tab parked nothing happens.
+                $state.ChainedAction = $null; $taniumApiEnabled = $false
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.Parked = ($null -eq $state.ChainedAction)
+
+                $record = [pscustomobject]@{ Status = 'Found'; Name = 'PC1.example.test'; IPAddress = '10.0.0.5'; LastSeen = [datetimeoffset]::Now.AddDays(-4); LastLoggedInUser = 'EXAMPLE\jdoe' }
+                $outcome = [pscustomobject]@{ Status = 'Completed'; RawResults = @($record) }
+                # Another computer was typed meanwhile: the answer is not shown.
+                $ui.EndpointStateText.Text = 'Not connected'; $ui.EndpointUserText.Text = 'before'
+                & $applyEndpointTaniumLookup $outcome @{ Target = 'PC1' }
+                $seen.Stale = [string]$ui.EndpointUserText.Text
+                $ui.EndpointStateText.Text = 'PC1 was not reached'
+                & $applyEndpointTaniumLookup $outcome @{ Target = 'PC1' }
+                $seen.User = [string]$ui.EndpointUserText.Text; $seen.System = [string]$ui.EndpointSystemText.Text
+                & $applyEndpointTaniumLookup ([pscustomobject]@{ Status = 'Failed'; RawResults = @() }) @{ Target = 'PC1' }
+                $seen.Failed = [string]$ui.EndpointUserText.Text
+                [pscustomobject]$seen
+            } $harness
+            $result.NotReady | Should Be $true
+            $result.NotReadyText | Should Match 'Set up the Tanium tab'
+            $result.Skipped | Should Be $true
+            $result.Queued | Should Be $true
+            $result.Target | Should BeExactly 'PC1'
+            $result.QueuedTyped | Should Be $true
+            $result.Parked | Should Be $true
+            $result.Stale | Should BeExactly 'before'
+            $result.User | Should Match '^Tanium last saw it 4 days ago .* Last user: EXAMPLE\\jdoe\.$'
+            $result.System | Should BeExactly 'PC1.example.test / IP 10.0.0.5'
+            $result.Failed | Should Match 'Tanium could not be asked; open the Tanium tab'
+            # Connect queues the lookup when the computer was not reached; the lookup asks for
+            # the last user and reads cached Tanium data only.
+            $coreText = $script:CoreAst.Extent.Text
+            $coreText.Contains('& $queueEndpointTaniumLookup $targetName') | Should Be $true
+            $coreText | Should Match 'Get-KNATTaniumEndpoint -ComputerName @\(\$lookupName\) -IncludePrimaryUser '
+            $coreText.Contains('$state.ChainedAction = $startEndpointTaniumLookup') | Should Be $true
+        }
+
         It 'shows the key expiry banner in the tone of its state and hides it without a date' {
             $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$showTaniumExpiry'
             $result = & $script:TaniumGuiModule {

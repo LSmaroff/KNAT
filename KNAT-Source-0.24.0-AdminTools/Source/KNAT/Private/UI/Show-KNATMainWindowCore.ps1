@@ -316,6 +316,7 @@ function Show-KNATMainWindowCore {
         TaniumProviderState = $null
         TaniumPendingWait = $null
         ChainedAction     = $null
+        EndpointTaniumTarget = $null
         EndpointOverview  = $null
         EndpointView      = 'Home'
         EndpointPendingRequest = $null
@@ -1833,9 +1834,12 @@ function Show-KNATMainWindowCore {
             $state.EndpointOverview = $null
             & $setEndpointState ('{0} was not reached' -f $targetName) 'Bad'
             $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network.'
+            $ui.EndpointUserText.ToolTip = $null
             $ui.EndpointSystemText.Text = ''
             $null = & $applySessions @()
             & $updateGauges
+            # Tanium may still know a computer that is off or off the network.
+            & $queueEndpointTaniumLookup $targetName
             return
         }
         $state.EndpointOverview = $overview
@@ -3258,6 +3262,71 @@ function Show-KNATMainWindowCore {
         }
         elseif ($taniumPayload.ContainsKey('TaniumNoAnswer') -and [bool]$taniumPayload['TaniumNoAnswer']) {
             $controls.TaniumConnectionStatusText.Text = 'The Tanium Server did not answer. Select Test Connection: it checks the path to the server step by step and says where it stops.'
+        }
+    }
+    # Endpoint page: a computer that Connect could not reach is looked up in Tanium, which keeps
+    # what it last knew about it (cached data; the computer itself is not asked anything). The
+    # lookup needs a saved server address and a usable key, and starts as the follow-up of
+    # Connect. Without them the Endpoint page only says where to set Tanium up.
+    $queueEndpointTaniumLookup = {
+        param([AllowNull()][string]$Target)
+        $state.EndpointTaniumTarget = $null
+        if (-not $taniumApiEnabled) { return }
+        $lookupName = ([string]$Target).Trim()
+        # A computer name only: the local aliases and IP addresses are not Tanium names.
+        if ($lookupName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$' -or $lookupName -match '^(localhost|[0-9.]+)$') { return }
+        $serverReady = -not [string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl)
+        $keyReady = ([string]$state.TaniumSavedTokenState -eq 'Available') -or [bool](& $testTaniumTokenTyped)
+        if (-not $serverReady -or -not $keyReady) {
+            $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network. Set up the Tanium tab to see what Tanium last knew about this computer.'
+            return
+        }
+        $state.EndpointTaniumTarget = $lookupName
+        $state.ChainedAction = $startEndpointTaniumLookup
+    }
+    $applyEndpointTaniumLookup = {
+        param($Outcome, $Context)
+        $lookupName = if ($null -ne $Context) { [string]$Context['Target'] } else { '' }
+        # The operator may have typed another computer or connected again meanwhile.
+        if ([string]$ui.EndpointStateText.Text -ne ('{0} was not reached' -f $lookupName)) { return }
+        $summary = $null
+        if ([string]$Outcome.Status -eq 'Completed') {
+            $summary = Get-KNATGuiTaniumEndpointSummary -Record @($Outcome.RawResults) -Separator $separator
+        }
+        if ($null -eq $summary -or [string]$summary.State -eq 'None') {
+            $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network. Tanium could not be asked; open the Tanium tab and select Test Connection.'
+            return
+        }
+        $ui.EndpointUserText.Text = [string]$summary.UserText
+        $ui.EndpointSystemText.Text = [string]$summary.SystemText
+        if ([string]$summary.State -eq 'Found') {
+            $ui.EndpointUserText.ToolTip = 'From Tanium, because the computer did not answer. Every field Tanium returned is in the results below.'
+        }
+    }
+    $startEndpointTaniumLookup = {
+        $lookupName = [string]$state.EndpointTaniumTarget
+        $state.EndpointTaniumTarget = $null
+        if ($lookupName.Length -eq 0) { return }
+        $ui.EndpointUserText.Text = 'The computer did not answer. Asking Tanium what it last knew about it...'
+        & $runAction 'Look Up In Tanium' {
+            $taniumWarnings = $null
+            try {
+                @(Get-KNATTaniumEndpoint -ComputerName @($lookupName) -IncludePrimaryUser -Configuration $Configuration -ApiToken $ApiToken `
+                        -ClientCertificate $ClientCertificate -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables @{ lookupName = $lookupName }) -Context @{ Target = $lookupName } -OnComplete {
+            param($Outcome, $Context)
+            & $applyTaniumOutcome $Outcome $Context
+            & $applyEndpointTaniumLookup $Outcome $Context
         }
     }
     $refreshTaniumTokenState = {

@@ -93,6 +93,14 @@ tool), built in batches. The module exports 94 commands, up from 73.
   when the server asks for a certificate. A search or lookup that gets no answer now points
   at **Test Connection** in the Tanium status line.
 
+- **Tanium details for a computer that does not answer.** When **Connect** on the Endpoint
+  page cannot reach a computer and Tanium is set up (a saved server address and a usable API
+  key), KNAT looks the name up in Tanium at once (`Get-KNATTaniumEndpoint -IncludePrimaryUser`,
+  cached Tanium data only). The line under the target then says when Tanium last saw the
+  computer and who used it last, with its full name, IP address, operating system, model and
+  serial number, and every field Tanium returned is in the results below. The local computer
+  and IP addresses are not looked up. Without Tanium set up, the line says where to set it up.
+
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's
   `Windows\Temp\KNAT-<id>` and removes them.

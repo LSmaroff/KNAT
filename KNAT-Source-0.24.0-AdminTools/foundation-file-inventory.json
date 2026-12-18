@@ -7,8 +7,8 @@
                   },
                   {
                       "path":  "CHANGELOG.md",
-                      "sha256":  "d9c5b49524acfd8488f465e6e2792b43c24bd2740229a9a89a87c7033b96d930",
-                      "size":  69049
+                      "sha256":  "1ad14371db1ff8a0aadab608c4598acadce91a04479d62b9bde2903202a27f8b",
+                      "size":  69708
                   },
                   {
                       "path":  "Documentation/DEVELOPMENT.md",
@@ -52,8 +52,8 @@
                   },
                   {
                       "path":  "README.md",
-                      "sha256":  "fb4fdeb0a947901697f4461f3322805b4d2dc092e49c2112d20df4952986423e",
-                      "size":  58797
+                      "sha256":  "c39a2b9e038d7ad975a9121e2b429c6d833b9b967d2ae139a1274fc7f2316164",
+                      "size":  58982
                   },
                   {
                       "path":  "Source/KNAT/Config/default.settings.json",
@@ -67,8 +67,8 @@
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psd1",
-                      "sha256":  "0961dc278dc08df39bdbc326cf429094da0c82aff6080e8ed6667ec3bf3b20bf",
-                      "size":  26786
+                      "sha256":  "ffbd65a7ee97949c7d02132db6bf74228055f806bd0fee7febba0bdd7a7e22f7",
+                      "size":  26845
                   },
                   {
                       "path":  "Source/KNAT/KNAT.psm1",
@@ -1441,6 +1441,11 @@
                       "size":  2911
                   },
                   {
+                      "path":  "Source/KNAT/Private/UI/Get-KNATGuiTaniumEndpointSummary.ps1",
+                      "sha256":  "fed4ec3aeee020ce8db1bfc277e6c872d8f3c881c4216498c0533c3b261cdf4b",
+                      "size":  6537
+                  },
+                  {
                       "path":  "Source/KNAT/Private/UI/Get-KNATGuiTaniumQuestionConfirmationText.ps1",
                       "sha256":  "03ed2dfea0dd2eb82d739adb94618af0a920923703a45dbb175c1aeebd4b76ef",
                       "size":  2120
@@ -1477,8 +1482,8 @@
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Show-KNATMainWindowCore.ps1",
-                      "sha256":  "139efade49ef258cf61214ca3f5c29cbe96925d0f7fc3e3775576c23e0ba9596",
-                      "size":  299427
+                      "sha256":  "65397143a198d48fef59ba8ccffdbb13eb969948f12304293c69dc25c7998eac",
+                      "size":  303820
                   },
                   {
                       "path":  "Source/KNAT/Private/UI/Split-KNATGuiDetailGroup.ps1",
@@ -1992,8 +1997,8 @@
                   },
                   {
                       "path":  "Source/KNAT/UI/README.md",
-                      "sha256":  "bcae1ba77a71166e5000fc3aa1ea4fac8739d4a2372b5bcaa7afe579d3be6e51",
-                      "size":  22982
+                      "sha256":  "09cb18513ec257c6c024c69e0fc9292489258c6e51bf841d97385306c6016ac4",
+                      "size":  23531
                   },
                   {
                       "path":  "Tests/Contract/README.md",
@@ -2122,8 +2127,8 @@
                   },
                   {
                       "path":  "Tests/Unit/GuiTanium.Tests.ps1",
-                      "sha256":  "86f9d1356e2d1d065c1fde03587f1a6581d64963dd6fee7d5080b098ea0e3fad",
-                      "size":  45004
+                      "sha256":  "1134613d298916b1c41c571c251ddc00eb8478f69e2b55ed1680fd0c44ac2e67",
+                      "size":  53669
                   },
                   {
                       "path":  "Tests/Unit/Health.Tests.ps1",

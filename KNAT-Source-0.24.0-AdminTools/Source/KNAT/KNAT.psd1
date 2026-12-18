@@ -385,6 +385,7 @@
         'Private\UI\Get-KNATGuiOperationProgress.ps1'
         'Private\UI\Get-KNATGuiOperationResult.ps1'
         'Private\UI\Get-KNATGuiResultNotice.ps1'
+        'Private\UI\Get-KNATGuiTaniumEndpointSummary.ps1'
         'Private\UI\Get-KNATGuiTaniumQuestionConfirmationText.ps1'
         'Private\UI\Invoke-KNATGuiActionWork.ps1'
         'Private\UI\New-KNATGuiActionWorker.ps1'
