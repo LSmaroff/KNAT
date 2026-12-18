@@ -123,7 +123,7 @@ bundle.
 | `maximumMembershipGroups` | `100` | Integer 1-500. Computer groups checked in one membership request. |
 | `busyRetryCount` | `1` | Integer 0-2. Retries after HTTP 503 (Gateway busy). No other error is retried. |
 | `busyRetryDelaySeconds` | `60` | Integer 10-120. Wait before each 503 retry. |
-| `clientCertificateMode` | `"None"` | `None` or `SmartCard` (present a CAC/PIV certificate from `Cert:\CurrentUser\My`). |
+| `clientCertificateMode` | `"None"` | `None` or `SmartCard` (present a CAC/PIV certificate from `Cert:\CurrentUser\My`). The Tanium tab's **This server needs my CAC/PIV certificate** and `Set-KNATTaniumClientCertificateMode` write this key to the user's settings. |
 | `clientCertificateThumbprint` | `""` | Empty, or 40 hexadecimal characters without spaces. Pins the SmartCard certificate. A value with mode `None` is ignored and reported as a warning. |
 | `allowTokenPersistence` | `true` | Boolean. Allows `Save-KNATTaniumApiToken` and the use of a saved token. |
 | `tokenExpiryWarningDays` | `2` | 0 through 30. KNAT warns this many days before the recorded expiry of the API token (`Set-KNATTaniumApiTokenExpiration`). |

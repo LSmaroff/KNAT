@@ -3095,6 +3095,11 @@
                                  Text="No API Tokens page, or no New API Token button? Your Tanium account needs the Token permission: ask your Tanium administrators. When a key expires or Tanium rejects it, create a new one the same way. To stop a key working, delete it on the API Tokens page."/>
                     </StackPanel>
                   </Border>
+                  <!-- Saved in the user's settings at once; the certificate picker below follows it. -->
+                  <CheckBox x:Name="TaniumSmartCardCheckBox" Content="This server needs my CAC/PIV certificate" IsEnabled="False"
+                            Margin="0,12,0,0" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Present my CAC or PIV certificate to the Tanium Server"
+                            ToolTip="Turn this on when the Tanium Server asks for your smart-card certificate (Test Connection says so). KNAT then presents it with each request, and Windows asks for your PIN. Saved in your KNAT settings on this PC."/>
                   <Grid x:Name="TaniumCertificatePanel" Margin="0,12,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>

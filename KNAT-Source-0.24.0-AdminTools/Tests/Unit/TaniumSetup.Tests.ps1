@@ -206,6 +206,61 @@ Describe 'KNAT 0.24.0 Tanium setup' {
         }
     }
 
+    Context 'CAC/PIV certificate setting in the user settings' {
+        BeforeEach {
+            $script:SetupUserPath = Join-Path -Path $TestDrive -ChildPath ('cac-' + [guid]::NewGuid().ToString('N') + '\knat.user.json')
+        }
+        It 'saves SmartCard and None, and the Tanium settings follow' {
+            $change = Set-KNATTaniumClientCertificateMode -Mode smartcard -UserConfigurationPath $script:SetupUserPath -Confirm:$false
+            $change.PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.ClientCertificateModeChange'
+            $change.ClientCertificateMode | Should BeExactly 'SmartCard'
+            $change.Saved | Should Be $true
+            $configuration = Get-KNATConfiguration -UserConfigurationPath $script:SetupUserPath -LastValidConfigurationPath ($script:SetupUserPath + '.last') -DoNotUpdateLastValid
+            $configuration.Source | Should Be 'UserOverride'
+            (Get-KNATTaniumProvider -Configuration $configuration -SecretRoot (Join-Path $TestDrive 'none')).ClientCertificateMode | Should BeExactly 'SmartCard'
+            (Set-KNATTaniumClientCertificateMode -Mode None -UserConfigurationPath $script:SetupUserPath -Confirm:$false).ClientCertificateMode | Should BeExactly 'None'
+            (ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:SetupUserPath))).Tanium.api.clientCertificateMode | Should BeExactly 'None'
+        }
+        It 'keeps every other setting in the file' {
+            $null = New-Item -ItemType Directory -Path (Split-Path $script:SetupUserPath -Parent)
+            [IO.File]::WriteAllText($script:SetupUserPath, '{"WindowsUpdate":{"installThrottle":3},"Tanium":{"api":{"pageSize":50,"serverUrl":"https://old.example.test"}}}')
+            $null = Set-KNATTaniumClientCertificateMode -Mode SmartCard -UserConfigurationPath $script:SetupUserPath -Confirm:$false
+            $saved = ConvertFrom-Json -InputObject ([IO.File]::ReadAllText($script:SetupUserPath))
+            $saved.WindowsUpdate.installThrottle | Should Be 3
+            $saved.Tanium.api.pageSize | Should Be 50
+            $saved.Tanium.api.serverUrl | Should BeExactly 'https://old.example.test'
+            $saved.Tanium.api.clientCertificateMode | Should BeExactly 'SmartCard'
+        }
+        It 'refuses another value, and writes nothing with -WhatIf' {
+            (Get-KNATSetupTestError { Set-KNATTaniumClientCertificateMode -Mode 'Always' -UserConfigurationPath $script:SetupUserPath -Confirm:$false }).FullyQualifiedErrorId | Should Match '^ParameterArgumentValidationError'
+            $null = Set-KNATTaniumClientCertificateMode -Mode SmartCard -UserConfigurationPath $script:SetupUserPath -WhatIf
+            Test-Path -LiteralPath $script:SetupUserPath | Should Be $false
+        }
+        It 'never overwrites a settings file it cannot read or would make invalid' {
+            $null = New-Item -ItemType Directory -Path (Split-Path $script:SetupUserPath -Parent)
+            [IO.File]::WriteAllText($script:SetupUserPath, '{ this is not json')
+            (Get-KNATSetupTestError { Set-KNATTaniumClientCertificateMode -Mode SmartCard -UserConfigurationPath $script:SetupUserPath -Confirm:$false }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_SETTINGS_UNREADABLE'
+            [IO.File]::ReadAllText($script:SetupUserPath) | Should BeExactly '{ this is not json'
+            [IO.File]::WriteAllText($script:SetupUserPath, '{"Tanium":{"api":{"pageSize":"many"}}}')
+            (Get-KNATSetupTestError { Set-KNATTaniumClientCertificateMode -Mode SmartCard -UserConfigurationPath $script:SetupUserPath -Confirm:$false }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_SETTINGS_INVALID'
+            [IO.File]::ReadAllText($script:SetupUserPath) | Should BeExactly '{"Tanium":{"api":{"pageSize":"many"}}}'
+        }
+        It 'has a switch on the Tanium tab that saves the setting and is read live' {
+            $core = [IO.File]::ReadAllText((Join-Path $script:SetupRoot 'Source\KNAT\Private\UI\Show-KNATMainWindowCore.ps1'))
+            $core.Contains('$controls.TaniumSmartCardCheckBox.Add_Click({') | Should Be $true
+            $core.Contains('Set-KNATTaniumClientCertificateMode @saveParameters') | Should Be $true
+            $core.Contains("`$effectiveConfiguration['Tanium']['api']['clientCertificateMode'] = [string]`$change.ClientCertificateMode") | Should Be $true
+            # The mode is read from the settings each time, never from a value fixed at startup.
+            $core.Contains('$taniumSmartCardMode') | Should Be $false
+            $core.Contains('if (-not (& $testTaniumSmartCard)) { return $null }') | Should Be $true
+            # The step-by-step check names the switch.
+            $check = [IO.File]::ReadAllText((Join-Path $script:SetupRoot 'Source\KNAT\Private\Tanium\Test-KNATTaniumNetworkPath.ps1'))
+            $check.Contains('turn on "This server needs my CAC/PIV certificate"') | Should Be $true
+            $markup = [IO.File]::ReadAllText((Join-Path $script:SetupRoot 'Source\KNAT\UI\MainWindow.xaml'))
+            $markup.Contains('x:Name="TaniumSmartCardCheckBox" Content="This server needs my CAC/PIV certificate"') | Should Be $true
+        }
+    }
+
     Context 'Tutorial and setup controls' {
         BeforeAll {
             [xml]$script:SetupXaml = [IO.File]::ReadAllText((Join-Path $script:SetupRoot 'Source\KNAT\UI\MainWindow.xaml'))
@@ -257,8 +312,8 @@ Describe 'KNAT 0.24.0 Tanium setup' {
                 $address.StartsWith('169.254.') | Should Be $false
             }
         }
-        It 'exports the three setup commands with help' {
-            foreach ($name in @('Set-KNATTaniumServerUrl', 'Set-KNATTaniumApiTokenExpiration', 'Get-KNATTaniumApiTokenExpiration')) {
+        It 'exports the four setup commands with help' {
+            foreach ($name in @('Set-KNATTaniumServerUrl', 'Set-KNATTaniumClientCertificateMode', 'Set-KNATTaniumApiTokenExpiration', 'Get-KNATTaniumApiTokenExpiration')) {
                 $command = Get-Command -Module KNAT -Name $name
                 $command | Should Not BeNullOrEmpty
                 (Get-Help $name).Synopsis | Should Not Match '^\s*$'

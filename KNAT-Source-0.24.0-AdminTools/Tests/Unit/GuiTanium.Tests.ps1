@@ -106,6 +106,8 @@ Describe 'KNAT GUI Tanium workspace' {
             try {
                 $window.FindName('TaniumApiTokenBox').GetType().FullName | Should Be 'System.Windows.Controls.PasswordBox'
                 $window.FindName('TaniumCertificatePanel').Visibility | Should Be ([Windows.Visibility]::Collapsed)
+                $window.FindName('TaniumSmartCardCheckBox').GetType().FullName | Should Be 'System.Windows.Controls.CheckBox'
+                $window.FindName('TaniumSmartCardCheckBox').IsChecked | Should Be $false
                 $window.FindName('TaniumRememberTokenCheckBox').Visibility | Should Be ([Windows.Visibility]::Collapsed)
                 $window.FindName('TaniumQuestionButton').IsEnabled | Should Be $false
                 $window.FindName('TaniumQuestionSensorComboBox').Items.Count | Should Be 0
@@ -286,7 +288,7 @@ Describe 'KNAT GUI Tanium workspace' {
             $questionLine = @($refreshText -split "`n" | Where-Object { $_.Contains('TaniumQuestionButton.IsEnabled') })
             $questionLine.Count | Should Be 1
             $questionLine[0] | Should Match '\$taniumLiveQuestionsEnabled'
-            $questionLine[0] | Should Not Match '\$taniumTokenPersistenceEnabled|\$taniumSmartCardMode'
+            $questionLine[0] | Should Not Match '\$taniumTokenPersistenceEnabled|\$testTaniumSmartCard'
         }
 
         It 'maps Ctrl+1 to Ctrl+9 to the tabs that are shown, in the palette and shortcut sheet too' {
@@ -465,9 +467,13 @@ Describe 'KNAT GUI Tanium workspace' {
                 $kept = $controls.TaniumApiTokenBox.SecurePassword.Length
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Completed'; Payload = @{ Warnings = @() } }) @{}
                 $keptAgain = $controls.TaniumApiTokenBox.SecurePassword.Length
+                # A request without an answer keeps the key and points at Test Connection.
+                & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; Payload = @{ TaniumNoAnswer = $true } }) @{}
+                $keptNoAnswer = $controls.TaniumApiTokenBox.SecurePassword.Length
+                $noAnswerStatus = [string]$controls.TaniumConnectionStatusText.Text
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; Payload = @{ TaniumTokenRejected = $true } }) @{}
                 [pscustomobject]@{
-                    Kept = $kept; KeptAgain = $keptAgain
+                    Kept = $kept; KeptAgain = $keptAgain; KeptNoAnswer = $keptNoAnswer; NoAnswerStatus = $noAnswerStatus
                     After = $controls.TaniumApiTokenBox.SecurePassword.Length
                     Status = [string]$controls.TaniumConnectionStatusText.Text
                     Help = [string]$controls.TaniumTokenHelpPanel.Visibility
@@ -475,6 +481,8 @@ Describe 'KNAT GUI Tanium workspace' {
             } $harness
             $result.Kept | Should Be 26
             $result.KeptAgain | Should Be 26
+            $result.KeptNoAnswer | Should Be 26
+            $result.NoAnswerStatus | Should Match 'did not answer\. Select Test Connection'
             $result.After | Should Be 0
             # A rejected key also opens the steps for getting a new one.
             $result.Help | Should Be 'Visible'

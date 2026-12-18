@@ -7,8 +7,9 @@
   operator's `Remove-InactiveUserProfiles.ps1`). They are not loaded into the module.
 - Tanium setup (0.24.0): the Tanium gates ship open and the operator saves the server address
   in the tab. `Set-KNATTaniumServerUrl` (in `Public\Configuration`, because Tanium files hold no
-  `$script:` state) is the only code that writes `knat.user.json`; it changes one key and
-  refuses a file it cannot read or would make invalid. The token's expiry is a date in
+  `$script:` state) and `Set-KNATTaniumClientCertificateMode` (the CAC/PIV switch) are the only
+  code that writes `knat.user.json`; each changes one key and refuses a file it cannot read or
+  would make invalid. The token's expiry is a date in
   `tanium-api-token.expiry.json` beside the saved token (never the token); Tanium does not
   report a caller's own expiry, so the operator types it.
 - Tanium search (0.24.0): `Find-KNATTaniumEndpoint` reuses the endpoint documents with one

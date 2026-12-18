@@ -397,7 +397,8 @@ Skipped, `Detail`):
    Windows).
 8. What this means: one sentence about the first thing that went wrong. When steps 1 to 5 pass,
    it separates four cases: the server asked for a client certificate and
-   `clientCertificateMode` is `None`; the server drops even the test request; the server
+   `clientCertificateMode` is `None` (the sentence names the switch on the Tanium tab and
+   `Set-KNATTaniumClientCertificateMode -Mode SmartCard`); the server drops even the test request; the server
    answers the test request but KNAT's request timed out; the server answers the test request
    and KNAT's request failed in another way (the text from Windows is repeated here).
 

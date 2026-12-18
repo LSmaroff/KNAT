@@ -117,7 +117,7 @@ function Show-KNATMainWindowCore {
         'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorPanel', 'TaniumSearchSensorTextBox',
         'TaniumSearchSensorComboBox', 'TaniumLoadSensorsButton',
         'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
-        'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+        'TaniumForgetTokenButton', 'TaniumSmartCardCheckBox', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
         'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
         'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
         'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',
@@ -245,7 +245,16 @@ function Show-KNATMainWindowCore {
     $taniumApiEnabled = ($taniumSettings.GateOpen -is [bool] -and $taniumSettings.GateOpen)
     $taniumLiveQuestionsEnabled = ($taniumApiEnabled -and $taniumSettings.LiveQuestionsAllowed -is [bool] -and $taniumSettings.LiveQuestionsAllowed)
     $taniumTokenPersistenceEnabled = ($taniumApiEnabled -and $taniumSettings.TokenPersistenceAllowed -is [bool] -and $taniumSettings.TokenPersistenceAllowed)
-    $taniumSmartCardMode = ($taniumApiEnabled -and [string]$taniumSettings.ClientCertificateMode -eq 'SmartCard')
+    # Read each time it is needed: the CAC/PIV switch on the Tanium tab changes the mode while
+    # the window is open. The certificate picker is shown only in SmartCard mode without a
+    # pinned thumbprint; with a pin, the commands always present the pinned certificate.
+    $testTaniumSmartCard = { ($taniumApiEnabled -and [string]$taniumSettings.ClientCertificateMode -eq 'SmartCard') }
+    $showTaniumCertificatePicker = {
+        $smartCardOn = [bool](& $testTaniumSmartCard)
+        $pickerShown = ($smartCardOn -and [string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint))
+        $controls.TaniumCertificatePanel.Visibility = if ($pickerShown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.TaniumSmartCardCheckBox.IsChecked = $smartCardOn
+    }
     $controls.TaniumWorkspaceTabItem.IsEnabled = $taniumApiEnabled
     $controls.TaniumWorkspaceTabItem.Header = if ($taniumApiEnabled) { 'Tanium' } else { 'Tanium (Parked)' }
     if ($taniumApiEnabled) {
@@ -253,10 +262,7 @@ function Show-KNATMainWindowCore {
         $controls.TaniumWorkspaceTabItem.Tag = $window.Resources['IconNodes']
         $controls.TaniumServerTextBox.Text = [string]$taniumSettings.ServerUrl
         $controls.TaniumRememberTokenCheckBox.Visibility = if ($taniumTokenPersistenceEnabled) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
-        # The certificate picker is shown only in SmartCard mode without a pinned thumbprint;
-        # with a pin, the commands always present the pinned certificate.
-        $taniumCertificatePickerShown = ($taniumSmartCardMode -and [string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint))
-        $controls.TaniumCertificatePanel.Visibility = if ($taniumCertificatePickerShown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        & $showTaniumCertificatePicker
     }
     # The live-question controls depend only on the live-question gate. The sensor list is the
     # configured allow-list and nothing else.
@@ -3212,6 +3218,8 @@ function Show-KNATMainWindowCore {
         }
     }
     $getTaniumCertificate = {
+        # Without SmartCard mode no certificate is ever passed on.
+        if (-not (& $testTaniumSmartCard)) { return $null }
         $selectedCertificate = $controls.TaniumCertificateComboBox.SelectedItem
         if ($null -ne $selectedCertificate -and $selectedCertificate.Tag -is [Security.Cryptography.X509Certificates.X509Certificate2]) {
             return $selectedCertificate.Tag
@@ -3238,7 +3246,8 @@ function Show-KNATMainWindowCore {
         if ($null -ne $payloadProperty -and $payloadProperty.Value -is [hashtable]) { return $payloadProperty.Value }
         return @{}
     }
-    # OnComplete for every Tanium network action: a rejected token is cleared from the box.
+    # OnComplete for every Tanium network action: a rejected token is cleared from the box, and
+    # a request that got no answer points at Test Connection, which lists where it stops.
     $applyTaniumOutcome = {
         param($Outcome, $Context)
         $taniumPayload = & $getTaniumPayload $Outcome
@@ -3246,6 +3255,9 @@ function Show-KNATMainWindowCore {
             $controls.TaniumApiTokenBox.Clear()
             $controls.TaniumConnectionStatusText.Text = 'Tanium rejected the API key, so KNAT cleared the key box. The key may have expired or been deleted, or this PC is not in its trusted IP addresses. Create a new key in the Tanium Console (steps below), then enter it here.'
             & $setTaniumHelpShown $true
+        }
+        elseif ($taniumPayload.ContainsKey('TaniumNoAnswer') -and [bool]$taniumPayload['TaniumNoAnswer']) {
+            $controls.TaniumConnectionStatusText.Text = 'The Tanium Server did not answer. Select Test Connection: it checks the path to the server step by step and says where it stops.'
         }
     }
     $refreshTaniumTokenState = {
@@ -3303,7 +3315,7 @@ function Show-KNATMainWindowCore {
             'Unreadable' { 'The key saved on this PC cannot be read; forget it and enter it again.' }
             default { 'Paste your API key, say when it expires, and select Test Connection.' }
         }))
-        if ($taniumSmartCardMode) {
+        if (& $testTaniumSmartCard) {
             if ([string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint)) {
                 $setupParts.Add('Windows asks for the smart-card PIN when the server requests the client certificate.')
             }
@@ -3323,7 +3335,8 @@ function Show-KNATMainWindowCore {
             $taniumReadButton.IsEnabled = ($idle -and $taniumServerReady)
         }
         $controls.TaniumSaveServerButton.IsEnabled = ($idle -and $taniumApiEnabled)
-        $controls.TaniumFindCertificatesButton.IsEnabled = ($idle -and $taniumSmartCardMode)
+        $controls.TaniumFindCertificatesButton.IsEnabled = ($idle -and [bool](& $testTaniumSmartCard))
+        $controls.TaniumSmartCardCheckBox.IsEnabled = ($idle -and $taniumApiEnabled)
         $controls.TaniumQuestionButton.IsEnabled = ($idle -and $taniumServerReady -and $taniumLiveQuestionsEnabled -and $controls.TaniumQuestionSensorComboBox.Items.Count -gt 0)
         $savedTokenPresent = ([string]$state.TaniumSavedTokenState -ne 'None')
         $controls.TaniumForgetTokenButton.Visibility = if ($taniumApiEnabled -and ($taniumTokenPersistenceEnabled -or $savedTokenPresent)) {
@@ -3355,8 +3368,10 @@ function Show-KNATMainWindowCore {
             $eligibleCount++
             $certificateName = $certificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
             $certificateItem = New-Object Windows.Controls.ComboBoxItem
-            $certificateItem.Content = '{0}{1}expires {2}{1}{3}' -f $certificateName, $separator,
-                $certificate.NotAfter.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture), $certificate.Thumbprint.Substring(0, 8)
+            # The issuer tells the certificates of one smart card apart (ID, PIV, e-mail).
+            $issuerName = $certificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $true)
+            $certificateItem.Content = '{0}{1}{4}{1}expires {2}{1}{3}' -f $certificateName, $separator,
+                $certificate.NotAfter.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture), $certificate.Thumbprint.Substring(0, 8), $issuerName
             $certificateItem.ToolTip = 'Subject: {0}{3}Issuer: {1}{3}Thumbprint: {2}' -f $certificate.Subject, $certificate.Issuer, $certificate.Thumbprint, [Environment]::NewLine
             $certificateItem.Tag = $certificate
             $null = $certificateCombo.Items.Add($certificateItem)
@@ -3364,7 +3379,7 @@ function Show-KNATMainWindowCore {
         $certificateCombo.SelectedIndex = if ($eligibleCount -eq 1) { 1 } else { 0 }
         return $eligibleCount
     }
-    if ($taniumSmartCardMode) {
+    if (& $testTaniumSmartCard) {
         $null = & $fillTaniumCertificates @()
     }
     & $refreshTaniumTokenState
@@ -3425,6 +3440,57 @@ function Show-KNATMainWindowCore {
         & $writeStatus $savedMessage -Tone Ok -Lead 'Save Tanium Server Address'
     })
 
+    # The CAC/PIV switch writes the user's settings file only, like the server address, and the
+    # running window uses the new value at once. Nothing is sent to Tanium and no certificate
+    # is read until the next request. A change that cannot be saved puts the box back.
+    $controls.TaniumSmartCardCheckBox.Add_Click({
+        $wantedMode = if ([bool]$controls.TaniumSmartCardCheckBox.IsChecked) { 'SmartCard' } else { 'None' }
+        if ($state.ActionRunning) {
+            & $showTaniumCertificatePicker
+            return
+        }
+        $change = & $prepareInput 'Save Tanium Certificate Setting' {
+            try {
+                $saveParameters = @{ Mode = $wantedMode; Confirm = $false }
+                $userPathProperty = $Configuration.PSObject.Properties['UserConfigurationPath']
+                if ($null -ne $userPathProperty -and -not [string]::IsNullOrWhiteSpace([string]$userPathProperty.Value)) {
+                    $saveParameters.UserConfigurationPath = [string]$userPathProperty.Value
+                }
+                Set-KNATTaniumClientCertificateMode @saveParameters
+            }
+            catch {
+                & $failInput $controls.TaniumSmartCardCheckBox ([string]$_.Exception.Message)
+            }
+        }
+        if ($null -eq $change) {
+            & $showTaniumCertificatePicker
+            return
+        }
+        $effectiveConfiguration['Tanium']['api']['clientCertificateMode'] = [string]$change.ClientCertificateMode
+        $taniumSettings.ClientCertificateMode = [string]$change.ClientCertificateMode
+        # A certificate chosen earlier is dropped; the picker starts again at "Automatic".
+        $controls.TaniumCertificateComboBox.Items.Clear()
+        if (& $testTaniumSmartCard) {
+            $null = & $fillTaniumCertificates @()
+        }
+        & $showTaniumCertificatePicker
+        & $showTaniumSetupStatus
+        & $refreshTaniumControls
+        $savedMessage = if (& $testTaniumSmartCard) {
+            'KNAT now presents your CAC/PIV certificate to the Tanium Server; Windows asks for the PIN. Select Test Connection.'
+        }
+        else {
+            'KNAT no longer presents a certificate to the Tanium Server.'
+        }
+        & $addHistory -Action 'Save Tanium Certificate Setting' -Status 'Completed' -RecordCount 0 -Message $savedMessage
+        & $writeStatus $savedMessage -Tone Ok -Lead 'Save Tanium Certificate Setting'
+        # A smart card usually holds several certificates, so the picker is filled at once
+        # (Find Certificates reads the certificate store only; no PIN is asked for).
+        if ((& $testTaniumSmartCard) -and $controls.TaniumCertificatePanel.Visibility -eq [Windows.Visibility]::Visible) {
+            $controls.TaniumFindCertificatesButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+    })
+
     # Saving runs only after a successful Test Connection with "Remember on this PC" checked, as
     # the action queued by that test's OnComplete. It writes the local DPAPI file only.
     $startTaniumTokenSave = {
@@ -3474,6 +3540,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3523,7 +3590,7 @@ function Show-KNATMainWindowCore {
                 'One eligible client certificate was found and selected.'
             }
             else {
-                '{0} eligible client certificates were found. Choose the one to present to the Tanium Server.' -f $eligibleCount
+                '{0} eligible client certificates were found. Choose the one to present to the Tanium Server: the certificate you pick when the Tanium Console opens in a browser.' -f $eligibleCount
             }
         }
     })
@@ -3574,6 +3641,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3694,6 +3762,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3719,6 +3788,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3756,6 +3826,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3783,6 +3854,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3813,6 +3885,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3837,6 +3910,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3906,6 +3980,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {

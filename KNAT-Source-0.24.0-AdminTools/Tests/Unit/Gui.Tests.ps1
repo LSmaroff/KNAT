@@ -94,7 +94,7 @@ Describe 'KNAT WPF GUI workspace' {
             'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorPanel', 'TaniumSearchSensorTextBox',
             'TaniumSearchSensorComboBox', 'TaniumLoadSensorsButton',
             'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
-            'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+            'TaniumForgetTokenButton', 'TaniumSmartCardCheckBox', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
             'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
             'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
             'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',

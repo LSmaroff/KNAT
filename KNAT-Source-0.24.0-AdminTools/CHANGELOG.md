@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 93 commands, up from 73.
+tool), built in batches. The module exports 94 commands, up from 73.
 
 ### Added
 
@@ -84,6 +84,14 @@ tool), built in batches. The module exports 93 commands, up from 73.
   `Test-KNATTaniumNetworkPath`) never uses the API key, sends no query, and never changes
   certificate validation. The result also carries `ErrorDetail`, the scrubbed text Windows
   reported.
+
+- **CAC/PIV switch on the Tanium tab.** **This server needs my CAC/PIV certificate** saves
+  `Tanium.api.clientCertificateMode` (`SmartCard` or `None`) to the user's settings with the
+  new `Set-KNATTaniumClientCertificateMode`, and the window uses it at once: the certificate
+  picker appears, and the next request presents the certificate (Windows asks for the PIN).
+  It was a settings-file edit and a restart before. The step-by-step check names the switch
+  when the server asks for a certificate. A search or lookup that gets no answer now points
+  at **Test Connection** in the Tanium status line.
 
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's

@@ -167,7 +167,7 @@ Describe 'KNAT 0.24.0 module loading' {
         $env:KNAT_MODULE_LOAD = 'PerFile'
         $perFile = @((Import-Module $moduleManifest -Force -PassThru).ExportedFunctions.Keys | Sort-Object)
         $env:KNAT_MODULE_LOAD = $null
-        $combined.Count | Should Be 93
+        $combined.Count | Should Be 94
         ($combined -join ',') | Should BeExactly ($perFile -join ',')
         $moduleRoot = Join-Path $sourceRoot 'Source\KNAT'
         foreach ($file in @(Get-ChildItem -LiteralPath (Join-Path $moduleRoot 'Private'), (Join-Path $moduleRoot 'Public') -Filter '*.ps1' -File -Recurse)) {

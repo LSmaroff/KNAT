@@ -350,7 +350,7 @@ function Test-KNATTaniumNetworkPath {
     }
 
     # Last step: one sentence about the first thing that went wrong.
-    $smartCardAdvice = 'In your KNAT settings file (knat.user.json in the KNAT Config folder), set Tanium.api.clientCertificateMode to "SmartCard", start KNAT again and select Test Connection.'
+    $smartCardAdvice = 'On the Tanium tab, turn on "This server needs my CAC/PIV certificate" and select Test Connection again (from PowerShell: Set-KNATTaniumClientCertificateMode -Mode SmartCard).'
     $certificateHint = if ($smartCardMode) {
         ' This check does not present your CAC/PIV certificate.'
     }

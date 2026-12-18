@@ -1295,7 +1295,7 @@ try {
         'DRASummaryTextBox', 'DRAParametersTextBox', 'DRARequestRootTextBox', 'DRACreateButton',
         'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerText', 'TaniumApiTokenBox',
         'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
-        'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+        'TaniumForgetTokenButton', 'TaniumSmartCardCheckBox', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
         'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
         'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
         'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',

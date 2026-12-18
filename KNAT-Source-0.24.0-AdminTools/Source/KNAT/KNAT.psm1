@@ -145,6 +145,7 @@ $script:KNATPublicFunctions = @(
     'Get-KNATTaniumApiTokenExpiration'
     'Set-KNATTaniumApiTokenExpiration'
     'Set-KNATTaniumServerUrl'
+    'Set-KNATTaniumClientCertificateMode'
     'Find-KNATTaniumEndpoint'
     'Get-KNATTaniumSensor'
 )

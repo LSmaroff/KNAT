@@ -41,7 +41,8 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
   When **Test Connection** cannot reach the server, the results list each step KNAT checked
   (name, proxy, port, secure connection, a test request without a key, and what Windows
   reported for KNAT's own request) and what to do next, including when the server asks for a
-  CAC/PIV certificate.
+  CAC/PIV certificate. **This server needs my CAC/PIV certificate** turns that certificate on
+  from the tab.
 - **Results**: one result shows as grouped cards in columns, several show key columns in a
   compact table with the cards of the selected row under it; sizes in GB, readable dates, Yes/No.
 - **Speed**: faster module load, and no blur or shadows without graphics acceleration.

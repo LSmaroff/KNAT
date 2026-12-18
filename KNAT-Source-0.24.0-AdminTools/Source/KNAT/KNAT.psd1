@@ -100,6 +100,7 @@
         'Get-KNATTaniumApiTokenExpiration'
         'Set-KNATTaniumApiTokenExpiration'
         'Set-KNATTaniumServerUrl'
+        'Set-KNATTaniumClientCertificateMode'
         'Find-KNATTaniumEndpoint'
         'Get-KNATTaniumSensor'
     )
@@ -402,6 +403,7 @@
         'Public\Application\Get-KNATVersion.ps1'
         'Public\Application\Start-KNAT.ps1'
         'Public\Configuration\Get-KNATConfiguration.ps1'
+        'Public\Configuration\Set-KNATTaniumClientCertificateMode.ps1'
         'Public\Configuration\Set-KNATTaniumServerUrl.ps1'
         'Public\Configuration\Test-KNATConfiguration.ps1'
         'Public\DRA\Get-KNATDRAObject.ps1'
