@@ -84,6 +84,7 @@ function Test-KNATConfigurationData {
                 @('Tanium.api.maximumMembershipGroups', $taniumApi['maximumMembershipGroups'], 1, 500),
                 @('Tanium.api.busyRetryCount', $taniumApi['busyRetryCount'], 0, 2),
                 @('Tanium.api.busyRetryDelaySeconds', $taniumApi['busyRetryDelaySeconds'], 10, 120),
+                @('Tanium.api.tokenExpiryWarningDays', $taniumApi['tokenExpiryWarningDays'], 0, 30),
                 @('Tanium.api.liveQuestion.maximumTargets', $taniumLiveQuestion['maximumTargets'], 1, 25),
                 @('Tanium.api.liveQuestion.stableWaitSeconds', $taniumLiveQuestion['stableWaitSeconds'], 1, 120),
                 @('Tanium.api.liveQuestion.maximumWaitSeconds', $taniumLiveQuestion['maximumWaitSeconds'], 10, 600),

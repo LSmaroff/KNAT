@@ -53,9 +53,10 @@ function Show-KNATMainWindowCore {
         'EndpointKbInstallSelectedButton', 'EndpointKbInstallFileButton', 'EndpointScriptFolderTextBox',
         'EndpointScriptBrowseButton', 'EndpointScriptListButton', 'EndpointScriptComboBox', 'EndpointScriptRunOnComboBox',
         'EndpointScriptRunButton', 'EndpointCopyDestinationTextBox', 'EndpointCopyFileButton',
-        'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox',
+        'RsatStatusButton', 'RsatInstallButton', 'ResultAllColumnsCheckBox', 'ResultDetailsCheckBox',
         'EndpointPackagePathTextBox', 'EndpointPackageBrowseButton', 'EndpointPackageTypeComboBox', 'EndpointPackageDeployButton',
         'EndpointProfileDaysTextBox', 'EndpointProfilePreviewButton', 'EndpointProfileRemoveButton',
+        'EndpointStorageDriveTextBox', 'EndpointStorageScanButton', 'EndpointStorageShowButton',
         'EndpointRestartButton', 'EndpointShutdownButton', 'EndpointSessionComboBox',
         'EndpointSessionsRefreshButton', 'EndpointLogOffButton',
         'EndpointGroupPolicyButton', 'EndpointCcmMachinePolicyButton', 'EndpointCcmHardwareInventoryButton',
@@ -111,16 +112,20 @@ function Show-KNATMainWindowCore {
         'DRAGroupMoveReasonTextBox', 'DRAGroupMoveConfirmationTextBox',
         'DRAGroupMoveWhatIfButton', 'DRAGroupMoveExecuteButton',
         'DRAGroupMoveOperationIdTextBox', 'DRAGroupMoveRefreshOperationButton',
-        'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerText', 'TaniumApiTokenBox',
+        'TaniumWorkspaceTabItem', 'TaniumConnectionStatusText', 'TaniumServerTextBox', 'TaniumSaveServerButton', 'TaniumApiTokenBox',
+        'TaniumKeyExpiryTextBox', 'TaniumTokenExpiryBanner', 'TaniumTokenExpiryText', 'TaniumTokenHelpButton', 'TaniumTokenHelpPanel',
+        'TaniumHelpAddressTextBox', 'TaniumCopyAddressButton', 'TaniumSearchFieldComboBox', 'TaniumSearchMatchComboBox',
+        'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorPanel', 'TaniumSearchSensorTextBox',
+        'TaniumSearchSensorComboBox', 'TaniumLoadSensorsButton',
         'TaniumTestConnectionButton', 'TaniumTokenHintText', 'TaniumRememberTokenCheckBox',
-        'TaniumForgetTokenButton', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
+        'TaniumForgetTokenButton', 'TaniumSmartCardCheckBox', 'TaniumCertificatePanel', 'TaniumCertificateComboBox',
         'TaniumFindCertificatesButton', 'TaniumComputerNameTextBox', 'TaniumEndpointButton',
         'TaniumIncludePrimaryUserCheckBox', 'TaniumApplicationFilterTextBox',
         'TaniumInstalledApplicationsButton', 'TaniumGroupNameTextBox', 'TaniumGroupNameMatchComboBox',
         'TaniumGroupsButton', 'TaniumGroupMembershipButton', 'TaniumQuestionHintText',
         'TaniumQuestionTargetsTextBox', 'TaniumQuestionSensorComboBox', 'TaniumQuestionButton',
         'ResultViewTabControl', 'ResultDataGrid', 'OutputTextBox', 'HistoryDataGrid',
-        'ResultDetailPanel', 'ResultDetailList', 'ResultDetailTitleText', 'ResultTableColumn', 'ResultDetailColumn',
+        'ResultDetailPanel', 'ResultDetailList', 'ResultDetailTitleText', 'ResultTableRow', 'ResultDetailRow',
         'ExportButton', 'ClearButton', 'StatusText',
         'ResultSplitter', 'ResultSummaryText', 'ActionProgressBar', 'CancelActionButton'
     )
@@ -142,7 +147,7 @@ function Show-KNATMainWindowCore {
         'EndpointHomeView', 'EndpointQuickFixView', 'EndpointPowerView', 'EndpointPolicyView', 'EndpointSoftwareView', 'EndpointInventoryView',
         'EndpointHealthView', 'EndpointServiceView', 'EndpointProcessView', 'EndpointToolsView',
         'ResultEmptyTitleText', 'ResultEmptyDetailText', 'ResultEmptyTips', 'ResultCopyValueMenuItem',
-        'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
+        'ResultCopyRowMenuItem', 'ResultCopyRowsMenuItem', 'ResultOpenEndpointMenuItem', 'ResultExportMenuItem', 'ToastHost', 'ToastText', 'ToastValueText',
         'CommandPaletteOverlay', 'CommandPaletteScrim', 'CommandPaletteTextBox', 'CommandPaletteListBox', 'CommandPaletteEmptyText',
         'ShortcutSheetOverlay', 'ShortcutSheetScrim', 'ShortcutSheetCloseButton', 'ShortcutTabTitleText',
         'ShortcutEverywhereItemsControl', 'ShortcutTabItemsControl', 'ShortcutResultsItemsControl'
@@ -241,19 +246,24 @@ function Show-KNATMainWindowCore {
     $taniumApiEnabled = ($taniumSettings.GateOpen -is [bool] -and $taniumSettings.GateOpen)
     $taniumLiveQuestionsEnabled = ($taniumApiEnabled -and $taniumSettings.LiveQuestionsAllowed -is [bool] -and $taniumSettings.LiveQuestionsAllowed)
     $taniumTokenPersistenceEnabled = ($taniumApiEnabled -and $taniumSettings.TokenPersistenceAllowed -is [bool] -and $taniumSettings.TokenPersistenceAllowed)
-    $taniumSmartCardMode = ($taniumApiEnabled -and [string]$taniumSettings.ClientCertificateMode -eq 'SmartCard')
+    # Read each time it is needed: the CAC/PIV switch on the Tanium tab changes the mode while
+    # the window is open. The certificate picker is shown only in SmartCard mode without a
+    # pinned thumbprint; with a pin, the commands always present the pinned certificate.
+    $testTaniumSmartCard = { ($taniumApiEnabled -and [string]$taniumSettings.ClientCertificateMode -eq 'SmartCard') }
+    $showTaniumCertificatePicker = {
+        $smartCardOn = [bool](& $testTaniumSmartCard)
+        $pickerShown = ($smartCardOn -and [string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint))
+        $controls.TaniumCertificatePanel.Visibility = if ($pickerShown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.TaniumSmartCardCheckBox.IsChecked = $smartCardOn
+    }
     $controls.TaniumWorkspaceTabItem.IsEnabled = $taniumApiEnabled
     $controls.TaniumWorkspaceTabItem.Header = if ($taniumApiEnabled) { 'Tanium' } else { 'Tanium (Parked)' }
     if ($taniumApiEnabled) {
         # The pause icon marks the parked tab only.
         $controls.TaniumWorkspaceTabItem.Tag = $window.Resources['IconNodes']
-        $controls.TaniumServerText.Text = if ([string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl)) { 'Not configured (Tanium.api.serverUrl)' } else { [string]$taniumSettings.ServerUrl }
-        $controls.TaniumServerText.ToolTip = $controls.TaniumServerText.Text
+        $controls.TaniumServerTextBox.Text = [string]$taniumSettings.ServerUrl
         $controls.TaniumRememberTokenCheckBox.Visibility = if ($taniumTokenPersistenceEnabled) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
-        # The certificate picker is shown only in SmartCard mode without a pinned thumbprint;
-        # with a pin, the commands always present the pinned certificate.
-        $taniumCertificatePickerShown = ($taniumSmartCardMode -and [string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint))
-        $controls.TaniumCertificatePanel.Visibility = if ($taniumCertificatePickerShown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        & $showTaniumCertificatePicker
     }
     # The live-question controls depend only on the live-question gate. The sensor list is the
     # configured allow-list and nothing else.
@@ -307,6 +317,7 @@ function Show-KNATMainWindowCore {
         TaniumProviderState = $null
         TaniumPendingWait = $null
         ChainedAction     = $null
+        EndpointTaniumTarget = $null
         EndpointOverview  = $null
         EndpointView      = 'Home'
         EndpointPendingRequest = $null
@@ -315,6 +326,8 @@ function Show-KNATMainWindowCore {
         ElevationPromptShown = $false
         LastDisplayRows   = @()
         ResultKeyColumns  = $null
+        ResultDetailGroups = @()
+        ResultDetailColumnCount = 0
         LastStatusColumn  = $null
         OperationRows     = @()
         History           = (New-Object 'System.Collections.Generic.List[object]')
@@ -331,6 +344,8 @@ function Show-KNATMainWindowCore {
         InvalidMarks      = @{}
         RecentTargets     = (New-Object 'System.Collections.Generic.List[object]')
         RecentMenuTarget  = $null
+        StorageMap        = $null
+        StorageMapWindow  = $null
         BusyTab           = $null
         OpenOverlay       = $null
         OverlayReturnFocus = $null
@@ -491,28 +506,48 @@ function Show-KNATMainWindowCore {
             $ui.ResultEmptyTips.Visibility = [Windows.Visibility]::Collapsed
         }
     }
-    # 0.24.0 results layout. One row: only the details list, at full width. Several rows: the
-    # key columns (or every column with "All columns") and the details of the selected row.
+    # 0.24.0 results layout (property sheet). The fields of one row are grouped into cards and
+    # the cards are laid out in columns. One row: only the cards, at full height. Several rows:
+    # the key columns (or every column with "All columns"), and under the table the cards of the
+    # selected row, unless "Details" is cleared.
+    $layoutResultDetails = {
+        # About 300 px for each column; a narrow pane keeps one column.
+        $width = [double]$controls.ResultDetailPanel.ActualWidth
+        $columnCount = if ($width -le 0) { 3 } else { [int][Math]::Max(1, [Math]::Min(6, [Math]::Floor($width / 300))) }
+        $groups = @($state.ResultDetailGroups)
+        $state.ResultDetailColumnCount = $columnCount
+        if ($groups.Count -eq 0) {
+            $controls.ResultDetailList.ItemsSource = $null
+            return
+        }
+        $controls.ResultDetailList.ItemsSource = @(Split-KNATGuiDetailGroup -Group $groups -ColumnCount $columnCount)
+    }
     $showResultDetails = {
         param([AllowNull()][object]$Row)
         if ($null -eq $Row -or $null -eq $Row.PSObject -or $Row -isnot [pscustomobject]) {
+            $state.ResultDetailGroups = @()
             $controls.ResultDetailList.ItemsSource = $null
             $controls.ResultDetailTitleText.Text = 'Details'
             return
         }
-        $items = New-Object 'System.Collections.Generic.List[object]'
-        foreach ($property in @($Row.PSObject.Properties)) {
-            $text = if ($null -eq $property.Value) { '' } else { [string]$property.Value }
-            if ([string]::IsNullOrWhiteSpace($text)) { continue }
-            $items.Add([pscustomobject]@{ Label = (ConvertTo-KNATGuiFriendlyLabel -Name $property.Name); Value = $text })
-        }
-        $controls.ResultDetailList.ItemsSource = $items.ToArray()
+        $state.ResultDetailGroups = @(Get-KNATGuiDetailGroup -Row $Row)
+        & $layoutResultDetails
         $title = 'Details'
         foreach ($titleName in @('DisplayName', 'Name', 'ComputerName', 'Title', 'UserName', 'Action')) {
             $titleProperty = $Row.PSObject.Properties[$titleName]
             if ($null -ne $titleProperty -and -not [string]::IsNullOrWhiteSpace([string]$titleProperty.Value)) { $title = [string]$titleProperty.Value; break }
         }
         $controls.ResultDetailTitleText.Text = $title
+    }
+    # Under a table the cards take at most 40% of the height of the results area.
+    $sizeResultDetails = {
+        if ($controls.ResultDataGrid.Visibility -ne [Windows.Visibility]::Visible) {
+            $controls.ResultDetailPanel.MaxHeight = [double]::PositiveInfinity
+            return
+        }
+        $area = $controls.ResultDetailPanel.Parent
+        $height = if ($null -ne $area) { [double]$area.ActualHeight } else { 0 }
+        $controls.ResultDetailPanel.MaxHeight = if ($height -gt 0) { [Math]::Max(96, [Math]::Floor($height * 0.4)) } else { 200 }
     }
     $bindResultRows = {
         $rows = @($state.LastDisplayRows)
@@ -535,36 +570,75 @@ function Show-KNATMainWindowCore {
             $resultView.GroupDescriptions.Add((New-Object Windows.Data.PropertyGroupDescription ([string]$state.LastStatusColumn)))
             $controls.ResultDataGrid.ItemsSource = $resultView
         }
+        $star = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+        # "Details" only matters under a table; one result is always shown as cards.
+        $controls.ResultDetailsCheckBox.Visibility = if ($rows.Count -gt 1) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.ResultAllColumnsCheckBox.Visibility = $controls.ResultDetailsCheckBox.Visibility
         if ($rows.Count -eq 0) {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
             $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 0
+            $controls.ResultTableRow.Height = $star
+            $controls.ResultDetailRow.Height = [Windows.GridLength]::Auto
             & $showResultDetails $null
         }
         elseif ($rows.Count -eq 1) {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Collapsed
             $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
             $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 0
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 0
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
+            $controls.ResultDetailTitleText.Visibility = [Windows.Visibility]::Visible
+            $controls.ResultTableRow.Height = New-Object Windows.GridLength 0
+            $controls.ResultDetailRow.Height = $star
             & $showResultDetails $rows[0]
         }
         else {
             $controls.ResultDataGrid.Visibility = [Windows.Visibility]::Visible
-            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
-            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 10, 0, 0, 0
-            $controls.ResultTableColumn.Width = New-Object Windows.GridLength 1, ([Windows.GridUnitType]::Star)
-            $controls.ResultDetailColumn.Width = New-Object Windows.GridLength 380
+            $controls.ResultDetailPanel.Margin = New-Object Windows.Thickness 0, 8, 0, 0
+            # The selected row already names the cards, so the title line is left out to save a row.
+            $controls.ResultDetailTitleText.Visibility = [Windows.Visibility]::Collapsed
+            $controls.ResultTableRow.Height = $star
+            $controls.ResultDetailRow.Height = [Windows.GridLength]::Auto
             $controls.ResultDataGrid.SelectedIndex = 0
-            & $showResultDetails $controls.ResultDataGrid.SelectedItem
+            if ([bool]$controls.ResultDetailsCheckBox.IsChecked) {
+                $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+                & $showResultDetails $controls.ResultDataGrid.SelectedItem
+            }
+            else {
+                $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
+                & $showResultDetails $null
+            }
         }
+        & $sizeResultDetails
     }
     $controls.ResultDataGrid.Add_SelectionChanged({
         if ($controls.ResultDataGrid.Visibility -ne [Windows.Visibility]::Visible) { return }
+        if ($controls.ResultDetailPanel.Visibility -ne [Windows.Visibility]::Visible) { return }
         & $showResultDetails $controls.ResultDataGrid.SelectedItem
     })
     $controls.ResultAllColumnsCheckBox.Add_Click({ & $bindResultRows })
+    $controls.ResultDetailsCheckBox.Add_Click({
+        $selectedIndex = $controls.ResultDataGrid.SelectedIndex
+        if (@($state.LastDisplayRows).Count -le 1) { return }
+        if ([bool]$controls.ResultDetailsCheckBox.IsChecked) {
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Visible
+            if ($selectedIndex -lt 0) { $controls.ResultDataGrid.SelectedIndex = 0 }
+            & $showResultDetails $controls.ResultDataGrid.SelectedItem
+        }
+        else {
+            $controls.ResultDetailPanel.Visibility = [Windows.Visibility]::Collapsed
+            & $showResultDetails $null
+        }
+        & $sizeResultDetails
+    })
+    # A wider or narrower pane changes the number of card columns; a taller one, the room for the cards.
+    $controls.ResultDetailPanel.Add_SizeChanged({
+        if (-not $args[1].WidthChanged) { return }
+        $width = [double]$controls.ResultDetailPanel.ActualWidth
+        $columnCount = [int][Math]::Max(1, [Math]::Min(6, [Math]::Floor($width / 300)))
+        if ($columnCount -ne [int]$state.ResultDetailColumnCount) { & $layoutResultDetails }
+    })
+    $controls.ResultDetailPanel.Parent.Add_SizeChanged({
+        if ($args[1].HeightChanged) { & $sizeResultDetails }
+    })
     $resetEmptyState = {
         $ui.ResultEmptyTitleText.Text = 'Run an action to see results here'
         $ui.ResultEmptyDetailText.Text = 'Table and JSON show the latest run. Session History lists every action in this session.'
@@ -1243,6 +1317,7 @@ function Show-KNATMainWindowCore {
         $controls.EndpointKbSearchButton, $controls.EndpointScriptBrowseButton, $controls.EndpointScriptListButton,
         $controls.RsatStatusButton, $controls.RsatInstallButton,
         $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
+        $controls.EndpointStorageScanButton,
         $controls.EndpointPackageBrowseButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
         $controls.EndpointEventViewerButton, $controls.EndpointServicesConsoleButton, $controls.EndpointAdminShareButton,
@@ -1276,6 +1351,7 @@ function Show-KNATMainWindowCore {
         $controls.OperationsRefreshButton, $controls.OperationsDetailButton,
         $controls.OperationsProgressButton, $controls.OperationsProgressHistoryButton,
         $controls.OperationsResultsButton,
+        $controls.TaniumSaveServerButton, $controls.TaniumSearchButton, $controls.TaniumLoadSensorsButton,
         $controls.TaniumTestConnectionButton, $controls.TaniumForgetTokenButton,
         $controls.TaniumFindCertificatesButton, $controls.TaniumEndpointButton,
         $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton,
@@ -1536,6 +1612,7 @@ function Show-KNATMainWindowCore {
 
     $adminOnlyControls = @(
         $controls.EndpointPackageDeployButton, $controls.EndpointProfilePreviewButton, $controls.EndpointProfileRemoveButton,
+        $controls.EndpointStorageScanButton,
         $controls.EndpointUninstallButton, $controls.EndpointKbInstallSelectedButton, $controls.EndpointKbInstallFileButton,
         $controls.EndpointScriptRunButton, $controls.EndpointCopyFileButton,
         $controls.EndpointToolsTileButton, $controls.EndpointRdpButton, $controls.EndpointCompMgmtButton,
@@ -1762,9 +1839,12 @@ function Show-KNATMainWindowCore {
             $state.EndpointOverview = $null
             & $setEndpointState ('{0} was not reached' -f $targetName) 'Bad'
             $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network.'
+            $ui.EndpointUserText.ToolTip = $null
             $ui.EndpointSystemText.Text = ''
             $null = & $applySessions @()
             & $updateGauges
+            # Tanium may still know a computer that is off or off the network.
+            & $queueEndpointTaniumLookup $targetName
             return
         }
         $state.EndpointOverview = $overview
@@ -2341,6 +2421,61 @@ function Show-KNATMainWindowCore {
     }
     $controls.EndpointProfilePreviewButton.Add_Click({ & $runProfileCleanup })
     $controls.EndpointProfileRemoveButton.Add_Click({ & $runProfileCleanup -Live })
+
+    # Storage map: the scan runs on the computer (read-only); the map opens in its own window,
+    # which stays open beside this one. A new scan replaces the open map.
+    $storageMapXamlPath = Join-Path -Path (Split-Path -Path $XamlPath -Parent) -ChildPath 'StorageMapWindow.xaml'
+    $showStorageMap = {
+        if ($null -eq $state.StorageMap) { return }
+        try {
+            if ($null -ne $state.StorageMapWindow) {
+                try { $state.StorageMapWindow.Close() } catch { $null = $_ }
+                $state.StorageMapWindow = $null
+            }
+            $state.StorageMapWindow = Show-KNATGuiStorageMapWindow -Map $state.StorageMap -XamlPath $storageMapXamlPath -Owner $window
+        }
+        catch {
+            & $writeStatus ('The storage map could not be shown: {0} The largest folders are in the results.' -f $_.Exception.Message) -Tone Warn -Lead 'Storage map'
+        }
+    }
+    $controls.EndpointStorageScanButton.Add_Click({
+        if ($state.ActionRunning -or -not $state.AdminAvailable) { return }
+        $request = & $prepareInput 'Storage map' {
+            $target = & $getTarget
+            $driveText = ([string]$controls.EndpointStorageDriveTextBox.Text).Trim()
+            if ($driveText -notmatch '^[A-Za-z]:?\\?$') { & $failInput $controls.EndpointStorageDriveTextBox 'Enter a drive letter, such as C.' }
+            [pscustomobject]@{ Target = $target; Drive = $driveText.Substring(0, 1).ToUpperInvariant() }
+        }
+        if ($null -eq $request) { return }
+        & $rememberTarget $request.Target
+        & $runAction ('Scan drive {0}:' -f $request.Drive) {
+            $map = Get-KNATStorageMap -ComputerName $request.Target -Drive $request.Drive -Configuration $Configuration
+            $ActionPayload['StorageMap'] = $map
+            # The results list what is at the top of the drive, largest first.
+            $used = [double]$map.UsedBytes
+            @($map.Nodes | Where-Object { $_.ParentId -eq 0 } | Sort-Object -Property SizeBytes -Descending | ForEach-Object {
+                    [pscustomobject]@{
+                        ComputerName     = $map.ComputerName
+                        Path             = $_.Path
+                        Kind             = $_.Kind
+                        SizeBytes        = $_.SizeBytes
+                        UsedSpacePercent = $(if ($used -gt 0) { [math]::Round(100.0 * $_.SizeBytes / $used, 1) } else { $null })
+                        FileCount        = $_.FileCount
+                    }
+                })
+        } -Variables @{ request = $request; Configuration = $Configuration } -OnComplete {
+            param($Outcome, $Context)
+            $map = $null
+            if ($null -ne $Outcome.Payload -and $Outcome.Payload.ContainsKey('StorageMap')) { $map = $Outcome.Payload['StorageMap'] }
+            if ($null -eq $map) { return }
+            $state.StorageMap = $map
+            $controls.EndpointStorageShowButton.IsEnabled = $true
+            $tone = if ([bool]$map.Truncated) { 'Warn' } else { 'Ok' }
+            & $writeStatus ([string]$map.Message) -Tone $tone -Lead ('Drive {0}' -f [string]$map.Drive)
+            & $showStorageMap
+        }
+    })
+    $controls.EndpointStorageShowButton.Add_Click({ & $showStorageMap })
 
     # Relaunch elevated: offered on an admin account that is not elevated. The new process is
     # started through the same launcher; this window closes only when it started.
@@ -3131,7 +3266,7 @@ function Show-KNATMainWindowCore {
         try {
             if ($typedToken.Length -eq 0) {
                 if ([string]$state.TaniumSavedTokenState -ne 'Available') {
-                    & $failInput $controls.TaniumApiTokenBox 'Enter the Tanium API token.'
+                    & $failInput $controls.TaniumApiTokenBox 'Paste your Tanium API key. Select "How to get an API key" for the steps.'
                 }
                 return
             }
@@ -3147,6 +3282,8 @@ function Show-KNATMainWindowCore {
         }
     }
     $getTaniumCertificate = {
+        # Without SmartCard mode no certificate is ever passed on.
+        if (-not (& $testTaniumSmartCard)) { return $null }
         $selectedCertificate = $controls.TaniumCertificateComboBox.SelectedItem
         if ($null -ne $selectedCertificate -and $selectedCertificate.Tag -is [Security.Cryptography.X509Certificates.X509Certificate2]) {
             return $selectedCertificate.Tag
@@ -3173,13 +3310,83 @@ function Show-KNATMainWindowCore {
         if ($null -ne $payloadProperty -and $payloadProperty.Value -is [hashtable]) { return $payloadProperty.Value }
         return @{}
     }
-    # OnComplete for every Tanium network action: a rejected token is cleared from the box.
+    # OnComplete for every Tanium network action: a rejected token is cleared from the box, and
+    # a request that got no answer points at Test Connection, which lists where it stops.
     $applyTaniumOutcome = {
         param($Outcome, $Context)
         $taniumPayload = & $getTaniumPayload $Outcome
         if ($taniumPayload.ContainsKey('TaniumTokenRejected') -and [bool]$taniumPayload['TaniumTokenRejected']) {
             $controls.TaniumApiTokenBox.Clear()
-            $controls.TaniumConnectionStatusText.Text = 'Tanium rejected the API token, so KNAT cleared the token box. Create or rotate the token in the Tanium Console, then enter it again.'
+            $controls.TaniumConnectionStatusText.Text = 'Tanium rejected the API key, so KNAT cleared the key box. The key may have expired or been deleted, or this PC is not in its trusted IP addresses. Create a new key in the Tanium Console (steps below), then enter it here.'
+            & $setTaniumHelpShown $true
+        }
+        elseif ($taniumPayload.ContainsKey('TaniumNoAnswer') -and [bool]$taniumPayload['TaniumNoAnswer']) {
+            $controls.TaniumConnectionStatusText.Text = 'The Tanium Server did not answer. Select Test Connection: it checks the path to the server step by step and says where it stops.'
+        }
+    }
+    # Endpoint page: a computer that Connect could not reach is looked up in Tanium, which keeps
+    # what it last knew about it (cached data; the computer itself is not asked anything). The
+    # lookup needs a saved server address and a usable key, and starts as the follow-up of
+    # Connect. Without them the Endpoint page only says where to set Tanium up.
+    $queueEndpointTaniumLookup = {
+        param([AllowNull()][string]$Target)
+        $state.EndpointTaniumTarget = $null
+        if (-not $taniumApiEnabled) { return }
+        $lookupName = ([string]$Target).Trim()
+        # A computer name only: the local aliases and IP addresses are not Tanium names.
+        if ($lookupName -notmatch '^[A-Za-z0-9][A-Za-z0-9._-]{0,254}$' -or $lookupName -match '^(localhost|[0-9.]+)$') { return }
+        $serverReady = -not [string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl)
+        $keyReady = ([string]$state.TaniumSavedTokenState -eq 'Available') -or [bool](& $testTaniumTokenTyped)
+        if (-not $serverReady -or -not $keyReady) {
+            $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network. Set up the Tanium tab to see what Tanium last knew about this computer.'
+            return
+        }
+        $state.EndpointTaniumTarget = $lookupName
+        $state.ChainedAction = $startEndpointTaniumLookup
+    }
+    $applyEndpointTaniumLookup = {
+        param($Outcome, $Context)
+        $lookupName = if ($null -ne $Context) { [string]$Context['Target'] } else { '' }
+        # The operator may have typed another computer or connected again meanwhile.
+        if ([string]$ui.EndpointStateText.Text -ne ('{0} was not reached' -f $lookupName)) { return }
+        $summary = $null
+        if ([string]$Outcome.Status -eq 'Completed') {
+            $summary = Get-KNATGuiTaniumEndpointSummary -Record @($Outcome.RawResults) -Separator $separator
+        }
+        if ($null -eq $summary -or [string]$summary.State -eq 'None') {
+            $ui.EndpointUserText.Text = 'Check the name and that the computer is on the network. Tanium could not be asked; open the Tanium tab and select Test Connection.'
+            return
+        }
+        $ui.EndpointUserText.Text = [string]$summary.UserText
+        $ui.EndpointSystemText.Text = [string]$summary.SystemText
+        if ([string]$summary.State -eq 'Found') {
+            $ui.EndpointUserText.ToolTip = 'From Tanium, because the computer did not answer. Every field Tanium returned is in the results below.'
+        }
+    }
+    $startEndpointTaniumLookup = {
+        $lookupName = [string]$state.EndpointTaniumTarget
+        $state.EndpointTaniumTarget = $null
+        if ($lookupName.Length -eq 0) { return }
+        $ui.EndpointUserText.Text = 'The computer did not answer. Asking Tanium what it last knew about it...'
+        & $runAction 'Look Up In Tanium' {
+            $taniumWarnings = $null
+            try {
+                @(Get-KNATTaniumEndpoint -ComputerName @($lookupName) -IncludePrimaryUser -Configuration $Configuration -ApiToken $ApiToken `
+                        -ClientCertificate $ClientCertificate -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables @{ lookupName = $lookupName }) -Context @{ Target = $lookupName } -OnComplete {
+            param($Outcome, $Context)
+            & $applyTaniumOutcome $Outcome $Context
+            & $applyEndpointTaniumLookup $Outcome $Context
         }
     }
     $refreshTaniumTokenState = {
@@ -3193,24 +3400,51 @@ function Show-KNATMainWindowCore {
             $state.TaniumSavedTokenState = 'Unreadable'
         }
     }
+    # The tutorial panel and its button text.
+    $setTaniumHelpShown = {
+        param([bool]$Shown)
+        $controls.TaniumTokenHelpPanel.Visibility = if ($Shown) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+        $controls.TaniumTokenHelpButton.Content = if ($Shown) { 'Hide the steps' } else { 'How to get an API key' }
+    }
+    # The banner says when the saved key expires: green while valid, amber inside the warning
+    # days (Tanium.api.tokenExpiryWarningDays), red once expired. No date, no banner.
+    $showTaniumExpiry = {
+        $taniumProvider = $state.TaniumProviderState
+        $expiryState = if ($null -ne $taniumProvider) { [string]$taniumProvider.TokenExpiryState } else { 'Unknown' }
+        if (-not $taniumApiEnabled -or $expiryState -eq 'Unknown' -or [string]::IsNullOrEmpty($expiryState)) {
+            $controls.TaniumTokenExpiryBanner.Visibility = [Windows.Visibility]::Collapsed
+            $controls.TaniumTokenExpiryText.Text = ''
+            return
+        }
+        $tone = switch ($expiryState) { 'Expired' { 'Bad' } 'ExpiringSoon' { 'Warn' } default { 'Ok' } }
+        $controls.TaniumTokenExpiryBanner.SetResourceReference([Windows.Controls.Border]::BackgroundProperty, ('{0}BackBrush' -f $tone))
+        $controls.TaniumTokenExpiryText.SetResourceReference([Windows.Controls.TextBlock]::ForegroundProperty, ('{0}Brush' -f $tone))
+        $controls.TaniumTokenExpiryText.Text = [string]$taniumProvider.TokenExpiryMessage
+        $controls.TaniumTokenExpiryBanner.Visibility = [Windows.Visibility]::Visible
+    }
     $showTaniumSetupStatus = {
         if (-not $taniumApiEnabled) { return }
+        & $showTaniumExpiry
         $setupParts = New-Object 'System.Collections.Generic.List[string]'
         $taniumProvider = $state.TaniumProviderState
         if ($null -ne $taniumProvider -and [string]$taniumProvider.State -eq 'NotConfigured') {
-            $setupParts.Add(('Tanium Gateway is enabled but not configured: {0}' -f [string]$taniumProvider.Reason))
+            if ([string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl) -and $null -eq $taniumSettings.ServerUrlProblem) {
+                $controls.TaniumConnectionStatusText.Text = 'Start here: type the address of your Tanium Server and select Save Address. Then paste your API key, say when it expires, and select Test Connection.'
+                return
+            }
+            $setupParts.Add(('The Tanium Server address is not usable: {0}' -f [string]$taniumProvider.Reason))
         }
         else {
             $setupParts.Add('Not tested in this session.')
         }
         $setupParts.Add($(switch ([string]$state.TaniumSavedTokenState) {
-            'Available' { 'The token saved on this PC is used while the token box is empty.' }
-            'OtherServer' { 'The token saved on this PC belongs to another Tanium Server and is ignored.' }
-            'IgnoredPersistenceDisabled' { 'A token saved on this PC is ignored because Tanium.api.allowTokenPersistence is off.' }
-            'Unreadable' { 'The token saved on this PC cannot be read; forget it and save it again.' }
-            default { 'Enter an API token to connect.' }
+            'Available' { 'The key saved on this PC is used while the key box is empty.' }
+            'OtherServer' { 'The key saved on this PC belongs to another Tanium Server and is ignored.' }
+            'IgnoredPersistenceDisabled' { 'A key saved on this PC is ignored because Tanium.api.allowTokenPersistence is off.' }
+            'Unreadable' { 'The key saved on this PC cannot be read; forget it and enter it again.' }
+            default { 'Paste your API key, say when it expires, and select Test Connection.' }
         }))
-        if ($taniumSmartCardMode) {
+        if (& $testTaniumSmartCard) {
             if ([string]::IsNullOrEmpty([string]$taniumSettings.ClientCertificateThumbprint)) {
                 $setupParts.Add('Windows asks for the smart-card PIN when the server requests the client certificate.')
             }
@@ -3222,12 +3456,17 @@ function Show-KNATMainWindowCore {
     }
     $refreshTaniumControls = {
         $idle = -not $state.ActionRunning
+        # Nothing can be asked of Tanium until a server address is saved.
+        $taniumServerReady = ($taniumApiEnabled -and -not [string]::IsNullOrEmpty([string]$taniumSettings.ServerUrl))
         foreach ($taniumReadButton in @($controls.TaniumTestConnectionButton, $controls.TaniumEndpointButton,
-                $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton, $controls.TaniumGroupMembershipButton)) {
-            $taniumReadButton.IsEnabled = ($idle -and $taniumApiEnabled)
+                $controls.TaniumInstalledApplicationsButton, $controls.TaniumGroupsButton, $controls.TaniumGroupMembershipButton,
+                $controls.TaniumSearchButton, $controls.TaniumLoadSensorsButton)) {
+            $taniumReadButton.IsEnabled = ($idle -and $taniumServerReady)
         }
-        $controls.TaniumFindCertificatesButton.IsEnabled = ($idle -and $taniumSmartCardMode)
-        $controls.TaniumQuestionButton.IsEnabled = ($idle -and $taniumLiveQuestionsEnabled -and $controls.TaniumQuestionSensorComboBox.Items.Count -gt 0)
+        $controls.TaniumSaveServerButton.IsEnabled = ($idle -and $taniumApiEnabled)
+        $controls.TaniumFindCertificatesButton.IsEnabled = ($idle -and [bool](& $testTaniumSmartCard))
+        $controls.TaniumSmartCardCheckBox.IsEnabled = ($idle -and $taniumApiEnabled)
+        $controls.TaniumQuestionButton.IsEnabled = ($idle -and $taniumServerReady -and $taniumLiveQuestionsEnabled -and $controls.TaniumQuestionSensorComboBox.Items.Count -gt 0)
         $savedTokenPresent = ([string]$state.TaniumSavedTokenState -ne 'None')
         $controls.TaniumForgetTokenButton.Visibility = if ($taniumApiEnabled -and ($taniumTokenPersistenceEnabled -or $savedTokenPresent)) {
             [Windows.Visibility]::Visible
@@ -3258,8 +3497,10 @@ function Show-KNATMainWindowCore {
             $eligibleCount++
             $certificateName = $certificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $false)
             $certificateItem = New-Object Windows.Controls.ComboBoxItem
-            $certificateItem.Content = '{0}{1}expires {2}{1}{3}' -f $certificateName, $separator,
-                $certificate.NotAfter.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture), $certificate.Thumbprint.Substring(0, 8)
+            # The issuer tells the certificates of one smart card apart (ID, PIV, e-mail).
+            $issuerName = $certificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName, $true)
+            $certificateItem.Content = '{0}{1}{4}{1}expires {2}{1}{3}' -f $certificateName, $separator,
+                $certificate.NotAfter.ToString('yyyy-MM-dd', [Globalization.CultureInfo]::InvariantCulture), $certificate.Thumbprint.Substring(0, 8), $issuerName
             $certificateItem.ToolTip = 'Subject: {0}{3}Issuer: {1}{3}Thumbprint: {2}' -f $certificate.Subject, $certificate.Issuer, $certificate.Thumbprint, [Environment]::NewLine
             $certificateItem.Tag = $certificate
             $null = $certificateCombo.Items.Add($certificateItem)
@@ -3267,12 +3508,117 @@ function Show-KNATMainWindowCore {
         $certificateCombo.SelectedIndex = if ($eligibleCount -eq 1) { 1 } else { 0 }
         return $eligibleCount
     }
-    if ($taniumSmartCardMode) {
+    if (& $testTaniumSmartCard) {
         $null = & $fillTaniumCertificates @()
     }
     & $refreshTaniumTokenState
     & $showTaniumSetupStatus
     & $refreshTaniumControls
+    if ($taniumApiEnabled) {
+        # The tutorial starts open until a key is saved. The address is this PC's IPv4 address
+        # (read from the network adapters; nothing is sent) for Tanium's trusted IP addresses.
+        & $setTaniumHelpShown ([string]$state.TaniumSavedTokenState -ne 'Available')
+        $controls.TaniumHelpAddressTextBox.Text = (@(Get-KNATLocalIPv4Address) -join ', ')
+        # A key that is about to expire, or has expired, is reported once at startup.
+        $taniumStartupProvider = $state.TaniumProviderState
+        if ($null -ne $taniumStartupProvider -and [string]$taniumStartupProvider.TokenExpiryState -in @('ExpiringSoon', 'Expired')) {
+            & $addHistory -Action 'Tanium API key' -Status 'Warning' -RecordCount 0 -Message ([string]$taniumStartupProvider.TokenExpiryMessage)
+            & $writeStatus ([string]$taniumStartupProvider.TokenExpiryMessage) -Tone Warn -Lead 'Tanium API key'
+        }
+    }
+    $controls.TaniumTokenHelpButton.Add_Click({
+        & $setTaniumHelpShown ($controls.TaniumTokenHelpPanel.Visibility -ne [Windows.Visibility]::Visible)
+    })
+    $controls.TaniumCopyAddressButton.Add_Click({
+        $addressText = ([string]$controls.TaniumHelpAddressTextBox.Text).Trim()
+        if ($addressText.Length -eq 0) {
+            & $writeStatus 'KNAT could not read the IP address of this PC. Run ipconfig, or ask your Tanium administrators which address to trust.' -Tone Warn
+            return
+        }
+        & $copyToClipboard $addressText 'Copied the address of this PC' $addressText
+    })
+    # Saving the server address writes the user's settings file only. The running window then
+    # uses the new address at once: the effective configuration and the Tanium settings object
+    # are updated in place, so every later action reads the saved value.
+    $controls.TaniumSaveServerButton.Add_Click({
+        $change = & $prepareInput 'Save Tanium Server Address' {
+            try {
+                $saveParameters = @{ ServerUrl = [string]$controls.TaniumServerTextBox.Text; Confirm = $false }
+                $userPathProperty = $Configuration.PSObject.Properties['UserConfigurationPath']
+                if ($null -ne $userPathProperty -and -not [string]::IsNullOrWhiteSpace([string]$userPathProperty.Value)) {
+                    $saveParameters.UserConfigurationPath = [string]$userPathProperty.Value
+                }
+                Set-KNATTaniumServerUrl @saveParameters
+            }
+            catch {
+                & $failInput $controls.TaniumServerTextBox ([string]$_.Exception.Message)
+            }
+        }
+        if ($null -eq $change) { return }
+        $effectiveConfiguration['Tanium']['api']['serverUrl'] = [string]$change.ServerUrl
+        $savedSettings = Get-KNATTaniumApiSettings -Configuration $effectiveConfiguration
+        foreach ($settingName in @('ServerUrl', 'ServerHost', 'GraphqlUri', 'ServerUrlProblem')) {
+            $taniumSettings.$settingName = $savedSettings.$settingName
+        }
+        $controls.TaniumServerTextBox.Text = [string]$taniumSettings.ServerUrl
+        & $refreshTaniumTokenState
+        & $showTaniumSetupStatus
+        & $refreshTaniumControls
+        $savedMessage = if ([string]::IsNullOrEmpty([string]$change.ServerUrl)) { 'The Tanium Server address was removed from your settings.' } else { 'Saved the Tanium Server address {0} in your settings on this PC.' -f [string]$change.ServerUrl }
+        & $addHistory -Action 'Save Tanium Server Address' -Status 'Completed' -RecordCount 0 -Message $savedMessage
+        & $writeStatus $savedMessage -Tone Ok -Lead 'Save Tanium Server Address'
+    })
+
+    # The CAC/PIV switch writes the user's settings file only, like the server address, and the
+    # running window uses the new value at once. Nothing is sent to Tanium and no certificate
+    # is read until the next request. A change that cannot be saved puts the box back.
+    $controls.TaniumSmartCardCheckBox.Add_Click({
+        $wantedMode = if ([bool]$controls.TaniumSmartCardCheckBox.IsChecked) { 'SmartCard' } else { 'None' }
+        if ($state.ActionRunning) {
+            & $showTaniumCertificatePicker
+            return
+        }
+        $change = & $prepareInput 'Save Tanium Certificate Setting' {
+            try {
+                $saveParameters = @{ Mode = $wantedMode; Confirm = $false }
+                $userPathProperty = $Configuration.PSObject.Properties['UserConfigurationPath']
+                if ($null -ne $userPathProperty -and -not [string]::IsNullOrWhiteSpace([string]$userPathProperty.Value)) {
+                    $saveParameters.UserConfigurationPath = [string]$userPathProperty.Value
+                }
+                Set-KNATTaniumClientCertificateMode @saveParameters
+            }
+            catch {
+                & $failInput $controls.TaniumSmartCardCheckBox ([string]$_.Exception.Message)
+            }
+        }
+        if ($null -eq $change) {
+            & $showTaniumCertificatePicker
+            return
+        }
+        $effectiveConfiguration['Tanium']['api']['clientCertificateMode'] = [string]$change.ClientCertificateMode
+        $taniumSettings.ClientCertificateMode = [string]$change.ClientCertificateMode
+        # A certificate chosen earlier is dropped; the picker starts again at "Automatic".
+        $controls.TaniumCertificateComboBox.Items.Clear()
+        if (& $testTaniumSmartCard) {
+            $null = & $fillTaniumCertificates @()
+        }
+        & $showTaniumCertificatePicker
+        & $showTaniumSetupStatus
+        & $refreshTaniumControls
+        $savedMessage = if (& $testTaniumSmartCard) {
+            'KNAT now presents your CAC/PIV certificate to the Tanium Server; Windows asks for the PIN. Select Test Connection.'
+        }
+        else {
+            'KNAT no longer presents a certificate to the Tanium Server.'
+        }
+        & $addHistory -Action 'Save Tanium Certificate Setting' -Status 'Completed' -RecordCount 0 -Message $savedMessage
+        & $writeStatus $savedMessage -Tone Ok -Lead 'Save Tanium Certificate Setting'
+        # A smart card usually holds several certificates, so the picker is filled at once
+        # (Find Certificates reads the certificate store only; no PIN is asked for).
+        if ((& $testTaniumSmartCard) -and $controls.TaniumCertificatePanel.Visibility -eq [Windows.Visibility]::Visible) {
+            $controls.TaniumFindCertificatesButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+    })
 
     # Saving runs only after a successful Test Connection with "Remember on this PC" checked, as
     # the action queued by that test's OnComplete. It writes the local DPAPI file only.
@@ -3287,9 +3633,13 @@ function Show-KNATMainWindowCore {
         } -Variables @{ Configuration = $Configuration; ApiToken = (& $getTaniumToken) } -NotCancellable -OnComplete {
             param($Outcome, $Context)
             & $refreshTaniumTokenState
+            & $showTaniumExpiry
+            & $refreshTaniumControls
             if ($Outcome.Status -eq 'Completed') {
-                $controls.TaniumRememberTokenCheckBox.IsChecked = $false
-                $controls.TaniumConnectionStatusText.Text = 'The token was saved on this PC, encrypted for your Windows account. Leave the token box empty to use it.'
+                # The typed copy is no longer needed: the saved key is used from here on.
+                $controls.TaniumApiTokenBox.Clear()
+                & $setTaniumHelpShown $false
+                $controls.TaniumConnectionStatusText.Text = 'Connected, and the key is saved on this PC, encrypted for your Windows account. KNAT uses it until you select Forget Saved Key.'
             }
         }
     }
@@ -3319,6 +3669,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3368,38 +3719,65 @@ function Show-KNATMainWindowCore {
                 'One eligible client certificate was found and selected.'
             }
             else {
-                '{0} eligible client certificates were found. Choose the one to present to the Tanium Server.' -f $eligibleCount
+                '{0} eligible client certificates were found. Choose the one to present to the Tanium Server: the certificate you pick when the Tanium Console opens in a browser.' -f $eligibleCount
             }
         }
     })
     $controls.TaniumTestConnectionButton.Add_Click({
         $request = & $prepareInput 'Test Tanium Connection' {
             & $checkTaniumToken
-            $rememberToken = ($taniumTokenPersistenceEnabled -and [bool]$controls.TaniumRememberTokenCheckBox.IsChecked)
-            if ($rememberToken -and -not (& $testTaniumTokenTyped)) {
-                & $failInput $controls.TaniumApiTokenBox 'Enter the token to remember on this PC, or clear Remember on this PC.'
+            $tokenTyped = & $testTaniumTokenTyped
+            $rememberToken = ($taniumTokenPersistenceEnabled -and $tokenTyped -and [bool]$controls.TaniumRememberTokenCheckBox.IsChecked)
+            # A new key needs its expiry; with the saved key the box may stay empty, or hold a
+            # corrected date.
+            $expiresOn = $null
+            $expiryText = ([string]$controls.TaniumKeyExpiryTextBox.Text).Trim()
+            if ($expiryText.Length -eq 0) {
+                if ($tokenTyped) {
+                    & $failInput $controls.TaniumKeyExpiryTextBox 'Say when this key expires: the number of days you chose in Tanium (7 if you left it empty), or the date.'
+                }
             }
-            [pscustomobject]@{ RememberToken = $rememberToken }
+            else {
+                try {
+                    $expiresOn = ConvertTo-KNATTaniumExpiryDate -Text $expiryText
+                }
+                catch {
+                    & $failInput $controls.TaniumKeyExpiryTextBox ([string]$_.Exception.Message)
+                }
+                if ($expiresOn -lt [datetime]::Now.Date) {
+                    & $failInput $controls.TaniumKeyExpiryTextBox 'That date has passed. Enter the date the key you are using now expires.'
+                }
+            }
+            [pscustomobject]@{ RememberToken = $rememberToken; ExpiresOn = $expiresOn }
         }
         if ($null -eq $request) { return }
         & $runAction 'Test Tanium Connection' {
             $taniumWarnings = $null
             try {
+                # -Diagnose: when no answer comes back at all, the path to the server is checked
+                # step by step (name, proxy, port, secure connection). Those steps become the
+                # result rows, so the window says where the request stopped.
                 $connectionTest = Test-KNATTaniumConnection -Configuration $Configuration -ApiToken $ApiToken `
-                    -ClientCertificate $ClientCertificate -WarningVariable taniumWarnings -WarningAction SilentlyContinue
+                    -ClientCertificate $ClientCertificate -Diagnose -WarningVariable taniumWarnings -WarningAction SilentlyContinue
                 if ([string]$connectionTest.State -eq 'TokenRejected') { $ActionPayload.TaniumTokenRejected = $true }
                 $ActionPayload.ConnectionTest = $connectionTest
-                $connectionTest
+                if (@($connectionTest.NetworkChecks).Count -gt 0) {
+                    $connectionTest.NetworkChecks
+                }
+                else {
+                    $connectionTest | Select-Object -Property * -ExcludeProperty NetworkChecks
+                }
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
                 $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
                 if ($null -ne $ApiToken) { $ApiToken.Dispose() }
             }
-        } -Variables (& $newTaniumVariables) -Context @{ RememberToken = $request.RememberToken } -OnComplete {
+        } -Variables (& $newTaniumVariables) -Context @{ RememberToken = $request.RememberToken; ExpiresOn = $request.ExpiresOn } -OnComplete {
             param($Outcome, $Context)
             $taniumPayload = & $getTaniumPayload $Outcome
             $connectionTest = if ($taniumPayload.ContainsKey('ConnectionTest')) { $taniumPayload['ConnectionTest'] } else { $null }
@@ -3409,12 +3787,35 @@ function Show-KNATMainWindowCore {
                 if ([string]::IsNullOrWhiteSpace($userText)) { $userText = [string]$connectionTest.UserName }
                 $personaText = if ([bool]$connectionTest.DefaultPersona) { 'default persona' } else { 'persona {0}' -f [string]$connectionTest.PersonaName }
                 $controls.TaniumConnectionStatusText.Text = 'Connected to {0} as {1} ({2}){3}{4} ms{3}tested {5}' -f [string]$connectionTest.Server, $userText, $personaText, $separator, $connectionTest.LatencyMs, $testedAt
+                # The expiry is recorded only for a key that works. It is a date in a local file.
+                if ($Context.ExpiresOn -is [datetime]) {
+                    try {
+                        $null = Set-KNATTaniumApiTokenExpiration -ExpiresOn $Context.ExpiresOn -Configuration $Configuration -Confirm:$false
+                        $controls.TaniumKeyExpiryTextBox.Clear()
+                    }
+                    catch {
+                        & $writeStatus ('The connection works, but the expiry date could not be saved: {0}' -f $_.Exception.Message) -Tone Warn -Lead 'Test Tanium Connection'
+                    }
+                    & $refreshTaniumTokenState
+                    & $showTaniumExpiry
+                }
                 if ([bool]$Context.RememberToken -and [string]$connectionTest.TokenSource -eq 'Parameter' -and (& $testTaniumTokenTyped)) {
                     $state.ChainedAction = $startTaniumTokenSave
                 }
             }
             elseif ($null -ne $connectionTest) {
-                $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}): {2}' -f [string]$connectionTest.State, $testedAt, [string]$connectionTest.ErrorMessage
+                $networkChecks = @($connectionTest.NetworkChecks)
+                if ($networkChecks.Count -gt 0) {
+                    # The last step is the plain-words conclusion; it is also selected in the
+                    # results so its full text shows in the details.
+                    $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}). {2} Each step KNAT checked is listed in the results below.' -f [string]$connectionTest.State, $testedAt, [string]$networkChecks[$networkChecks.Count - 1].Detail
+                    if ($controls.ResultDataGrid.Items.Count -eq $networkChecks.Count) {
+                        $controls.ResultDataGrid.SelectedIndex = $networkChecks.Count - 1
+                    }
+                }
+                else {
+                    $controls.TaniumConnectionStatusText.Text = 'Not connected ({0}, tested {1}): {2}' -f [string]$connectionTest.State, $testedAt, [string]$connectionTest.ErrorMessage
+                }
             }
             & $applyTaniumOutcome $Outcome $Context
         }
@@ -3422,7 +3823,7 @@ function Show-KNATMainWindowCore {
     $controls.TaniumForgetTokenButton.Add_Click({
         $confirmation = [Windows.MessageBox]::Show(
             $window,
-            'Forget the Tanium API token saved on this PC? KNAT deletes the encrypted token file. The token stays valid on the Tanium Server; revoke it in the Tanium Console if it may be exposed.',
+            'Forget the Tanium API key saved on this PC? KNAT deletes the encrypted key file and its expiry date. The key stays valid on the Tanium Server; delete it on the API Tokens page of the Tanium Console if it may be exposed.',
             'Forget Saved Tanium API Token',
             [Windows.MessageBoxButton]::YesNo,
             [Windows.MessageBoxImage]::Warning,
@@ -3438,6 +3839,102 @@ function Show-KNATMainWindowCore {
             param($Outcome, $Context)
             & $refreshTaniumTokenState
             & $showTaniumSetupStatus
+            & $refreshTaniumControls
+        }
+    })
+    # Find computers (0.24.0): one read of the data Tanium already holds, by an endpoint field or
+    # by the stored reading of any sensor. The sensor row is shown only for "Any sensor...".
+    $controls.TaniumSearchFieldComboBox.Add_SelectionChanged({
+        $selectedField = $controls.TaniumSearchFieldComboBox.SelectedItem
+        $isSensor = ($null -ne $selectedField -and [string]$selectedField.Tag -eq 'Sensor')
+        $controls.TaniumSearchSensorPanel.Visibility = if ($isSensor) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
+    })
+    $controls.TaniumSearchSensorComboBox.Add_SelectionChanged({
+        $pickedSensor = $controls.TaniumSearchSensorComboBox.SelectedItem
+        if ($null -ne $pickedSensor) { $controls.TaniumSearchSensorTextBox.Text = [string]$pickedSensor }
+    })
+    $controls.TaniumSearchButton.Add_Click({
+        $request = & $prepareInput 'Find Tanium Computers' {
+            $searchField = [string]$controls.TaniumSearchFieldComboBox.SelectedItem.Tag
+            $searchMatch = [string]$controls.TaniumSearchMatchComboBox.SelectedItem.Tag
+            $searchSensor = $null
+            if ($searchField -eq 'Sensor') {
+                $searchSensor = ([string]$controls.TaniumSearchSensorTextBox.Text).Trim()
+                if ($searchSensor.Length -eq 0) {
+                    & $failInput $controls.TaniumSearchSensorTextBox 'Type the name of the sensor, or select Load Sensor List and pick one.'
+                }
+                if ($searchSensor -match '[\x00-\x1F\x7F]') {
+                    & $failInput $controls.TaniumSearchSensorTextBox 'The sensor name cannot contain control characters.'
+                }
+            }
+            $searchValue = ([string]$controls.TaniumSearchValueTextBox.Text).Trim()
+            if ($searchValue.Length -eq 0) {
+                & $failInput $controls.TaniumSearchValueTextBox 'Type what to look for.'
+            }
+            if ($searchValue -match '[\x00-\x1F\x7F]') {
+                & $failInput $controls.TaniumSearchValueTextBox 'The text to look for cannot contain control characters.'
+            }
+            & $checkTaniumToken
+            [pscustomobject]@{
+                By = $searchField; Match = $searchMatch; Value = $searchValue; Sensor = $searchSensor
+                IncludePrimaryUser = [bool]$controls.TaniumIncludePrimaryUserCheckBox.IsChecked
+            }
+        }
+        if ($null -eq $request) { return }
+        & $runAction 'Find Tanium Computers' {
+            $taniumWarnings = $null
+            try {
+                $parameters = @{ By = $request.By; Value = $request.Value; Match = $request.Match; Configuration = $Configuration; ApiToken = $ApiToken; ClientCertificate = $ClientCertificate }
+                if ($request.By -eq 'Sensor') { $parameters.Sensor = $request.Sensor }
+                if ($request.IncludePrimaryUser) { $parameters.IncludePrimaryUser = $true }
+                @(Find-KNATTaniumEndpoint @parameters -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables @{ request = $request }) -OnComplete $applyTaniumOutcome
+    })
+    $controls.TaniumLoadSensorsButton.Add_Click({
+        $request = & $prepareInput 'List Tanium Sensors' {
+            & $checkTaniumToken
+            [pscustomobject]@{ Ready = $true }
+        }
+        if ($null -eq $request) { return }
+        & $runAction 'List Tanium Sensors' {
+            $taniumWarnings = $null
+            try {
+                $sensorRows = @(Get-KNATTaniumSensor -Configuration $Configuration -ApiToken $ApiToken -ClientCertificate $ClientCertificate `
+                        -WarningVariable taniumWarnings -WarningAction SilentlyContinue)
+                # The pick list leaves out hidden sensors; the results table shows every row.
+                $ActionPayload.TaniumSensorNames = @($sensorRows | Where-Object { $_.Hidden -isnot [bool] -or -not $_.Hidden } | ForEach-Object { [string]$_.Name })
+                $sensorRows
+            }
+            catch {
+                if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
+                throw
+            }
+            finally {
+                $ActionPayload.Warnings = @(@($taniumWarnings) | Where-Object { $null -ne $_ } | ForEach-Object { [string]$_.Message })
+                if ($null -ne $ApiToken) { $ApiToken.Dispose() }
+            }
+        } -Variables (& $newTaniumVariables) -OnComplete {
+            param($Outcome, $Context)
+            $taniumPayload = & $getTaniumPayload $Outcome
+            if ($taniumPayload.ContainsKey('TaniumSensorNames')) {
+                $controls.TaniumSearchSensorComboBox.Items.Clear()
+                foreach ($listedSensor in @($taniumPayload['TaniumSensorNames'])) {
+                    $null = $controls.TaniumSearchSensorComboBox.Items.Add([string]$listedSensor)
+                }
+                $controls.TaniumSearchSensorComboBox.IsEnabled = ($controls.TaniumSearchSensorComboBox.Items.Count -gt 0)
+            }
+            & $applyTaniumOutcome $Outcome $Context
         }
     })
     $controls.TaniumEndpointButton.Add_Click({
@@ -3458,6 +3955,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3485,6 +3983,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3515,6 +4014,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3539,6 +4039,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3608,6 +4109,7 @@ function Show-KNATMainWindowCore {
             }
             catch {
                 if ([string]$_.FullyQualifiedErrorId -like 'KNAT_TANIUM_TOKEN_REJECTED*') { $ActionPayload.TaniumTokenRejected = $true }
+                if ([string]$_.FullyQualifiedErrorId -match '^KNAT_TANIUM_(UNREACHABLE|CONNECTION_CLOSED|PROXY|TIMEOUT|TLS_TRUST|TLS_HANDSHAKE)') { $ActionPayload.TaniumNoAnswer = $true }
                 throw
             }
             finally {
@@ -3704,7 +4206,7 @@ function Show-KNATMainWindowCore {
         if ($column -is [Windows.Controls.DataGridTextColumn]) {
             $column.ElementStyle = $window.Resources['TrimmedCellText']
             $propertyName = [string]$args[1].PropertyName
-            if ($propertyName -match '^(Status|Severity)$' -or $propertyName -match 'State$') {
+            if ($propertyName -match '^(Status|Severity|Outcome)$' -or $propertyName -match 'State$') {
                 $column.CellStyle = $window.Resources['StatusCell']
             }
             elseif ($monoColumnNames -contains $propertyName) {
@@ -3742,6 +4244,8 @@ function Show-KNATMainWindowCore {
         DRARestServerTextBox               = 'DRAQueryButton'
         DRAQueryAttributesTextBox          = 'DRAQueryButton'
         DRAQueryTimeoutTextBox             = 'DRAQueryButton'
+        TaniumSearchValueTextBox           = 'TaniumSearchButton'
+        TaniumSearchSensorTextBox          = 'TaniumSearchButton'
         TaniumComputerNameTextBox          = 'TaniumEndpointButton'
         TaniumApplicationFilterTextBox     = 'TaniumInstalledApplicationsButton'
         TaniumGroupNameTextBox             = 'TaniumGroupsButton'
@@ -3877,6 +4381,50 @@ function Show-KNATMainWindowCore {
         }
         $null = $cell.Focus()
     })
+    # A result row that is a computer (a Tanium endpoint, or an Active Directory computer with
+    # a DNS name) can be opened in the Endpoint tab: double-click, or "Open in Endpoint".
+    $getResultComputerName = {
+        param([AllowNull()][object]$Row)
+        if ($null -eq $Row -or $Row -isnot [pscustomobject]) { return $null }
+        $rowProperties = $Row.PSObject.Properties
+        $candidate = $null
+        if ($null -ne $rowProperties['TaniumId'] -and $null -ne $rowProperties['Name']) { $candidate = [string]$rowProperties['Name'].Value }
+        elseif ($null -ne $rowProperties['DNSHostName']) { $candidate = [string]$rowProperties['DNSHostName'].Value }
+        if ([string]::IsNullOrWhiteSpace($candidate)) { return $null }
+        $candidate = $candidate.Trim()
+        # Only a plain host name or fully qualified name goes into the target box.
+        if ($candidate.Length -gt 255 -or $candidate -notmatch '^[A-Za-z0-9]([A-Za-z0-9.-]*[A-Za-z0-9])?$') { return $null }
+        return $candidate
+    }
+    $openResultInEndpoint = {
+        param([AllowNull()][object]$Row)
+        $computerName = & $getResultComputerName $Row
+        if ($null -eq $computerName) { return $false }
+        if ($state.ActionRunning) {
+            & $writeStatus 'Wait for the running action to finish, then open the computer.' -Tone Warn
+            return $true
+        }
+        # The same steps as choosing a computer in the command list: its page, then connect.
+        $controls.WorkspaceTabControl.SelectedItem = $ui.EndpointWorkspaceTabItem
+        $controls.TargetTextBox.Text = $computerName
+        & $showEndpointView 'Home' -NoFocus
+        & $focusLater $controls.TargetTextBox
+        if ($controls.EndpointConnectButton.IsEnabled) {
+            $controls.EndpointConnectButton.RaiseEvent((New-Object Windows.RoutedEventArgs ([Windows.Controls.Primitives.ButtonBase]::ClickEvent)))
+        }
+        return $true
+    }
+    $controls.ResultDataGrid.Add_MouseDoubleClick({
+        # Only a double-click on a cell counts (not on a header, a group, or the scroll bar).
+        $cell = & $findCell $args[1].OriginalSource
+        if ($null -eq $cell) { return }
+        $row = [Windows.Controls.DataGridRow]::GetRowContainingElement($cell)
+        if ($null -eq $row) { return }
+        if (& $openResultInEndpoint $row.Item) { $args[1].Handled = $true }
+    })
+    $ui.ResultOpenEndpointMenuItem.Add_Click({
+        $null = & $openResultInEndpoint $controls.ResultDataGrid.SelectedItem
+    })
     $controls.ResultDataGrid.Add_ContextMenuOpening({
         $menuArgs = $args[1]
         if ($controls.ResultDataGrid.Items.Count -eq 0) {
@@ -3890,6 +4438,8 @@ function Show-KNATMainWindowCore {
         $ui.ResultCopyRowMenuItem.IsEnabled = ($null -ne $cell)
         $ui.ResultCopyRowsMenuItem.IsEnabled = ($controls.ResultDataGrid.SelectedItems.Count -gt 0)
         $ui.ResultExportMenuItem.IsEnabled = $controls.ExportButton.IsEnabled
+        $openable = ($null -ne (& $getResultComputerName $controls.ResultDataGrid.SelectedItem))
+        $ui.ResultOpenEndpointMenuItem.Visibility = if ($openable) { [Windows.Visibility]::Visible } else { [Windows.Visibility]::Collapsed }
     })
     $ui.ResultCopyValueMenuItem.Add_Click({
         if ($null -eq $state.ContextCell) { return }
@@ -4084,7 +4634,7 @@ function Show-KNATMainWindowCore {
             'DirectoryDetailButton', 'DirectoryMembershipButton', 'DirectoryCompareButton', 'DirectoryReportButton',
             'DiagnosticSnapshotButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'OperationsProgressButton',
             'OperationsProgressHistoryButton', 'OperationsResultsButton', 'DRAQueryButton',
-            'TaniumTestConnectionButton', 'TaniumEndpointButton', 'TaniumInstalledApplicationsButton',
+            'TaniumTestConnectionButton', 'TaniumSearchButton', 'TaniumEndpointButton', 'TaniumInstalledApplicationsButton',
             'TaniumGroupsButton', 'TaniumGroupMembershipButton')) {
         $actionDescription = & $describeButton $controls[$actionName]
         [pscustomobject]@{
@@ -4456,6 +5006,11 @@ function Show-KNATMainWindowCore {
         $toastTimer.Stop()
         Close-KNATGuiActionWorker -Worker $state.Worker
         $state.Worker = $null
+        # The storage map is a window of its own; it closes with this one.
+        if ($null -ne $state.StorageMapWindow) {
+            try { $state.StorageMapWindow.Close() } catch { $null = $_ }
+            $state.StorageMapWindow = $null
+        }
         # The typed Tanium token lives only in the PasswordBox; clear it with the window.
         $controls.TaniumApiTokenBox.Clear()
     }

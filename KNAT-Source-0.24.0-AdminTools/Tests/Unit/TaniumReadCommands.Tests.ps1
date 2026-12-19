@@ -176,9 +176,17 @@ Describe 'KNAT Tanium cached reads' {
             }
         }
 
-        It 'refuses the shipped configuration with KNAT_TANIUM_DISABLED' {
+        It 'refuses the shipped configuration (no server) and a closed gate before any request' {
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'r1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'r1\l.json') -DoNotUpdateLastValid
             $failure = Get-KNATReadTestError { Get-KNATTaniumEndpoint -ComputerName 'pc1' -Configuration $configuration -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'r1-ops') }
+            $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_NOT_CONFIGURED'
+            $closed = & (Get-Module -Name KNAT) {
+                $data = Read-KNATJsonFile -Path (Join-Path $script:KNATModuleRoot 'Config\default.settings.json')
+                $data['Tanium']['api']['enabled'] = $false
+                $data['Tanium']['api']['serverUrl'] = 'https://tanium.example.test'
+                $data
+            }
+            $failure = Get-KNATReadTestError { Get-KNATTaniumEndpoint -ComputerName 'pc1' -Configuration $closed -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'r1-ops') }
             $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_DISABLED'
             Assert-MockCalled -ModuleName KNAT -CommandName Invoke-KNATTaniumHttpRequest -Times 0 -Exactly -Scope It
         }
@@ -760,6 +768,242 @@ Describe 'KNAT Tanium cached reads' {
             $record.Operation.Status | Should Be 'Cancelled'
             $record.Results[0].Status | Should Be 'Cancelled'
             $record.Results[0].Data.NotTested | Should Be 2
+        }
+    }
+
+    Context 'Find-KNATTaniumEndpoint (0.24.0 computer search)' {
+        It 'finds computers by serial number and puts the columns people look for first' {
+            $root = Join-Path $TestDrive 'find-serial'
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil' -Id '1'))))
+            $rows = @(Find-KNATTaniumEndpoint -By SerialNumber -Value '  SN1 ' -Match Equals -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root -WarningVariable warnings -WarningAction SilentlyContinue)
+            $rows.Count | Should Be 1
+            @($warnings).Count | Should Be 0
+            $rows[0].PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.EndpointSearchResult'
+            $names = @($rows[0].PSObject.Properties.Name)
+            (@($names | Select-Object -First 7) -join ',') | Should BeExactly 'Name,SerialNumber,IPAddress,OperatingSystem,Manufacturer,Model,LastSeen'
+            $rows[0].Name | Should BeExactly 'pc1.example.mil'
+            $rows[0].SerialNumber | Should BeExactly 'SN1'
+            $rows[0].Status | Should Be 'Found'
+            $rows[0].SearchField | Should Be 'SerialNumber'
+            $rows[0].SearchMatch | Should Be 'Equals'
+            $rows[0].SearchValue | Should BeExactly 'SN1'
+            $rows[0].SensorName | Should BeNullOrEmpty
+            $rows[0].DataSource | Should Be 'TDS'
+            # Users are personal data: not read unless asked for.
+            ($names -contains 'LastLoggedInUser') | Should Be $false
+            ($names -contains 'SensorValue') | Should Be $false
+
+            $requests = @(Get-KNATReadTestRequests)
+            $requests.Count | Should Be 1
+            (Get-KNATReadTestQueryName $requests[0]) | Should Be 'KnatEndpointByName'
+            $requests[0].variables.filter.path | Should BeExactly 'serialNumber'
+            $requests[0].variables.filter.op | Should BeExactly 'EQ'
+            $requests[0].variables.filter.value | Should BeExactly 'SN1'
+            # The value travels as a variable, never as query text.
+            $requests[0].query.Contains('SN1') | Should Be $false
+
+            $record = Get-KNATReadTestOperation -Root $root
+            $record.Operation.Function | Should Be 'Find-KNATTaniumEndpoint'
+            $record.Results[0].Status | Should Be 'Succeeded'
+            $record.Results[0].Data.ReturnedCount | Should Be 1
+            $record.Text.Contains($script:PlainToken) | Should Be $false
+        }
+
+        It 'maps every field and every match to the Tanium filter' {
+            $fields = [ordered]@{
+                Name = 'name'; SerialNumber = 'serialNumber'; IPAddress = 'ipAddress'; MacAddress = 'macAddresses'
+                Manufacturer = 'manufacturer'; Model = 'model'; OperatingSystem = 'os.name'; Domain = 'domainName'
+            }
+            foreach ($field in $fields.Keys) {
+                Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil'))))
+                $null = @(Find-KNATTaniumEndpoint -By $field -Value 'x' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive "find-map-$field"))
+                $request = @(Get-KNATReadTestRequests)[0]
+                $request.variables.filter.path | Should BeExactly $fields[$field]
+                $request.variables.filter.op | Should BeExactly 'CONTAINS'
+            }
+            $matches = [ordered]@{ Contains = 'CONTAINS'; Equals = 'EQ'; StartsWith = 'STARTS_WITH'; EndsWith = 'ENDS_WITH' }
+            foreach ($match in $matches.Keys) {
+                Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil'))))
+                $null = @(Find-KNATTaniumEndpoint -By Model -Value 'x' -Match $match -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive "find-op-$match"))
+                @(Get-KNATReadTestRequests)[0].variables.filter.op | Should BeExactly $matches[$match]
+            }
+        }
+
+        It 'returns the users for a search by user, and for others only when asked' {
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil'))))
+            $rows = @(Find-KNATTaniumEndpoint -By User -Value 'jdoe' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-user'))
+            $request = @(Get-KNATReadTestRequests)[0]
+            (Get-KNATReadTestQueryName $request) | Should Be 'KnatEndpointByNameWithUser'
+            $request.variables.filter.path | Should BeExactly 'lastLoggedInUser'
+            $rows[0].LastLoggedInUser | Should BeExactly 'EXAMPLE\jdoe'
+            $rows[0].PrimaryUserEmail | Should BeExactly 'jane.doe@example.mil'
+            (@($rows[0].PSObject.Properties.Name | Select-Object -First 4) -join ',') | Should BeExactly 'Name,SerialNumber,IPAddress,LastLoggedInUser'
+
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil'))))
+            $rows = @(Find-KNATTaniumEndpoint -By Model -Value 'Latitude' -IncludePrimaryUser -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-user2'))
+            (Get-KNATReadTestQueryName @(Get-KNATReadTestRequests)[0]) | Should Be 'KnatEndpointByNameWithUser'
+            $rows[0].LastLoggedInUser | Should BeExactly 'EXAMPLE\jdoe'
+        }
+
+        It 'searches a stored sensor reading and shows the reading beside each computer' {
+            $root = Join-Path $TestDrive 'find-sensor'
+            $one = New-KNATReadTestNode -Name 'pc1.example.mil' -Id '1' -Extra ',"sensorReadings":{"columns":[{"name":"Chassis Type","values":["Laptop","Laptop",""]}]}'
+            $two = New-KNATReadTestNode -Name 'pc2.example.mil' -Id '2' -Extra ',"sensorReadings":{"columns":[{"name":"Name","values":["Wi-Fi"]},{"name":"Speed","values":["866 Mbps","1 Gbps"]},{"name":"Empty","values":[null]}]}'
+            $three = New-KNATReadTestNode -Name 'pc3.example.mil' -Id '3' -Extra ',"sensorReadings":{"columns":[]}'
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @($one, $two, $three)))
+            $rows = @(Find-KNATTaniumEndpoint -By Sensor -Sensor ' Chassis Type ' -Value 'Lap' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root)
+            $rows.Count | Should Be 3
+            (@($rows[0].PSObject.Properties.Name | Select-Object -First 3) -join ',') | Should BeExactly 'Name,SensorValue,SerialNumber'
+            $rows[0].SensorValue | Should BeExactly 'Laptop'
+            $rows[1].SensorValue | Should BeExactly 'Name: Wi-Fi | Speed: 866 Mbps; 1 Gbps'
+            $rows[2].SensorValue | Should BeNullOrEmpty
+            $rows[0].SensorName | Should BeExactly 'Chassis Type'
+            $rows[0].SearchField | Should Be 'Sensor'
+
+            $request = @(Get-KNATReadTestRequests)[0]
+            (Get-KNATReadTestQueryName $request) | Should Be 'KnatEndpointSearchSensor'
+            $request.variables.sensorName | Should BeExactly 'Chassis Type'
+            $request.variables.filter.sensor.name | Should BeExactly 'Chassis Type'
+            $request.variables.filter.op | Should BeExactly 'CONTAINS'
+            $request.variables.filter.value | Should BeExactly 'Lap'
+            ($null -eq $request.variables.filter.PSObject.Properties['path']) | Should Be $true
+            $request.query.Contains('Chassis') | Should Be $false
+            $request.query | Should Match 'sensorReadings\(sensors: \[\{name: \$sensorName\}\]\)'
+            (Get-KNATReadTestOperation -Root $root).Results[0].Data.SensorName | Should BeExactly 'Chassis Type'
+
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @($one)))
+            $null = @(Find-KNATTaniumEndpoint -By Sensor -Sensor 'Chassis Type' -Value 'Lap' -IncludePrimaryUser -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-sensor2'))
+            (Get-KNATReadTestQueryName @(Get-KNATReadTestRequests)[0]) | Should Be 'KnatEndpointSearchSensorWithUser'
+        }
+
+        It 'returns nothing with a warning when no computer matches, and says when there are more than the limit' {
+            $root = Join-Path $TestDrive 'find-none'
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @()))
+            $rows = @(Find-KNATTaniumEndpoint -By IPAddress -Value '10.9.9.9' -Match Equals -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root -WarningVariable warnings -WarningAction SilentlyContinue)
+            $rows.Count | Should Be 0
+            (@($warnings) -join ' ') | Should Match "KNAT_TANIUM_ENDPOINT_NOT_FOUND: Tanium has no computer with IP address equal to '10\.9\.9\.9'"
+            $record = Get-KNATReadTestOperation -Root $root
+            $record.Results[0].Status | Should Be 'NotFound'
+            # The value searched for is not written to the operation record.
+            $record.Text.Contains('10.9.9.9') | Should Be $false
+
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Nodes @((New-KNATReadTestNode -Name 'pc1.example.mil' -Id '1'), (New-KNATReadTestNode -Name 'pc2.example.mil' -Id '2')) -HasNextPage $true -EndCursor 'c1'))
+            $rows = @(Find-KNATTaniumEndpoint -By Model -Value 'Latitude' -MaximumResults 1 -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-many') -WarningVariable warnings -WarningAction SilentlyContinue)
+            $rows.Count | Should Be 1
+            (@($warnings) -join ' ') | Should Match 'KNAT_TANIUM_TRUNCATED: More computers match than MaximumResults \(1\)'
+        }
+
+        It 'reads the minimal fields when the server lacks endpoint fields, but not for a search by user' {
+            $missing = '{"data":null,"errors":[{"message":"sensor not registered","extensions":{"code":"validation_exists","fieldPath":["edges","node","serialNumber"]}}]}'
+            $minimal = '{"id":"1","computerID":"101","name":"pc1.example.mil","eidFirstSeen":null,"eidLastSeen":"2026-12-08T10:00:00Z"}'
+            Set-KNATReadTestQueue @($missing, (New-KNATReadTestPage -Nodes @($minimal)))
+            $rows = @(Find-KNATTaniumEndpoint -By Name -Value 'pc1' -IncludePrimaryUser -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-min') -WarningVariable warnings -WarningAction SilentlyContinue)
+            $rows.Count | Should Be 1
+            (@($rows[0].UnavailableFields) -join ',') | Should BeExactly 'serialNumber'
+            (@($warnings) -join ' ') | Should Match 'KNAT_TANIUM_FIELD_UNAVAILABLE'
+            $queries = @(Get-KNATReadTestRequests | ForEach-Object { Get-KNATReadTestQueryName $_ })
+            ($queries -join ',') | Should BeExactly 'KnatEndpointByNameWithUser,KnatEndpointByNameMinimal'
+
+            Set-KNATReadTestQueue @($missing, (New-KNATReadTestPage -Nodes @(($minimal.TrimEnd('}') + ',"sensorReadings":{"columns":[{"name":"C","values":["v"]}]}}'))))
+            $rows = @(Find-KNATTaniumEndpoint -By Sensor -Sensor 'C' -Value 'v' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-min2') -WarningAction SilentlyContinue)
+            $rows[0].SensorValue | Should BeExactly 'v'
+            (@(Get-KNATReadTestRequests | ForEach-Object { Get-KNATReadTestQueryName $_ }) -join ',') | Should BeExactly 'KnatEndpointSearchSensor,KnatEndpointSearchSensorMinimal'
+
+            Set-KNATReadTestQueue @($missing)
+            $failure = Get-KNATReadTestError { Find-KNATTaniumEndpoint -By User -Value 'jdoe' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'find-min3') }
+            $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_FIELD_UNAVAILABLE'
+            @(Get-KNATReadTestRequests).Count | Should Be 1
+        }
+
+        It 'reports a sensor that Tanium does not store, and records the failure' {
+            $root = Join-Path $TestDrive 'find-unregistered'
+            Set-KNATReadTestQueue @('{"data":null,"errors":[{"message":"sensor is not registered for collection","extensions":{"code":"validation_unregistered"}}]}')
+            $failure = Get-KNATReadTestError { Find-KNATTaniumEndpoint -By Sensor -Sensor 'Custom Tags' -Value 'Lab' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root }
+            $failure.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_SENSOR_NOT_REGISTERED'
+            $record = Get-KNATReadTestOperation -Root $root
+            $record.Operation.Status | Should Be 'CompletedWithErrors'
+            $record.Results[0].Status | Should Be 'Failed'
+        }
+
+        It 'checks the gate, the value and the sensor name before any request' {
+            Set-KNATReadTestQueue
+            $root = Join-Path $TestDrive 'find-local'
+            $cases = @(
+                @{ Code = 'KNAT_TANIUM_DISABLED'; Call = { Find-KNATTaniumEndpoint -By Name -Value 'pc1' -Configuration (New-KNATReadTestConfiguration -ApiEnabled $false) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_NOT_CONFIGURED'; Call = { Find-KNATTaniumEndpoint -By Name -Value 'pc1' -Configuration (New-KNATReadTestConfiguration -Api @{ serverUrl = '' }) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SEARCH_VALUE_INVALID'; Call = { Find-KNATTaniumEndpoint -By Name -Value '   ' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SEARCH_VALUE_INVALID'; Call = { Find-KNATTaniumEndpoint -By Name -Value ("a`tb") -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SEARCH_VALUE_INVALID'; Call = { Find-KNATTaniumEndpoint -By Name -Value ('a' * 257) -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SENSOR_NAME_INVALID'; Call = { Find-KNATTaniumEndpoint -By Sensor -Value 'x' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SENSOR_NAME_INVALID'; Call = { Find-KNATTaniumEndpoint -By Sensor -Sensor ('s' * 129) -Value 'x' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_SENSOR_NAME_INVALID'; Call = { Find-KNATTaniumEndpoint -By Model -Sensor 'Chassis Type' -Value 'x' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root } }
+                @{ Code = 'KNAT_TANIUM_TOKEN_REQUIRED'; Call = { Find-KNATTaniumEndpoint -By Name -Value 'pc1' -Configuration (New-KNATReadTestConfiguration -Api @{ allowTokenPersistence = $false }) -SecretRoot (Join-Path $TestDrive 'find-nosecret') -OperationRoot $root } }
+            )
+            foreach ($case in $cases) {
+                (Get-KNATReadTestError $case.Call).FullyQualifiedErrorId | Should BeExactly $case.Code
+            }
+            @(Get-KNATReadTestRequests).Count | Should Be 0
+            Test-Path -LiteralPath $root | Should Be $false
+        }
+    }
+
+    Context 'Get-KNATTaniumSensor (0.24.0 sensor list)' {
+        It 'lists the sensors sorted by name and filters by name on this computer' {
+            $root = Join-Path $TestDrive 'sensors'
+            $nodes = @(
+                '{"name":"Operating System","description":"The OS","category":"Operating System","harvested":true,"hidden":false}',
+                '{"name":"Chassis Type","description":"Laptop or desktop","category":"Hardware","harvested":false,"hidden":false}',
+                '{"name":"BIOS Version","description":null,"category":"Hardware","harvested":true,"hidden":true}',
+                '{"name":"","description":"no name"}'
+            )
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Root 'sensors' -Nodes $nodes))
+            $sensors = @(Get-KNATTaniumSensor -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot $root -WarningVariable warnings -WarningAction SilentlyContinue)
+            @($warnings).Count | Should Be 0
+            (@($sensors | ForEach-Object { $_.Name }) -join ',') | Should BeExactly 'BIOS Version,Chassis Type,Operating System'
+            $sensors[0].PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.Sensor'
+            $sensors[0].Hidden | Should Be $true
+            $sensors[1].Harvested | Should Be $false
+            $sensors[1].Category | Should BeExactly 'Hardware'
+            $sensors[2].Description | Should BeExactly 'The OS'
+            $request = @(Get-KNATReadTestRequests)[0]
+            (Get-KNATReadTestQueryName $request) | Should Be 'KnatSensors'
+            ($null -eq $request.variables.PSObject.Properties['filter']) | Should Be $true
+            (Get-KNATReadTestOperation -Root $root).Operation.Function | Should Be 'Get-KNATTaniumSensor'
+
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Root 'sensors' -Nodes $nodes))
+            $filtered = @(Get-KNATTaniumSensor -Name 'bios' -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'sensors2'))
+            (@($filtered | ForEach-Object { $_.Name }) -join ',') | Should BeExactly 'BIOS Version'
+        }
+
+        It 'asks for names only when the Gateway does not know the other sensor fields' {
+            $mismatch = New-KNATReadTestResponse -StatusCode 400 -Body '{"errors":[{"message":"Cannot query field \"harvested\" on type \"Sensor\".","extensions":{"code":"graphql_validation_failed"}}]}'
+            Set-KNATReadTestQueue @($mismatch, (New-KNATReadTestPage -Root 'sensors' -Nodes @('{"name":"Chassis Type","description":"Laptop or desktop"}')))
+            $sensors = @(Get-KNATTaniumSensor -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'sensors3') -WarningVariable warnings -WarningAction SilentlyContinue)
+            $sensors.Count | Should Be 1
+            $sensors[0].Name | Should BeExactly 'Chassis Type'
+            $sensors[0].Harvested | Should BeNullOrEmpty
+            (@($warnings) -join ' ') | Should Match 'names and descriptions only'
+            (@(Get-KNATReadTestRequests | ForEach-Object { Get-KNATReadTestQueryName $_ }) -join ',') | Should BeExactly 'KnatSensors,KnatSensorsMinimal'
+        }
+
+        It 'says when the list is cut short, and refuses a closed gate or a bad filter before any request' {
+            Set-KNATReadTestQueue @((New-KNATReadTestPage -Root 'sensors' -Nodes @('{"name":"A","description":null}', '{"name":"B","description":null}') -HasNextPage $true -EndCursor 'c1'))
+            $sensors = @(Get-KNATTaniumSensor -MaximumResults 1 -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken -OperationRoot (Join-Path $TestDrive 'sensors4') -WarningVariable warnings -WarningAction SilentlyContinue)
+            $sensors.Count | Should Be 1
+            (@($warnings) -join ' ') | Should Match 'KNAT_TANIUM_TRUNCATED'
+            Set-KNATReadTestQueue
+            (Get-KNATReadTestError { Get-KNATTaniumSensor -Configuration (New-KNATReadTestConfiguration -ApiEnabled $false) -ApiToken $script:TestToken }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_DISABLED'
+            (Get-KNATReadTestError { Get-KNATTaniumSensor -Name ('n' * 129) -Configuration (New-KNATReadTestConfiguration) -ApiToken $script:TestToken }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_SENSOR_NAME_INVALID'
+            @(Get-KNATReadTestRequests).Count | Should Be 0
+        }
+
+        It 'exports both commands with help and SecureString tokens' {
+            foreach ($name in @('Find-KNATTaniumEndpoint', 'Get-KNATTaniumSensor')) {
+                $command = Get-Command -Module KNAT -Name $name -ErrorAction SilentlyContinue
+                $command | Should Not BeNullOrEmpty
+                $command.Parameters['ApiToken'].ParameterType.FullName | Should Be 'System.Security.SecureString'
+                (Get-Help $name).Synopsis | Should Not Match '^\s*$'
+            }
         }
     }
 }

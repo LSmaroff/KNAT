@@ -160,7 +160,7 @@ Describe 'KNAT Tanium live questions' {
                 $failure.FullyQualifiedErrorId | Should BeExactly $case.Code
             }
             $shipped = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'lq1\u.json') -LastValidConfigurationPath (Join-Path $TestDrive 'lq1\l.json') -DoNotUpdateLastValid
-            (Get-KNATQuestionTestError { Invoke-KNATTaniumQuestion -ComputerName 'pc1' -Sensor 'Computer Name' -Configuration $shipped -ApiToken $script:TestToken -OperationRoot $root -Confirm:$false }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_DISABLED'
+            (Get-KNATQuestionTestError { Invoke-KNATTaniumQuestion -ComputerName 'pc1' -Sensor 'Computer Name' -Configuration $shipped -ApiToken $script:TestToken -OperationRoot $root -Confirm:$false }).FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_LIVE_QUESTIONS_DISABLED'
             Test-Path -LiteralPath $root | Should Be $false
             Assert-MockCalled -ModuleName KNAT -CommandName Invoke-KNATTaniumHttpRequest -Times 0 -Exactly -Scope It
         }

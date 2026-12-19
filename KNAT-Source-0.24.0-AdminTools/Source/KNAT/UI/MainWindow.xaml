@@ -1340,16 +1340,16 @@
       <Setter Property="HorizontalScrollBarVisibility" Value="Auto"/>
     </Style>
 
-    <!-- Tables: no fill of their own, an Overlay header strip (28 high, radius 4) and 28 px rows (26 when grouped).
-         The selected row gets the Selection fill with radius 4. -->
+    <!-- Tables: no fill of their own, an Overlay header strip (26 high, radius 4) and compact 22 px rows with
+         12.5 px text, so long lists show more rows. The selected row gets the Selection fill with radius 4. -->
     <Style TargetType="DataGrid">
       <Setter Property="Background" Value="Transparent"/>
       <Setter Property="Foreground" Value="{DynamicResource TextBrush}"/>
       <Setter Property="BorderBrush" Value="{DynamicResource TableEdgeBrush}"/>
       <Setter Property="BorderThickness" Value="0"/>
-      <Setter Property="FontSize" Value="13"/>
-      <Setter Property="RowHeight" Value="28"/>
-      <Setter Property="ColumnHeaderHeight" Value="28"/>
+      <Setter Property="FontSize" Value="12.5"/>
+      <Setter Property="RowHeight" Value="22"/>
+      <Setter Property="ColumnHeaderHeight" Value="26"/>
       <Setter Property="GridLinesVisibility" Value="None"/>
       <Setter Property="HeadersVisibility" Value="Column"/>
       <Setter Property="RowBackground" Value="Transparent"/>
@@ -1422,11 +1422,6 @@
           </ControlTemplate>
         </Setter.Value>
       </Setter>
-      <Style.Triggers>
-        <Trigger Property="IsGrouping" Value="True">
-          <Setter Property="RowHeight" Value="26"/>
-        </Trigger>
-      </Style.Triggers>
     </Style>
     <Style x:Key="ColumnGripper" TargetType="Thumb">
       <Setter Property="Width" Value="8"/>
@@ -1582,7 +1577,7 @@
           <ControlTemplate TargetType="DataGridCell">
             <Border Background="Transparent" Padding="{TemplateBinding Padding}" SnapsToDevicePixels="True">
               <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="4"
-                      Height="22" Padding="8,0" HorizontalAlignment="Left" VerticalAlignment="Center" TextElement.FontSize="12">
+                      Height="18" Padding="7,0" HorizontalAlignment="Left" VerticalAlignment="Center" TextElement.FontSize="11.5">
                 <ContentPresenter VerticalAlignment="Center"/>
               </Border>
             </Border>
@@ -2184,7 +2179,7 @@
                     </UniformGrid>
                     <UniformGrid Columns="5">
                       <Button x:Name="EndpointToolsTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconTerminal}"
-                              Content="Re_mote tools" AutomationProperties.HelpText="RDP, consoles, C$, GPResult, BitLocker"/>
+                              Content="Re_mote tools" AutomationProperties.HelpText="RDP, consoles, C$, GPResult, storage map"/>
                       <Button x:Name="EndpointInventoryTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconList}"
                               Content="_Inventory" AutomationProperties.HelpText="Hardware, network, sessions, events"/>
                       <Button x:Name="EndpointHealthTileButton" Style="{StaticResource TileSmall}" Tag="{StaticResource IconHeart}"
@@ -2270,6 +2265,16 @@
                       <Button x:Name="EndpointCopyFileButton" Grid.Row="2" Grid.Column="1" Grid.ColumnSpan="2" Content="Copy _a file here..." Margin="0,0,8,0"
                               ToolTip="Copies a file from this PC to the folder on the computer and checks it."/>
                     </Grid>
+                    <TextBlock Text="Storage map" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
+                    <WrapPanel>
+                      <TextBlock Text="Drive" VerticalAlignment="Center" Margin="0,0,8,8" Foreground="{DynamicResource MutedBrush}"/>
+                      <TextBox x:Name="EndpointStorageDriveTextBox" Width="44" Text="C" MaxLength="3" Margin="0,0,8,8" AutomationProperties.Name="Drive letter to scan"
+                               ToolTip="The drive on the computer to measure, such as C."/>
+                      <Button x:Name="EndpointStorageScanButton" Content="Sca_n drive" Margin="0,0,8,8"
+                              ToolTip="Measures every folder on the drive and shows what is using the space as a map of blocks. Reads folder listings only; nothing on the computer is changed. A full drive can take a few minutes."/>
+                      <Button x:Name="EndpointStorageShowButton" Content="S_how last map" Margin="0,0,8,8" IsEnabled="False"
+                              ToolTip="Opens the map of the last scan again."/>
+                    </WrapPanel>
                     <TextBlock Text="Profile cleanup" Style="{StaticResource FieldLabel}" Margin="0,12,0,4"/>
                     <WrapPanel>
                       <TextBlock Text="Unused for" VerticalAlignment="Center" Margin="0,0,8,8" Foreground="{DynamicResource MutedBrush}"/>
@@ -2282,7 +2287,7 @@
                               ToolTip="Removes the profiles that meet the rules. Loaded, special, roaming and excluded profiles are never removed. Asks first."/>
                     </WrapPanel>
                     <TextBlock Style="{StaticResource HintText}" Margin="0,0,0,0"
-                               Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept."/>
+                               Text="The tools open in their own windows with your admin session. The Group Policy report covers computer policy and can take a minute. Recovery keys appear in the results only; copy what you need, they are not kept. The storage map opens in its own window; the largest folders are also listed in the results."/>
                   </StackPanel>
 
                   <!-- Restart / log off -->
@@ -2955,9 +2960,16 @@
             <ScrollViewer Style="{StaticResource WorkspaceScroll}">
               <Grid MinWidth="700" Width="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}" HorizontalAlignment="Left">
                 <StackPanel Margin="6,0,6,12">
-                  <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10" Content="Connection"/>
+                  <ContentControl Style="{StaticResource SectionRule}" Margin="0,0,0,10" Content="Set up Tanium"/>
                   <TextBlock x:Name="TaniumConnectionStatusText" Style="{StaticResource BodyMuted}" Margin="0,0,0,12"
                              Text="Tanium Gateway is parked. Set Tanium.enabled and Tanium.api.enabled to true in an authorized configuration, then restart KNAT."/>
+                  <!-- When the saved API key expires. KNAT sets the text and the tone (Ok, Warn or Bad colours). -->
+                  <Border x:Name="TaniumTokenExpiryBanner" Visibility="Collapsed" Margin="0,0,0,12" Padding="12,8" CornerRadius="4"
+                          BorderThickness="1" BorderBrush="{DynamicResource NoticeLineBrush}" Background="{DynamicResource OkBackBrush}"
+                          HorizontalAlignment="Left" MaxWidth="1120">
+                    <TextBlock x:Name="TaniumTokenExpiryText" TextWrapping="Wrap" FontWeight="SemiBold" Foreground="{DynamicResource OkBrush}"
+                               AutomationProperties.LiveSetting="Polite" AutomationProperties.HelpText="Tanium API key expiry"/>
+                  </Border>
                   <Grid>
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>
@@ -2965,18 +2977,36 @@
                       <RowDefinition Height="Auto"/>
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
-                      <ColumnDefinition Width="*" MinWidth="200"/>
-                      <ColumnDefinition Width="300"/>
+                      <ColumnDefinition Width="*" MinWidth="232"/>
                       <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Tanium Server" Style="{StaticResource FieldLabel}"/>
-                    <TextBlock Grid.Row="0" Grid.Column="1" Text="API token" Style="{StaticResource FieldLabel}"/>
-                    <TextBlock x:Name="TaniumServerText" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" VerticalAlignment="Center"
-                               FontFamily="{StaticResource MonoFont}" Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis"
-                               Text="Not configured" AutomationProperties.Name="Tanium Server"/>
-                    <PasswordBox x:Name="TaniumApiTokenBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" MaxLength="512"
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="1. Tanium Server address" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumServerTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="255"
+                             FontFamily="{StaticResource MonoFont}" Tag="tanium.example.mil" AutomationProperties.Name="Tanium Server address"
+                             ToolTip="The host name of your Tanium Server: the address you open the Tanium Console at. KNAT saves it in your settings on this PC."/>
+                    <Button x:Name="TaniumSaveServerButton" Grid.Row="1" Grid.Column="1" Content="Save Address" IsEnabled="False" Margin="0"
+                            ToolTip="Saves the address in your KNAT settings on this PC. Nothing is sent to Tanium."/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <Grid Margin="0,12,0,0">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="230"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="2. API key (Tanium calls it an API token)" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="3. Key expires" Style="{StaticResource FieldLabel}"/>
+                    <PasswordBox x:Name="TaniumApiTokenBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="512"
                                  FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="Tanium API token"
-                                 ToolTip="A Tanium API token (token-...). It is kept only in memory and is never logged or written to the configuration."/>
+                                 ToolTip="Paste the key from the Tanium Console (it starts with token-). It is never logged, shown, or written to the settings file."/>
+                    <TextBox x:Name="TaniumKeyExpiryTextBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" MaxLength="32"
+                             Tag="Days or date: 7 or 2026-12-23" AutomationProperties.Name="Tanium API key expiry"
+                             ToolTip="When this key stops working: the number of days you chose in Tanium (counted from today), or the date. KNAT warns you before it expires."/>
                     <Button x:Name="TaniumTestConnectionButton" Grid.Row="1" Grid.Column="2" Margin="0" Style="{DynamicResource PrimaryButton}"
                             IsEnabled="False" AutomationProperties.Name="Test Connection">
                       <StackPanel Orientation="Horizontal">
@@ -2987,12 +3017,99 @@
                     <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
                   </Grid>
                   <TextBlock x:Name="TaniumTokenHintText" Style="{StaticResource HintText}" Visibility="Collapsed"
-                             Text="Leave the token empty to use the token saved on this PC."/>
+                             Text="A key is saved on this PC. Leave the key box empty to use it, or paste a new key to replace it."/>
                   <StackPanel Orientation="Horizontal" Margin="0,12,0,0">
-                    <CheckBox x:Name="TaniumRememberTokenCheckBox" Content="Remember on this PC" Visibility="Collapsed" VerticalAlignment="Center"
-                              ToolTip="After a successful Test Connection, KNAT saves the token encrypted for your Windows account on this PC (DPAPI)."/>
-                    <Button x:Name="TaniumForgetTokenButton" Content="Forget Saved Token" Visibility="Collapsed" IsEnabled="False" Margin="0"/>
+                    <CheckBox x:Name="TaniumRememberTokenCheckBox" Content="Remember on this PC" IsChecked="True" Visibility="Collapsed" VerticalAlignment="Center"
+                              Margin="0,0,12,0"
+                              ToolTip="After a successful Test Connection, KNAT saves the key encrypted for your Windows account on this PC (DPAPI)."/>
+                    <Button x:Name="TaniumForgetTokenButton" Content="Forget Saved Key" Visibility="Collapsed" IsEnabled="False" Margin="0,0,8,0"/>
+                    <Button x:Name="TaniumTokenHelpButton" Content="How to get an API key" Margin="0"
+                            ToolTip="Shows or hides the steps for creating an API key in the Tanium Console."
+                            AutomationProperties.Name="How to get a Tanium API key"/>
                   </StackPanel>
+                  <!-- The tutorial: shown when no key is saved, and from the button above -->
+                  <Border x:Name="TaniumTokenHelpPanel" Visibility="Collapsed" Margin="0,12,0,0" Padding="14,12,14,14" CornerRadius="6"
+                          Background="{DynamicResource BaseBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
+                          HorizontalAlignment="Left" MaxWidth="1120" AutomationProperties.Name="How to get a Tanium API key">
+                    <StackPanel>
+                      <TextBlock Text="Get an API key from the Tanium Console" FontSize="14" FontWeight="SemiBold" Foreground="{DynamicResource TextBrush}"/>
+                      <TextBlock Style="{StaticResource HintText}" Margin="0,4,0,0"
+                                 Text="An API key lets KNAT read Tanium as you, with your Tanium permissions. Creating one takes about a minute. The labels can differ a little between Tanium versions."/>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="1" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Open the Tanium Console in your browser and sign in as usual. It is at the Tanium Server address above."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="2" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Open the main menu and go to Administration &gt; Permissions &gt; API Tokens."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="3" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Select New API Token."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="4" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Fill in the form. Notes: something you will recognise, such as KNAT. Expiration: the number of days the key should work; Tanium uses 7 if you leave it empty, and your Tanium administrators set the longest allowed. Trusted IP addresses: the address of this PC, shown below. The key works only from the addresses listed."/>
+                      </Grid>
+                      <Grid Margin="26,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="Auto"/>
+                          <ColumnDefinition Width="*" MaxWidth="420"/>
+                          <ColumnDefinition Width="Auto"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="This PC" Style="{StaticResource FieldLabel}" Margin="0,0,10,0" VerticalAlignment="Center"/>
+                        <TextBox x:Name="TaniumHelpAddressTextBox" Grid.Column="1" IsReadOnly="True" Margin="0,0,8,0"
+                                 FontFamily="{StaticResource MonoFont}" AutomationProperties.Name="IP address of this PC"
+                                 ToolTip="The IPv4 address of this PC, for the Trusted IP addresses box in Tanium. If Tanium still rejects the key, ask your Tanium administrators which address the server sees."/>
+                        <Button x:Name="TaniumCopyAddressButton" Grid.Column="2" Content="Copy Address" Margin="0"/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="5" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Select Save. Tanium shows the key only once, for a few minutes: select the Copy icon. The key starts with token-."/>
+                      </Grid>
+                      <Grid Margin="0,8,0,0">
+                        <Grid.ColumnDefinitions>
+                          <ColumnDefinition Width="26"/>
+                          <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Text="6" FontWeight="SemiBold" Foreground="{DynamicResource AccentLightBrush}"/>
+                        <TextBlock Grid.Column="1" TextWrapping="Wrap" Foreground="{DynamicResource TextBrush}"
+                                   Text="Back here, paste the key into API key (Ctrl+V), type the same number of days into Key expires, and select Test Connection. KNAT checks the key and remembers it on this PC, encrypted for your Windows account."/>
+                      </Grid>
+                      <TextBlock Style="{StaticResource HintText}" Margin="0,12,0,0"
+                                 Text="No API Tokens page, or no New API Token button? Your Tanium account needs the Token permission: ask your Tanium administrators. When a key expires or Tanium rejects it, create a new one the same way. To stop a key working, delete it on the API Tokens page."/>
+                    </StackPanel>
+                  </Border>
+                  <!-- Saved in the user's settings at once; the certificate picker below follows it. -->
+                  <CheckBox x:Name="TaniumSmartCardCheckBox" Content="This server needs my CAC/PIV certificate" IsEnabled="False"
+                            Margin="0,12,0,0" HorizontalAlignment="Left"
+                            AutomationProperties.Name="Present my CAC or PIV certificate to the Tanium Server"
+                            ToolTip="Turn this on when the Tanium Server asks for your smart-card certificate (Test Connection says so). KNAT then presents it with each request, and Windows asks for your PIN. Saved in your KNAT settings on this PC."/>
                   <Grid x:Name="TaniumCertificatePanel" Margin="0,12,0,0" Visibility="Collapsed">
                     <Grid.RowDefinitions>
                       <RowDefinition Height="Auto"/>
@@ -3011,7 +3128,82 @@
                     <ContentControl Grid.Row="2" Grid.ColumnSpan="2" Style="{StaticResource FieldError}" Tag="FieldError"/>
                   </Grid>
                   <TextBlock Style="{StaticResource HintText}"
-                             Text="KNAT sends the token only to the configured Tanium Server over HTTPS. It is never logged, shown, or written to the configuration. Tanium permissions come from the token's persona."/>
+                             Text="KNAT sends the key only to the Tanium Server above, over HTTPS. It is never logged, shown, or written to the settings file. What you can see in Tanium comes from the key's persona."/>
+
+                  <ContentControl Style="{StaticResource SectionRule}" Content="Find computers"/>
+                  <Grid>
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="210"/>
+                      <ColumnDefinition Width="140"/>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Search by" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Match" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="2" Text="Look for" Style="{StaticResource FieldLabel}"/>
+                    <ComboBox x:Name="TaniumSearchFieldComboBox" Grid.Row="1" Grid.Column="0" SelectedIndex="0" Margin="0,0,8,0"
+                              AutomationProperties.Name="Tanium search field">
+                      <ComboBoxItem Content="Serial number" Tag="SerialNumber"/>
+                      <ComboBoxItem Content="Last logged-in user" Tag="User"/>
+                      <ComboBoxItem Content="IP address" Tag="IPAddress"/>
+                      <ComboBoxItem Content="MAC address" Tag="MacAddress"/>
+                      <ComboBoxItem Content="Computer name" Tag="Name"/>
+                      <ComboBoxItem Content="Model" Tag="Model"/>
+                      <ComboBoxItem Content="Manufacturer" Tag="Manufacturer"/>
+                      <ComboBoxItem Content="Operating system" Tag="OperatingSystem"/>
+                      <ComboBoxItem Content="Domain" Tag="Domain"/>
+                      <ComboBoxItem Content="Any sensor..." Tag="Sensor"/>
+                    </ComboBox>
+                    <ComboBox x:Name="TaniumSearchMatchComboBox" Grid.Row="1" Grid.Column="1" SelectedIndex="0" Margin="0,0,8,0"
+                              AutomationProperties.Name="Tanium search match">
+                      <ComboBoxItem Content="Contains" Tag="Contains"/>
+                      <ComboBoxItem Content="Equals" Tag="Equals"/>
+                      <ComboBoxItem Content="Starts with" Tag="StartsWith"/>
+                      <ComboBoxItem Content="Ends with" Tag="EndsWith"/>
+                    </ComboBox>
+                    <TextBox x:Name="TaniumSearchValueTextBox" Grid.Row="1" Grid.Column="2" Margin="0,0,8,0" MaxLength="256"
+                             Tag="What to look for" AutomationProperties.Name="Tanium search value"
+                             ToolTip="The text to look for in the field or sensor chosen on the left. Press Enter to search."/>
+                    <Button x:Name="TaniumSearchButton" Grid.Row="1" Grid.Column="3" Margin="0" Style="{DynamicResource PrimaryButton}"
+                            IsEnabled="False" AutomationProperties.Name="Find Computers">
+                      <StackPanel Orientation="Horizontal">
+                        <Path Style="{StaticResource Icon}" Data="{StaticResource IconSearch}" Margin="0,0,8,0"/>
+                        <TextBlock Text="Find Computers" VerticalAlignment="Center"/>
+                      </StackPanel>
+                    </Button>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="4" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <!-- Shown while "Any sensor..." is chosen -->
+                  <Grid x:Name="TaniumSearchSensorPanel" Margin="0,12,0,0" Visibility="Collapsed">
+                    <Grid.RowDefinitions>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                      <RowDefinition Height="Auto"/>
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="*" MinWidth="200"/>
+                      <ColumnDefinition Width="Auto"/>
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Grid.Row="0" Grid.Column="0" Text="Sensor name" Style="{StaticResource FieldLabel}"/>
+                    <TextBlock Grid.Row="0" Grid.Column="1" Text="Or pick from the list" Style="{StaticResource FieldLabel}"/>
+                    <TextBox x:Name="TaniumSearchSensorTextBox" Grid.Row="1" Grid.Column="0" Margin="0,0,8,0" MaxLength="128"
+                             Tag="Chassis Type" AutomationProperties.Name="Tanium sensor name"
+                             ToolTip="The exact name of a Tanium sensor, as shown in the Tanium Console. Press Enter to search."/>
+                    <ComboBox x:Name="TaniumSearchSensorComboBox" Grid.Row="1" Grid.Column="1" Margin="0,0,8,0" IsEnabled="False"
+                              AutomationProperties.Name="Tanium sensor list"
+                              ToolTip="Select Load Sensor List to fill this list from Tanium, then pick a sensor."/>
+                    <Button x:Name="TaniumLoadSensorsButton" Grid.Row="1" Grid.Column="2" Content="Load Sensor List" IsEnabled="False" Margin="0"
+                            ToolTip="Reads the names of the sensors from Tanium. The results table lists them with their descriptions."/>
+                    <ContentControl Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource FieldError}" Tag="FieldError"/>
+                  </Grid>
+                  <TextBlock Style="{StaticResource HintText}"
+                             Text="Searches the data the Tanium Server already holds; computers are not contacted. Double-click a result to open that computer in Endpoint. A sensor search works for the sensors Tanium stores readings for, which your Tanium administrators choose. Users are shown for a search by user, or with the switch below."/>
 
                   <ContentControl Style="{StaticResource SectionRule}" Content="Endpoints (cached Tanium data)"/>
                   <Grid>
@@ -3645,6 +3837,7 @@
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
                   <ColumnDefinition Width="Auto"/>
+                  <ColumnDefinition Width="Auto"/>
                 </Grid.ColumnDefinitions>
                 <!-- The summary of the rows on show. The status line beside it says the same after a run, so the
                      summary is not drawn; KNAT still fills it for the empty-table text and for screen readers. -->
@@ -3692,8 +3885,12 @@
                 </Button>
                 <CheckBox x:Name="ResultAllColumnsCheckBox" Grid.Column="6" Content="All columns" Margin="8,0,0,0" VerticalAlignment="Center"
                           FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
-                          ToolTip="Shows every column in the table instead of the key columns. The details panel always shows every field."
+                          ToolTip="Shows every column in the table instead of the key columns. The details cards always show every field."
                           AutomationProperties.Name="Show all columns"/>
+                <CheckBox x:Name="ResultDetailsCheckBox" Grid.Column="7" Content="Details" IsChecked="True" Margin="12,0,0,0" VerticalAlignment="Center"
+                          FontSize="12.5" Foreground="{DynamicResource MutedBrush}"
+                          ToolTip="Shows the fields of the selected row in cards under the table. Clear it to give the table the whole height."
+                          AutomationProperties.Name="Show details of the selected row"/>
                 <Button x:Name="ExportButton" Grid.Column="4" Style="{StaticResource GhostButton}" IsEnabled="False" Margin="0,0,4,0"
                         Foreground="{DynamicResource MutedBrush}"
                         ToolTip="Export writes only to an operator-selected local JSON or CSV file."
@@ -3717,48 +3914,65 @@
             </TabControl.Tag>
             <TabItem Header="Table" Style="{StaticResource SegmentTab}">
               <Grid>
-                <!-- 0.24.0: several rows show the key columns, and the details panel on the right lists every
-                     field of the selected row. One row shows only the details list, at full width. -->
-                <Grid.ColumnDefinitions>
-                  <ColumnDefinition x:Name="ResultTableColumn" Width="*"/>
-                  <ColumnDefinition x:Name="ResultDetailColumn" Width="0"/>
-                </Grid.ColumnDefinitions>
-                <Border x:Name="ResultDetailPanel" Grid.Column="1" Margin="10,0,0,0" Padding="12,8,6,8" CornerRadius="4"
-                        Background="{DynamicResource BaseBrush}" BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1"
-                        Visibility="Collapsed">
+                <!-- 0.24.0 property sheet: every field of one result, grouped into cards that are laid out in
+                     columns. One row shows only the cards, at full height. Several rows show the table with
+                     the cards of the selected row under it (KNAT limits their height; "Details" hides them). -->
+                <Grid.RowDefinitions>
+                  <RowDefinition x:Name="ResultTableRow" Height="*"/>
+                  <RowDefinition x:Name="ResultDetailRow" Height="Auto"/>
+                </Grid.RowDefinitions>
+                <Border x:Name="ResultDetailPanel" Grid.Row="1" Margin="0,8,0,0" Visibility="Collapsed">
                   <DockPanel>
-                    <TextBlock x:Name="ResultDetailTitleText" DockPanel.Dock="Top" Margin="0,0,0,6" FontWeight="SemiBold"
+                    <TextBlock x:Name="ResultDetailTitleText" DockPanel.Dock="Top" Margin="2,0,0,6" FontWeight="SemiBold"
                                Foreground="{DynamicResource TextBrush}" TextTrimming="CharacterEllipsis" Text="Details"/>
-                    <ItemsControl x:Name="ResultDetailList" AutomationProperties.Name="Details of the selected row"
-                                  VirtualizingPanel.IsVirtualizing="True" ScrollViewer.CanContentScroll="True">
-                      <ItemsControl.Template>
-                        <ControlTemplate TargetType="ItemsControl">
-                          <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Focusable="False">
-                            <ItemsPresenter/>
-                          </ScrollViewer>
-                        </ControlTemplate>
-                      </ItemsControl.Template>
-                      <ItemsControl.ItemsPanel>
-                        <ItemsPanelTemplate>
-                          <VirtualizingStackPanel/>
-                        </ItemsPanelTemplate>
-                      </ItemsControl.ItemsPanel>
-                      <ItemsControl.ItemTemplate>
-                        <DataTemplate>
-                          <Grid Margin="0,2,0,2">
-                            <Grid.ColumnDefinitions>
-                              <ColumnDefinition Width="190"/>
-                              <ColumnDefinition Width="*"/>
-                            </Grid.ColumnDefinitions>
-                            <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
-                                       TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,1,10,0"/>
-                            <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
-                                     BorderThickness="0" Background="Transparent" Padding="0" FontSize="13"
-                                     Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="{Binding Label}"/>
-                          </Grid>
-                        </DataTemplate>
-                      </ItemsControl.ItemTemplate>
-                    </ItemsControl>
+                    <ScrollViewer x:Name="ResultDetailScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto"
+                                  Focusable="False">
+                      <!-- One item per column (KNAT picks the column count from the width); each column holds cards -->
+                      <ItemsControl x:Name="ResultDetailList" Focusable="False" AutomationProperties.Name="Details of the selected row">
+                        <ItemsControl.ItemsPanel>
+                          <ItemsPanelTemplate>
+                            <UniformGrid Rows="1"/>
+                          </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                        <ItemsControl.ItemTemplate>
+                          <DataTemplate>
+                            <ItemsControl ItemsSource="{Binding Cards}" Focusable="False" Margin="0,0,8,0" VerticalAlignment="Top">
+                              <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                  <Border Margin="0,0,0,8" Padding="10,7,8,8" CornerRadius="6" Background="{DynamicResource BaseBrush}"
+                                          BorderBrush="{DynamicResource StrokeBrush}" BorderThickness="1">
+                                    <StackPanel>
+                                      <TextBlock Text="{Binding Title}" FontSize="12" FontWeight="SemiBold" Margin="0,0,0,4"
+                                                 Foreground="{DynamicResource AccentLightBrush}" TextTrimming="CharacterEllipsis"/>
+                                      <!-- The label column is as wide as the longest label of the card (190 at most) -->
+                                      <ItemsControl ItemsSource="{Binding Items}" Focusable="False" Grid.IsSharedSizeScope="True"
+                                                    AutomationProperties.Name="{Binding Title}">
+                                        <ItemsControl.ItemTemplate>
+                                          <DataTemplate>
+                                            <Grid Margin="0,1,0,1">
+                                              <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto" MaxWidth="190" SharedSizeGroup="DetailLabel"/>
+                                                <ColumnDefinition Width="*"/>
+                                              </Grid.ColumnDefinitions>
+                                              <TextBlock Text="{Binding Label}" Foreground="{DynamicResource MutedBrush}" FontSize="12.5"
+                                                         TextTrimming="CharacterEllipsis" ToolTip="{Binding Label}" Margin="0,0,14,0"/>
+                                              <TextBox Grid.Column="1" Text="{Binding Value, Mode=OneWay}" IsReadOnly="True" TextWrapping="Wrap"
+                                                       BorderThickness="0" Background="Transparent" Padding="0" FontSize="12.5"
+                                                       MinHeight="0" VerticalContentAlignment="Top" VerticalAlignment="Top"
+                                                       Foreground="{DynamicResource TextBrush}" AutomationProperties.Name="{Binding Label}"/>
+                                            </Grid>
+                                          </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                      </ItemsControl>
+                                    </StackPanel>
+                                  </Border>
+                                </DataTemplate>
+                              </ItemsControl.ItemTemplate>
+                            </ItemsControl>
+                          </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                      </ItemsControl>
+                    </ScrollViewer>
                   </DockPanel>
                 </Border>
                 <DataGrid x:Name="ResultDataGrid" IsReadOnly="True" AutoGenerateColumns="True"
@@ -3783,6 +3997,11 @@
                       <MenuItem x:Name="ResultCopyRowsMenuItem" Header="Copy selected rows" InputGestureText="Ctrl+C">
                         <MenuItem.Icon>
                           <Path Style="{StaticResource Icon}" Data="{StaticResource IconCopy}"/>
+                        </MenuItem.Icon>
+                      </MenuItem>
+                      <MenuItem x:Name="ResultOpenEndpointMenuItem" Header="Open in Endpoint" InputGestureText="Double-click">
+                        <MenuItem.Icon>
+                          <Path Style="{StaticResource Icon}" Data="{StaticResource IconMonitor}"/>
                         </MenuItem.Icon>
                       </MenuItem>
                       <Separator/>

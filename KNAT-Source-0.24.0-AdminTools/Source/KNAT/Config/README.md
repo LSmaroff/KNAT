@@ -96,9 +96,12 @@ user configuration to turn them on again.
 (no mutations) and never falls back to the Tanium REST API.
 
 The API gate is open only when both `Tanium.enabled` and `Tanium.api.enabled` are the Boolean
-value `true`. Text such as `"true"` or the number `1` keeps the gate closed. `Tanium.api.enabled`,
-`Tanium.api.allowTokenPersistence`, and `Tanium.api.allowLiveQuestions` ship `false`, and
-`Tanium.api.serverUrl` ships empty, so the shipped configuration never contacts Tanium.
+value `true`. Text such as `"true"` or the number `1` keeps the gate closed. Since 0.24.0
+`Tanium.api.enabled` and `Tanium.api.allowTokenPersistence` ship `true`, so an operator can set
+Tanium up in the Tanium tab; `Tanium.api.allowLiveQuestions` ships `false`.
+`Tanium.api.serverUrl` ships empty, so the shipped configuration never contacts Tanium: the
+operator saves the address in the tab or with `Set-KNATTaniumServerUrl`, which writes this key
+to `knat.user.json`. A site that does not want Tanium sets `Tanium.api.enabled` to `false`.
 `Get-KNATTaniumProvider` and `Get-KNATDiagnosticSnapshot` report the gates without network
 activity.
 
@@ -120,9 +123,10 @@ bundle.
 | `maximumMembershipGroups` | `100` | Integer 1-500. Computer groups checked in one membership request. |
 | `busyRetryCount` | `1` | Integer 0-2. Retries after HTTP 503 (Gateway busy). No other error is retried. |
 | `busyRetryDelaySeconds` | `60` | Integer 10-120. Wait before each 503 retry. |
-| `clientCertificateMode` | `"None"` | `None` or `SmartCard` (present a CAC/PIV certificate from `Cert:\CurrentUser\My`). |
+| `clientCertificateMode` | `"None"` | `None` or `SmartCard` (present a CAC/PIV certificate from `Cert:\CurrentUser\My`). The Tanium tab's **This server needs my CAC/PIV certificate** and `Set-KNATTaniumClientCertificateMode` write this key to the user's settings. |
 | `clientCertificateThumbprint` | `""` | Empty, or 40 hexadecimal characters without spaces. Pins the SmartCard certificate. A value with mode `None` is ignored and reported as a warning. |
-| `allowTokenPersistence` | `false` | Boolean. Allows `Save-KNATTaniumApiToken` and the use of a saved token. |
+| `allowTokenPersistence` | `true` | Boolean. Allows `Save-KNATTaniumApiToken` and the use of a saved token. |
+| `tokenExpiryWarningDays` | `2` | 0 through 30. KNAT warns this many days before the recorded expiry of the API token (`Set-KNATTaniumApiTokenExpiration`). |
 | `allowLiveQuestions` | `false` | Boolean. Allows live Tanium questions (Interact). |
 | `liveQuestion.maximumTargets` | `25` | Integer 1-25. |
 | `liveQuestion.sensorAllowList` | `[]` | Array of at most 50 sensor names, each 1-128 characters without control characters, no duplicates (case-insensitive). With `allowLiveQuestions` true and an empty list, a warning says no live question can be asked. |
@@ -130,9 +134,10 @@ bundle.
 | `liveQuestion.maximumWaitSeconds` | `120` | Integer 10-600. |
 | `liveQuestion.pollIntervalSeconds` | `5` | Integer 2-60, lower than `maximumWaitSeconds`. |
 
-When the user configuration is invalid and KNAT uses the last-valid copy, `Tanium.api.enabled`,
-`Tanium.api.allowTokenPersistence`, and `Tanium.api.allowLiveQuestions` keep their shipped values
-(off), like the DRA gates, and the warning names them. `Tanium.enabled` is not reset.
+When the user configuration is invalid and KNAT uses the last-valid copy, a gate that ships
+closed (`Tanium.api.allowLiveQuestions`, like the DRA gates) keeps its shipped value, and the
+warning names it. `Tanium.api.enabled` and `Tanium.api.allowTokenPersistence` ship open, so they
+keep the last-valid value: a site that closed them is not reopened. `Tanium.enabled` is not reset.
 
 TLS: KNAT never disables certificate validation. The Tanium server certificate must chain to a
 certification authority that Windows trusts. In Windows PowerShell 5.1, KNAT adds TLS 1.2 to

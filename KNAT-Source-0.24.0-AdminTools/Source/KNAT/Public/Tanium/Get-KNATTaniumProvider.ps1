@@ -65,6 +65,17 @@ function Get-KNATTaniumProvider {
         $savedTokenState = 'Unreadable'
     }
 
+    $tokenExpiry = $null
+    try {
+        $tokenExpiry = Get-KNATTaniumApiTokenExpiration -Configuration $Configuration -SecretRoot $SecretRoot
+    }
+    catch {
+        if (-not [string]::IsNullOrWhiteSpace($SecretRoot)) {
+            throw
+        }
+        $tokenExpiry = Get-KNATTaniumTokenExpiryState -ExpiresOn $null -WarningDays $settings.TokenExpiryWarningDays
+    }
+
     $result = [pscustomobject]@{
         SchemaVersion               = '1.0'
         State                       = $state
@@ -81,6 +92,10 @@ function Get-KNATTaniumProvider {
         ClientCertificateThumbprint = $settings.ClientCertificateThumbprint
         SensorAllowList             = @($settings.SensorAllowList)
         SavedTokenState             = $savedTokenState
+        TokenExpiryState            = [string]$tokenExpiry.State
+        TokenExpiresOn              = $tokenExpiry.ExpiresOn
+        TokenDaysRemaining          = $tokenExpiry.DaysRemaining
+        TokenExpiryMessage          = [string]$tokenExpiry.Message
         NetworkActivityPerformed    = $false
     }
     $result.PSObject.TypeNames.Insert(0, 'KNAT.Tanium.Provider')

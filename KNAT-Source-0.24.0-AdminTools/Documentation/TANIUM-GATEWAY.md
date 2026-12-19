@@ -344,7 +344,8 @@ Output `KNAT.Tanium.ClientCertificate`: `Subject`, `Issuer`, `Thumbprint`, `Frie
 
 ### 5.3 Test-KNATTaniumConnection
 
-Parameters: the shared network parameters. No operation record (like the DRA provider check).
+Parameters: the shared network parameters, and `-Diagnose`. No operation record (like the DRA
+provider check).
 
 Query `KnatConnectionTest` (section 7). Server-side failures do not throw: they return a result
 with `Succeeded = $false`. Local precondition failures throw (section 5 shared rules).
@@ -354,7 +355,7 @@ Output `KNAT.Tanium.ConnectionTest`:
 | Property | Meaning |
 |---|---|
 | `Succeeded` | bool |
-| `State` | `Connected`, `TokenRejected`, `Forbidden`, `GatewayNotFound`, `GatewayUnavailable`, `Busy`, `TlsTrustFailure`, `TlsHandshakeFailure`, `RedirectRefused`, `Unreachable`, `Timeout`, `InvalidResponse`, `SchemaMismatch`, `Failed` |
+| `State` | `Connected`, `TokenRejected`, `Forbidden`, `GatewayNotFound`, `GatewayUnavailable`, `Busy`, `TlsTrustFailure`, `TlsHandshakeFailure`, `RedirectRefused`, `Unreachable`, `ConnectionClosed`, `ProxyBlocked`, `Timeout`, `InvalidResponse`, `SchemaMismatch`, `Failed` |
 | `Server` | host name only |
 | `ServerTime` | from `now` |
 | `LatencyMs` | seam duration of the successful attempt |
@@ -363,6 +364,8 @@ Output `KNAT.Tanium.ConnectionTest`:
 | `TokenSource` | `Parameter` or `Saved` |
 | `ClientCertificateThumbprint` | null when none was presented |
 | `ErrorCode`, `ErrorMessage` | null on success; scrubbed |
+| `ErrorDetail` | what Windows or the server reported (the technical message); null on success; scrubbed |
+| `NetworkChecks` | empty unless `-Diagnose` was given and no HTTP answer came back; see below |
 | `Warnings` | string array |
 | `RetrievedAt` | UTC |
 
@@ -370,6 +373,41 @@ Warning when `DefaultPersona`: "The token uses the default persona. Tanium recom
 limited to submitting only query requests for integrations such as KNAT (Tanium Gateway User
 Guide, 'Create a persona limited to submitting only query requests')." KNAT cannot prove a persona
 is read-only without sending a mutation, and it never sends one.
+
+`-Diagnose` (0.24.0): after `KNAT_TANIUM_UNREACHABLE`, `KNAT_TANIUM_CONNECTION_CLOSED`,
+`KNAT_TANIUM_PROXY`, `KNAT_TANIUM_TIMEOUT`, `KNAT_TANIUM_TLS_TRUST` or `KNAT_TANIUM_TLS_HANDSHAKE`
+the private `Test-KNATTaniumNetworkPath` checks the path to the server and returns one
+`KNAT.Tanium.NetworkCheck` per step (`Step`, `Check`, `Outcome` = Passed, Failed, Warning or
+Skipped, `Detail`):
+
+1. Address: the host and port KNAT calls.
+2. Find the server name: a DNS lookup (skipped for an IP address).
+3. Web proxy: whether Windows sends this address through a proxy for this account
+   (`[System.Net.WebRequest]::GetSystemWebProxy()`); a proxy is a Warning.
+4. Connect to port N: a plain TCP connection made directly, to at most four addresses.
+5. Secure connection (TLS): a handshake on that connection with the normal Windows certificate
+   validation (TLS 1.2 in Windows PowerShell 5.1, the Windows default in PowerShell 7). No client
+   certificate is presented, so no PIN prompt appears. The step says when the server asked for a
+   client certificate (Windows asks KNAT a second time which certificate to present).
+6. Answer without an API key: one test request on that connection, `POST` to the Gateway path
+   with the body `{}`, no `session` header and no query. Only the first line of the answer is
+   read. Any HTTP answer, even 401 or 403, passes: requests from this PC get through. A closed
+   connection or no answer fails. Skipped when step 5 did not pass.
+7. KNAT's request: what the real request reported (the KNAT code and the scrubbed text from
+   Windows).
+8. What this means: one sentence about the first thing that went wrong. When steps 1 to 5 pass,
+   it separates four cases: the server asked for a client certificate and
+   `clientCertificateMode` is `None` (the sentence names the switch on the Tanium tab and
+   `Set-KNATTaniumClientCertificateMode -Mode SmartCard`); the server drops even the test request; the server
+   answers the test request but KNAT's request timed out; the server answers the test request
+   and KNAT's request failed in another way (the text from Windows is repeated here).
+
+Each step waits at most 8 seconds. The check never uses the token and sends no query. It does not
+change or skip certificate validation, and sends nothing to a server whose certificate Windows
+does not trust. It is the only Tanium code besides the seam that opens a connection.
+[Unverified - check on NIPR]: the proxy answer for an account whose proxy comes from a PAC file;
+whether a Tanium Server that enforces CAC/PIV asks for the certificate during the handshake
+(detected in step 5) or only after the request arrives (seen in step 6).
 
 ### 5.4 Get-KNATTaniumEndpoint
 
@@ -1253,6 +1291,9 @@ Transport and HTTP:
 |---|---|---|---|
 | DNS failure | `KNAT_TANIUM_UNREACHABLE` | NameResolution | no |
 | Connection refused / unreachable | `KNAT_TANIUM_UNREACHABLE` | Connectivity | no |
+| Connected, then closed before any answer (reset, send or receive failure) | `KNAT_TANIUM_CONNECTION_CLOSED` | Connectivity | no |
+| Web proxy not found, or the proxy refused the request | `KNAT_TANIUM_PROXY` | Connectivity | no |
+| Any other failure before an HTTP answer | `KNAT_TANIUM_UNREACHABLE` (message ends with what Windows reported) | Connectivity | no |
 | Timeout | `KNAT_TANIUM_TIMEOUT` | Timeout | no |
 | Server certificate not trusted | `KNAT_TANIUM_TLS_TRUST` | Connectivity | no |
 | Other TLS handshake failure | `KNAT_TANIUM_TLS_HANDSHAKE` | Connectivity | no (hint, section 8.3) |
@@ -1346,6 +1387,7 @@ Source\KNAT\Private\Tanium\
   Get-KNATTaniumSecurityProtocolUpdate.ps1  # pure TLS decision
   Invoke-KNATTaniumHttpRequest.ps1        # THE network seam
   ConvertFrom-KNATTaniumWebError.ps1      # pure exception normalizer
+  Test-KNATTaniumNetworkPath.ps1          # 0.24.0: DNS, proxy, port, TLS and a test request without a key
   Get-KNATTaniumQueryText.ps1             # constant documents
   Invoke-KNATTaniumGraphQL.ps1            # guard, body, seam, retry, parse, map
   ConvertTo-KNATTaniumError.ps1           # HTTP/transport/GraphQL -> KNAT code table
@@ -1800,6 +1842,12 @@ Results go to the shared Table / JSON / Session History panes and export, as for
 
 ### 14.2 What the KNAT operator does
 
+Since 0.24.0 the operator does this in the Tanium tab, with no file to edit: type the Tanium
+Server address and select Save Address; select "How to get an API key" for the Console steps;
+paste the key, enter when it expires (a date or the number of days), and select Test
+Connection. KNAT saves the key for the Windows account and warns before the expiry date. The
+steps below still work and are what the tab does.
+
 1. In `knat.user.json` set `Tanium.api.enabled` to `true` and `Tanium.api.serverUrl` to
    `https://<TaniumServer FQDN>`; leave `Tanium.enabled` true. Optionally set
    `clientCertificateMode` to `SmartCard` (and a thumbprint pin), `allowTokenPersistence`, and -
@@ -1845,6 +1893,10 @@ silent uninstall strings or group expressions.
 | 21 | A schema rejection of `maxWaitTime` issues no question, so asking again without it is safe | smoke step 8 against a server without `maxWaitTime`, Console question history | remove the fallback and report the error |
 | 22 | `memberOf` exists on this Gateway version (otherwise `KNAT_TANIUM_SCHEMA_MISMATCH`) | smoke step 7 | document the minimum Gateway version |
 | 23 | A field filter on `installedApplications` drops endpoints without a match, as the guide says | smoke step 6 | resolution-first flow already ships |
+
+| 24 | 0.24.0: `EndpointFieldFilter` accepts `{sensor: {name}, op, value}` on stored (TDS) data, and which error an unregistered sensor gives (`validation_unregistered` assumed) | Tanium tab > Find computers > Any sensor, with a registered and an unregistered sensor | adjust the filter or the error mapping in a hotfix |
+| 25 | 0.24.0: field paths `serialNumber`, `ipAddress`, `macAddresses`, `lastLoggedInUser`, `manufacturer`, `model`, `os.name`, `domainName` are filterable, and with which operators (CONTAINS on each) | Find computers with each field and match | remove the field or match that Tanium refuses |
+| 26 | 0.24.0: the `sensors` query pages with `first`/`after`, and its nodes have `category`, `harvested`, `hidden` | Load Sensor List (a warning says when KNAT fell back to names only) | the names-only fallback already ships; the sensor name can always be typed |
 
 The `[Inferred]` items in sections 6-10 that are not in this table are behaviors of PowerShell or
 .NET that the unit tests cover on both hosts.

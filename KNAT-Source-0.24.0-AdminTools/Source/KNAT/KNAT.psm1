@@ -134,6 +134,7 @@ $script:KNATPublicFunctions = @(
     'Uninstall-KNATSoftware'
     'Install-KNATUpdatePackage'
     'Get-KNATScriptCatalog'
+    'Get-KNATStorageMap'
     'Invoke-KNATScript'
     'Copy-KNATFileToComputer'
     'Find-KNATUpdateCatalog'
@@ -142,6 +143,12 @@ $script:KNATPublicFunctions = @(
     'Install-KNATRsat'
     'Remove-KNATUserProfile'
     'Invoke-KNATPackageDeployment'
+    'Get-KNATTaniumApiTokenExpiration'
+    'Set-KNATTaniumApiTokenExpiration'
+    'Set-KNATTaniumServerUrl'
+    'Set-KNATTaniumClientCertificateMode'
+    'Find-KNATTaniumEndpoint'
+    'Get-KNATTaniumSensor'
 )
 foreach ($functionName in $script:KNATPublicFunctions) {
     if (-not (Test-Path -LiteralPath "Function:\$functionName")) {

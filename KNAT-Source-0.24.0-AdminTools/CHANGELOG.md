@@ -1,7 +1,7 @@
 ## 0.24.0 - in progress
 
 Admin tools from the original feature plan (the prompts handed back from the earlier AI
-tool), built in batches. The module exports 88 commands, up from 73.
+tool), built in batches. The module exports 95 commands, up from 73.
 
 ### Added
 
@@ -45,18 +45,92 @@ tool), built in batches. The module exports 88 commands, up from 73.
   toolkit log, and keeps the staged copy after a failure. Built from the operator's
   deployment script, without its credential prompt.
 
+- **Storage map** (Remote tools): **Scan drive** measures every folder on a drive of the
+  computer and opens a map of coloured blocks in its own window: one block per folder or
+  large file, a bigger block uses more space, and a folder's contents are drawn inside its
+  block. Pointing at a block shows its path, size, share of the used space and file count;
+  double-click a folder to look inside it, **Up one folder**, Backspace or the folder trail
+  to go back; right-click copies the path or opens the folder in File Explorer. The largest
+  top-level folders are also listed in the results. **Show last map** opens the map again.
+  `Get-KNATStorageMap` does the scan: it reads folder listings only (no file is opened,
+  nothing is changed), does not follow junctions or folder links, counts cloud files that
+  are not downloaded as zero, and returns what it has when it runs out of time. A whole
+  drive takes from seconds to a few minutes.
+
+- **Tanium setup in the app.** The Tanium tab is no longer parked: `Tanium.api.enabled` and
+  `Tanium.api.allowTokenPersistence` now ship `true`. The tab starts with a three-step setup:
+  the Tanium Server address (**Save Address** writes `Tanium.api.serverUrl` to the user's
+  settings with `Set-KNATTaniumServerUrl`, and the window uses it at once), the API key, and
+  when the key expires (a date, or the number of days chosen in Tanium). **How to get an API
+  key** shows six steps for the Tanium Console, with this PC's IP address to copy into the
+  key's trusted IP addresses; the steps are open until a key is saved. After a successful
+  **Test Connection** the key is saved for the Windows account (DPAPI, as before) and the
+  expiry date is recorded beside it (`Set-KNATTaniumApiTokenExpiration`,
+  `Get-KNATTaniumApiTokenExpiration`). A banner on the tab says when the key expires; from
+  `Tanium.api.tokenExpiryWarningDays` (2) days before, and once expired, KNAT also says so
+  at startup. **Forget Saved Key** removes the key and its date. Nothing is sent to Tanium
+  until an address is saved, and live questions stay off (`Tanium.api.allowLiveQuestions`).
+
+- **Find computers in Tanium.** A new section on the Tanium tab searches the data the Tanium
+  Server already holds (computers are not contacted): by serial number, last logged-in user,
+  IP address, MAC address, computer name, model, manufacturer, operating system, or domain,
+  with Contains, Equals, Starts with, or Ends with (`Find-KNATTaniumEndpoint`). **Any
+  sensor...** searches the stored reading of a sensor you name or pick from **Load Sensor
+  List** (`Get-KNATTaniumSensor`) and shows the reading beside each computer; Tanium stores
+  readings only for the sensors its administrators registered, and KNAT says so for any other.
+  The value and the sensor name are sent as variables, never as query text. Double-click a
+  computer in the results (or right-click, **Open in Endpoint**) to open it in the Endpoint
+  tab and connect; this also works for Active Directory computer results.
+
+- **Tanium connection problems say where they stop.** `KNAT_TANIUM_UNREACHABLE` covered three
+  different failures and the window showed the same code for each. Now: a connection that was
+  made and then dropped is `KNAT_TANIUM_CONNECTION_CLOSED` (it was reported as "could not
+  connect"); a failure at the Windows web proxy is `KNAT_TANIUM_PROXY` (it was reported as a
+  wrong server name); the messages name the port and say what to check. When **Test
+  Connection** gets no answer at all, KNAT checks the path step by step and lists the steps in
+  the results: the address, the name lookup, the web proxy Windows uses for this account, the
+  port, the secure (TLS) connection, whether the server answers a test request that carries no
+  API key, and what Windows reported for KNAT's own request, then one sentence on what to do.
+  The check says when the server asks for a CAC/PIV certificate that KNAT is not set to
+  present. The check (`Test-KNATTaniumConnection -Diagnose`, private
+  `Test-KNATTaniumNetworkPath`) never uses the API key, sends no query, and never changes
+  certificate validation. The result also carries `ErrorDetail`, the scrubbed text Windows
+  reported.
+
+- **CAC/PIV switch on the Tanium tab.** **This server needs my CAC/PIV certificate** saves
+  `Tanium.api.clientCertificateMode` (`SmartCard` or `None`) to the user's settings with the
+  new `Set-KNATTaniumClientCertificateMode`, and the window uses it at once: the certificate
+  picker appears, and the next request presents the certificate (Windows asks for the PIN).
+  It was a settings-file edit and a restart before. The step-by-step check names the switch
+  when the server asks for a certificate. A search or lookup that gets no answer now points
+  at **Test Connection** in the Tanium status line.
+
+- **Tanium details for a computer that does not answer.** When **Connect** on the Endpoint
+  page cannot reach a computer and Tanium is set up (a saved server address and a usable API
+  key), KNAT looks the name up in Tanium at once (`Get-KNATTaniumEndpoint -IncludePrimaryUser`,
+  cached Tanium data only). The line under the target then says when Tanium last saw the
+  computer and who used it last, with its full name, IP address, operating system, model and
+  serial number, and every field Tanium returned is in the results below. The local computer
+  and IP addresses are not looked up. Without Tanium set up, the line says where to set it up.
+
 - One new remoting seam, `Invoke-KNATRemoteSessionOperation`, holds the fixed script blocks for
   uninstall, update install, script run, and file copy; it stages files under the target's
   `Windows\Temp\KNAT-<id>` and removes them.
 
 ### Changed
 
-- **Results pane.** One result (Computer Summary, an object detail) shows as a Name / Value list.
-  Several results show only the key columns, and a details panel on the right lists every field
-  of the selected row; "All columns" in the results header brings back every column. Column
+- **Results pane (property sheet).** One result (Computer Summary, an object detail) shows as
+  cards: its fields are grouped (General, Status, Windows, Hardware, Storage, Network, Users and
+  accounts, Dates and times, Files and paths, Identifiers, Record) and the cards are laid out
+  in as many columns as the pane has room for. Several results show only the key columns, and
+  the cards of the selected row sit under the table; "Details" in the results header hides
+  them to give the table the whole height, and "All columns" brings back every column. Column
   headers read as words ("Total physical memory").
+- **Compact tables.** Rows are 22 px high (28 before) with 12.5 px text, so long lists show
+  more rows at once.
 - **Readable values.** Sizes show as GB, MB, or TB instead of bytes, dates as local
-  `yyyy-MM-dd HH:mm`, True and False as Yes and No, and time spans as "2 d 1 h 10 min". JSON,
+  `yyyy-MM-dd HH:mm`, True and False as Yes and No, percentages as "30.2%", and time spans as
+  "2 d 1 h 10 min". JSON,
   Copy, and Export keep the original values.
 - **Speed.** The module loads its 360 source files as one script block (about 2.5 times faster
   here, more with antivirus scanning); the per-file load remains as a fallback that names a file

@@ -1,11 +1,13 @@
 function Invoke-KNATTaniumHttpRequest {
     <#
     .SYNOPSIS
-        Sends one HTTPS POST to Tanium Gateway. The only network call in the Tanium code.
+        Sends one HTTPS POST to Tanium Gateway. The only request that carries the API token.
 
     .DESCRIPTION
         This is the only KNAT function that calls Invoke-WebRequest, changes the process TLS
         settings, or turns the API token into plain text. Unit tests replace it with a mock.
+        (Test-KNATTaniumNetworkPath opens a connection to say where a failure stops and sends
+        one test request without a key; it never sees the token.)
 
         - Windows PowerShell 5.1 only: TLS 1.2 is added when Get-KNATTaniumSecurityProtocolUpdate
           says so (never when the value is SystemDefault). PowerShell 7 is not changed.

@@ -30,12 +30,24 @@ Built from the original feature plan. See CHANGELOG.md for the full list.
 - **Endpoint > Remote tools**: Remote Desktop, Computer Management, Event Viewer, Services
   console, C$ share, Group Policy (GPResult) report, BitLocker recovery key, your scripts (run on
   the computer or on this PC), and copy a file to the computer.
+- **Endpoint > Remote tools > Storage map**: **Scan drive** shows what is filling a drive of
+  the computer as a map of coloured blocks (a bigger block uses more space). Double-click a
+  folder to look inside it. The scan only reads folder listings; it changes nothing.
 - **Endpoint > Software and updates**: uninstall a program silently; find an update in the
   Microsoft Update Catalog and install it, or install an .msu or .cab you already have.
 - **Endpoint > Inventory**: User profiles. **Remote tools**: profile cleanup with your own
   script (preview first). **Software and updates**: deploy a PSAppDeployToolkit package.
-- **Results**: one result shows as a list, several show key columns with a details panel;
-  sizes in GB, readable dates, Yes/No.
+- **Tanium**: the tab is open by default. Type the Tanium Server address, paste your API key
+  (the tab shows how to get one), and say when it expires; KNAT remembers the key for your
+  Windows account and warns before it expires. **Find computers** searches Tanium by serial
+  number, user, address, model, or any stored sensor; double-click a result to open it in Endpoint.
+  When **Test Connection** cannot reach the server, the results list each step KNAT checked
+  (name, proxy, port, secure connection, a test request without a key, and what Windows
+  reported for KNAT's own request) and what to do next, including when the server asks for a
+  CAC/PIV certificate. **This server needs my CAC/PIV certificate** turns that certificate on
+  from the tab.
+- **Results**: one result shows as grouped cards in columns, several show key columns in a
+  compact table with the cards of the selected row under it; sizes in GB, readable dates, Yes/No.
 - **Speed**: faster module load, and no blur or shadows without graphics acceleration.
 
 Everything that changes a computer needs an elevated admin account, asks first in the GUI,
@@ -94,7 +106,9 @@ What is new:
   Target box on the Endpoint tab. KNAT shows whether the computer answered, who is signed in
   (with the name and title from Active Directory), the operating system, the model, the uptime,
   and whether a restart is pending. `Get-KNATEndpointOverview` and `Get-KNATSignedInUser` do the
-  same from the command line.
+  same from the command line. When the computer does not answer and Tanium is set up, KNAT
+  asks Tanium instead and shows when Tanium last saw it, who used it last, and its IP address,
+  model and serial number.
 - **Action tiles.** Remote PowerShell, Restart / log off, Policy and client refresh, Software and
   updates, Inventory, Health checks, Processes and printing, and Services. Health checks are now
   a tile on the Endpoint page; there is no separate Health tab.

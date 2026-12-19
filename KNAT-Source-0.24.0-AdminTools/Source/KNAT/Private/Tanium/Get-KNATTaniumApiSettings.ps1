@@ -144,6 +144,7 @@ function Get-KNATTaniumApiSettings {
         MaximumMembershipGroups     = & $readInteger $api 'maximumMembershipGroups' 100 1 500
         BusyRetryCount              = & $readInteger $api 'busyRetryCount' 1 0 2
         BusyRetryDelaySeconds       = & $readInteger $api 'busyRetryDelaySeconds' 60 10 120
+        TokenExpiryWarningDays      = & $readInteger $api 'tokenExpiryWarningDays' 2 0 30
         ClientCertificateMode       = $clientCertificateMode
         ClientCertificateThumbprint = $clientCertificateThumbprint
         LiveQuestionMaximumTargets  = & $readInteger $liveQuestion 'maximumTargets' 25 1 25

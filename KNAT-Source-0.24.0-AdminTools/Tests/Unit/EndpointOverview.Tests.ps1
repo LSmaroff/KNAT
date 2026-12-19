@@ -110,7 +110,7 @@ Describe 'KNAT signed-in users and endpoint overview (local computer)' {
     # The operator's Documents\KNAT folder must never be read or written by a unit test.
     Mock -ModuleName KNAT Get-KNATDataRoot { throw 'The endpoint overview tests must not use the operator data root.' }
 
-    It 'exports the four endpoint commands with help, 88 commands in total' {
+    It 'exports the four endpoint commands with help, 95 commands in total' {
         foreach ($name in @('Get-KNATSignedInUser', 'Get-KNATEndpointOverview', 'Invoke-KNATEndpointAction', 'Start-KNATRemoteConsole')) {
             $command = Get-Command -Module KNAT -Name $name -ErrorAction SilentlyContinue
             ($null -ne $command) | Should Be $true
@@ -118,9 +118,9 @@ Describe 'KNAT signed-in users and endpoint overview (local computer)' {
             $help.Synopsis | Should Not BeNullOrEmpty
             (($help.Description | Out-String).Trim().Length -gt 40) | Should Be $true
         }
-        @((Get-Module -Name KNAT).ExportedFunctions.Keys).Count | Should Be 88
+        @((Get-Module -Name KNAT).ExportedFunctions.Keys).Count | Should Be 95
         $manifest = Import-PowerShellDataFile -LiteralPath $moduleManifest
-        @($manifest.FunctionsToExport).Count | Should Be 88
+        @($manifest.FunctionsToExport).Count | Should Be 95
     }
 
     It 'keeps the endpoint helpers private' {

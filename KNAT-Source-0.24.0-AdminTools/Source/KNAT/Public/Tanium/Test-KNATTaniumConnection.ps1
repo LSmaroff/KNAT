@@ -12,7 +12,14 @@ function Test-KNATTaniumConnection {
         (KNAT_TANIUM_DISABLED), Tanium.api.serverUrl (KNAT_TANIUM_NOT_CONFIGURED), the token
         (KNAT_TANIUM_TOKEN_REQUIRED, KNAT_TANIUM_TOKEN_FORMAT, saved-token errors) and the client
         certificate (KNAT_TANIUM_CLIENT_CERT_*). A failure reported by the server or the network
-        does not throw: the result has Succeeded = $false, a State and the KNAT error code.
+        does not throw: the result has Succeeded = $false, a State, the KNAT error code,
+        ErrorMessage and ErrorDetail (what Windows or the server reported, scrubbed).
+
+        With -Diagnose, a failure without an HTTP answer (unreachable, connection closed, proxy,
+        timeout, TLS) is followed by a step-by-step check of the path to the server: name lookup,
+        web proxy, port, secure connection, and one test request that carries no API key and no
+        query. The steps are in NetworkChecks, with what Windows reported for the failed request
+        and one sentence about the cause. That check never uses the token.
 
         When the token uses the default persona, a warning recommends a persona limited to
         submitting only query requests. KNAT cannot prove that a persona is read-only without
@@ -30,9 +37,14 @@ function Test-KNATTaniumConnection {
         Request timeout; defaults to Tanium.api.requestTimeoutSeconds.
     .PARAMETER SecretRoot
         Folder of the saved token. Defaults to %LOCALAPPDATA%\KNAT\Secrets.
+    .PARAMETER Diagnose
+        After a failure without an HTTP answer, check the path to the server step by step and
+        return the steps in NetworkChecks.
     .EXAMPLE
         $token = Read-Host -AsSecureString -Prompt 'Tanium API token'
         Test-KNATTaniumConnection -ApiToken $token
+    .EXAMPLE
+        (Test-KNATTaniumConnection -ApiToken $token -Diagnose).NetworkChecks | Format-Table -Wrap
     #>
     [CmdletBinding()]
     [OutputType([pscustomobject])]
@@ -51,7 +63,9 @@ function Test-KNATTaniumConnection {
 
         [AllowNull()]
         [AllowEmptyString()]
-        [string]$SecretRoot
+        [string]$SecretRoot,
+
+        [switch]$Diagnose
     )
 
     if ($null -eq $Configuration) {
@@ -75,6 +89,8 @@ function Test-KNATTaniumConnection {
         KNAT_TANIUM_TLS_HANDSHAKE       = 'TlsHandshakeFailure'
         KNAT_TANIUM_REDIRECT_REFUSED    = 'RedirectRefused'
         KNAT_TANIUM_UNREACHABLE         = 'Unreachable'
+        KNAT_TANIUM_CONNECTION_CLOSED   = 'ConnectionClosed'
+        KNAT_TANIUM_PROXY               = 'ProxyBlocked'
         KNAT_TANIUM_TIMEOUT             = 'Timeout'
         KNAT_TANIUM_INVALID_RESPONSE    = 'InvalidResponse'
         KNAT_TANIUM_RESULT_TOO_LARGE    = 'InvalidResponse'
@@ -86,6 +102,8 @@ function Test-KNATTaniumConnection {
     $state = 'Failed'
     $errorCode = $null
     $errorMessage = $null
+    $errorDetail = $null
+    $networkChecks = @()
     $serverTime = $null
     $latencyMs = $null
     $userId = $null
@@ -147,6 +165,23 @@ function Test-KNATTaniumConnection {
         $errorCode = $code
         $errorMessage = Protect-KNATTaniumText -Text ([string]$failure.Exception.Message)
         $state = if ($stateByCode.ContainsKey($code)) { $stateByCode[$code] } else { 'Failed' }
+        if ($null -ne $failure.TargetObject -and $null -ne $failure.TargetObject.PSObject.Properties['TechnicalMessage'] -and
+            -not [string]::IsNullOrWhiteSpace([string]$failure.TargetObject.TechnicalMessage)) {
+            $errorDetail = Protect-KNATTaniumText -Text ([string]$failure.TargetObject.TechnicalMessage) -MaximumLength 1000
+        }
+        $noAnswerCodes = @(
+            'KNAT_TANIUM_UNREACHABLE', 'KNAT_TANIUM_CONNECTION_CLOSED', 'KNAT_TANIUM_PROXY',
+            'KNAT_TANIUM_TIMEOUT', 'KNAT_TANIUM_TLS_TRUST', 'KNAT_TANIUM_TLS_HANDSHAKE'
+        )
+        if ($Diagnose -and $noAnswerCodes -contains $code) {
+            try {
+                $reported = if (-not [string]::IsNullOrWhiteSpace($errorDetail)) { $errorDetail } else { $errorMessage }
+                $networkChecks = @(Test-KNATTaniumNetworkPath -Settings $settings -FailureCode $code -FailureDetail $reported -RequestTimeoutSeconds $TimeoutSeconds)
+            }
+            catch {
+                $warnings.Add('The step-by-step connection check could not run: {0}' -f (Protect-KNATTaniumText -Text ([string]$_.Exception.Message)))
+            }
+        }
     }
 
     foreach ($warning in $warnings) {
@@ -170,6 +205,8 @@ function Test-KNATTaniumConnection {
         ClientCertificateThumbprint = if ($null -ne $certificate) { $certificate.Thumbprint } else { $null }
         ErrorCode                   = $errorCode
         ErrorMessage                = $errorMessage
+        ErrorDetail                 = $errorDetail
+        NetworkChecks               = @($networkChecks)
         Warnings                    = $warnings.ToArray()
         RetrievedAt                 = [datetimeoffset]::UtcNow
     }

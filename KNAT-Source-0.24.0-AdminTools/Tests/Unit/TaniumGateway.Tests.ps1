@@ -362,6 +362,13 @@ Describe 'KNAT Tanium Gateway foundation' {
                 @{ Exception = (New-Object System.Net.Http.HttpRequestException('No such host is known.', (New-Object System.Net.Sockets.SocketException(11001)))); Expected = 'NameResolution' }
                 @{ Exception = (New-Object System.Net.Http.HttpRequestException('Connection refused', (New-Object System.Net.Sockets.SocketException(10061)))); Expected = 'ConnectFailure' }
                 @{ Exception = (New-Object System.Net.WebException('Unable to connect', $null, [System.Net.WebExceptionStatus]::ConnectFailure, $null)); Expected = 'ConnectFailure' }
+                # A connection that was made and then dropped is not "could not connect".
+                @{ Exception = (New-Object System.Net.WebException('The underlying connection was closed: An unexpected error occurred on a send.', (New-Object System.IO.IOException('Unable to read data from the transport connection.', (New-Object System.Net.Sockets.SocketException(10054)))), [System.Net.WebExceptionStatus]::SendFailure, $null)); Expected = 'ConnectionClosed' }
+                @{ Exception = (New-Object System.Net.WebException('The underlying connection was closed', $null, [System.Net.WebExceptionStatus]::ConnectionClosed, $null)); Expected = 'ConnectionClosed' }
+                @{ Exception = (New-Object System.Net.Http.HttpRequestException('An error occurred while sending the request.', (New-Object System.IO.IOException('reset', (New-Object System.Net.Sockets.SocketException(10054)))))); Expected = 'ConnectionClosed' }
+                # The proxy, not the Tanium address.
+                @{ Exception = (New-Object System.Net.WebException('The proxy name could not be resolved', $null, [System.Net.WebExceptionStatus]::ProxyNameResolutionFailure, $null)); Expected = 'Proxy' }
+                @{ Exception = (New-Object System.Net.WebException('Prohibited by proxy', $null, [System.Net.WebExceptionStatus]::RequestProhibitedByProxy, $null)); Expected = 'Proxy' }
                 @{ Exception = (New-Object InvalidOperationException('Something else')); Expected = 'Other' }
             )
             foreach ($case in $cases) {
@@ -407,7 +414,10 @@ Describe 'KNAT Tanium Gateway foundation' {
             @{ Status = 503; Code = 'KNAT_TANIUM_BUSY'; Pattern = 'Tanium Gateway is busy' }
             @{ Status = 500; Code = 'KNAT_TANIUM_SERVER_ERROR'; Pattern = 'HTTP 500' }
             @{ Status = 0; Transport = 'NameResolution'; Code = 'KNAT_TANIUM_UNREACHABLE'; Pattern = 'could not be resolved' }
-            @{ Status = 0; Transport = 'ConnectFailure'; Code = 'KNAT_TANIUM_UNREACHABLE'; Pattern = 'could not connect' }
+            @{ Status = 0; Transport = 'ConnectFailure'; Code = 'KNAT_TANIUM_UNREACHABLE'; Pattern = 'could not connect to the Tanium server tanium.example.test on port 443' }
+            @{ Status = 0; Transport = 'ConnectionClosed'; Code = 'KNAT_TANIUM_CONNECTION_CLOSED'; Pattern = 'the connection was closed before any answer came back' }
+            @{ Status = 0; Transport = 'Proxy'; Code = 'KNAT_TANIUM_PROXY'; Pattern = 'web proxy set up in Windows' }
+            @{ Status = 0; Transport = 'Other'; Code = 'KNAT_TANIUM_UNREACHABLE'; Pattern = 'Windows reported:' }
             @{ Status = 0; Transport = 'Timeout'; Code = 'KNAT_TANIUM_TIMEOUT'; Pattern = 'did not answer within the request timeout' }
             @{ Status = 0; Transport = 'TrustFailure'; Code = 'KNAT_TANIUM_TLS_TRUST'; Pattern = 'not trusted by Windows' }
             @{ Status = 0; Transport = 'SecureChannel'; Code = 'KNAT_TANIUM_TLS_HANDSHAKE'; Pattern = 'clientCertificateMode to SmartCard' }
@@ -426,6 +436,13 @@ Describe 'KNAT Tanium Gateway foundation' {
                 $record.ToString().Contains('CANARY') | Should Be $false
                 ([string]$record.TargetObject.TechnicalMessage).Contains('CANARY') | Should Be $false
             }
+        }
+
+        It 'names the port of the saved address in a connect failure' {
+            $settings = New-KNATTaniumTestSettings -Api @{ serverUrl = 'https://tanium.example.test:8443' }
+            $http = New-KNATTaniumTestHttpResponse -StatusCode 0 -TransportError 'ConnectFailure'
+            $record = & $script:Module { param ($Settings, $Http) ConvertTo-KNATTaniumError -HttpResponse $Http -Settings $Settings } $settings $http
+            $record.Exception.Message | Should Match 'on port 8443'
         }
 
         It 'names only the Location host in a redirect refusal' {
@@ -455,6 +472,124 @@ Describe 'KNAT Tanium Gateway foundation' {
             $settings = New-KNATTaniumTestSettings
             $record = & $script:Module { param ($Settings) ConvertTo-KNATTaniumError -Settings $Settings -HttpResponse ([pscustomobject]@{ StatusCode = 200; Body = $null; BodyTooLarge = $true; RedirectHost = $null; TransportError = 'None'; TransportMessage = $null }) } $settings
             $record.FullyQualifiedErrorId | Should BeExactly 'KNAT_TANIUM_RESULT_TOO_LARGE'
+        }
+    }
+
+    Context 'Step-by-step network check' {
+        # These use the loopback adapter and a name under .invalid (reserved, never registered),
+        # so nothing leaves this PC except that one name lookup.
+        $runCheck = {
+            param ([string]$GraphqlUri)
+            & $script:Module {
+                param ($GraphqlUri)
+                Test-KNATTaniumNetworkPath -Settings ([pscustomobject]@{ GraphqlUri = $GraphqlUri; ClientCertificateMode = 'None' }) -StepTimeoutSeconds 3
+            } $GraphqlUri
+        }
+
+        It 'reports a missing address as one failed step' {
+            $rows = @(& $runCheck '')
+            $rows.Count | Should Be 1
+            $rows[0].Check | Should BeExactly 'Address'
+            $rows[0].Outcome | Should BeExactly 'Failed'
+        }
+
+        It 'stops at the name when Windows cannot find the server' {
+            $rows = @(& $runCheck 'https://knat-no-such-server.invalid/plugin/products/gateway/graphql')
+            $rows.Count | Should Be 7
+            (@($rows | ForEach-Object { $_.Step }) -join ',') | Should BeExactly '1,2,3,4,5,6,7'
+            $rows[0].PSObject.TypeNames[0] | Should Be 'KNAT.Tanium.NetworkCheck'
+            $rows[0].Detail | Should Match 'knat-no-such-server.invalid on port 443'
+            $rows[1].Check | Should BeExactly 'Find the server name'
+            $rows[1].Outcome | Should BeExactly 'Failed'
+            $rows[3].Outcome | Should BeExactly 'Skipped'
+            $rows[4].Outcome | Should BeExactly 'Skipped'
+            $rows[5].Check | Should BeExactly 'Answer without an API key'
+            $rows[5].Outcome | Should BeExactly 'Skipped'
+            $rows[6].Check | Should BeExactly 'What this means'
+            $rows[6].Outcome | Should BeExactly 'Failed'
+            $rows[6].Detail | Should Match 'cannot find the server name'
+        }
+
+        It "adds what KNAT's request reported when the caller passes it on" {
+            $rows = @(& $script:Module {
+                    $settings = [pscustomobject]@{ GraphqlUri = 'https://knat-no-such-server.invalid/plugin/products/gateway/graphql'; ClientCertificateMode = 'None' }
+                    Test-KNATTaniumNetworkPath -Settings $settings -StepTimeoutSeconds 3 -FailureCode 'KNAT_TANIUM_UNREACHABLE' `
+                        -FailureDetail 'The remote name could not be resolved token-CANARY0123456789abcdef' -RequestTimeoutSeconds 60
+                })
+            $rows.Count | Should Be 8
+            $rows[6].Check | Should BeExactly "KNAT's request"
+            $rows[6].Outcome | Should BeExactly 'Failed'
+            $rows[6].Detail | Should Match 'Windows reported: The remote name could not be resolved'
+            $rows[6].Detail | Should Match '\(KNAT_TANIUM_UNREACHABLE\)$'
+            $rows[6].Detail.Contains('CANARY') | Should Be $false
+            $rows[7].Check | Should BeExactly 'What this means'
+        }
+
+        It 'reports a port that nothing listens on' {
+            $listener = New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback), 0
+            $listener.Start()
+            $port = $listener.LocalEndpoint.Port
+            $listener.Stop()
+            $rows = @(& $runCheck ('https://127.0.0.1:{0}/plugin/products/gateway/graphql' -f $port))
+            $rows[1].Outcome | Should BeExactly 'Skipped'
+            $rows[3].Check | Should BeExactly ('Connect to port {0}' -f $port)
+            $rows[3].Outcome | Should BeExactly 'Failed'
+            $rows[4].Outcome | Should BeExactly 'Skipped'
+            $rows[5].Outcome | Should BeExactly 'Skipped'
+            $rows[-1].Detail | Should Match ('port {0} does not answer' -f $port)
+        }
+
+        It 'reports a port that answers but does not speak TLS, and sends no request' {
+            $listener = New-Object System.Net.Sockets.TcpListener -ArgumentList ([System.Net.IPAddress]::Loopback), 0
+            $listener.Start()
+            try {
+                $port = $listener.LocalEndpoint.Port
+                $accept = $listener.AcceptTcpClientAsync()
+                $rows = @(& $runCheck ('https://127.0.0.1:{0}/plugin/products/gateway/graphql' -f $port))
+                $rows[3].Outcome | Should BeExactly 'Passed'
+                $rows[4].Check | Should BeExactly 'Secure connection (TLS)'
+                $rows[4].Outcome | Should BeExactly 'Failed'
+                # No test request goes to a server that did not complete the handshake.
+                $rows[5].Check | Should BeExactly 'Answer without an API key'
+                $rows[5].Outcome | Should BeExactly 'Skipped'
+                $rows[-1].Outcome | Should BeExactly 'Failed'
+                $rows[-1].Detail | Should Match 'will not set up a secure connection'
+                # Whatever reached the listener is a TLS hello, never an HTTP request or a token.
+                $accept.Wait(2000) | Should Be $true
+                $server = $accept.Result
+                try {
+                    $buffer = New-Object byte[] 4096
+                    $stream = $server.GetStream()
+                    $stream.ReadTimeout = 500
+                    $read = 0
+                    try { $read = $stream.Read($buffer, 0, $buffer.Length) } catch { $read = 0 }
+                    $text = [System.Text.Encoding]::ASCII.GetString($buffer, 0, $read)
+                    $text.Contains('POST') | Should Be $false
+                    $text.Contains('token-') | Should Be $false
+                    $text.Contains('session') | Should Be $false
+                }
+                finally {
+                    $server.Close()
+                }
+            }
+            finally {
+                $listener.Stop()
+            }
+        }
+
+        It 'never changes certificate validation and never handles the key' {
+            $text = [IO.File]::ReadAllText((Join-Path $sourceRoot 'Source\KNAT\Private\Tanium\Test-KNATTaniumNetworkPath.ps1'))
+            $text.Contains('ValidationCallback') | Should Be $false
+            $text.Contains('Invoke-WebRequest') | Should Be $false
+            $text.Contains('ApiToken') | Should Be $false
+            # The test request has a fixed body and no session header.
+            $text.Contains('session') | Should Be $false
+            $text.Contains('SecureString') | Should Be $false
+            $text.Contains('Content-Length: 2`r`nConnection: close`r`n`r`n{{}}') | Should Be $true
+            # The only certificate callback answers "no client certificate"; the server
+            # certificate callback stays $null, so Windows validates it.
+            $text.Contains('-ArgumentList $client.GetStream(), $false, $null, $chooseNone') | Should Be $true
+            $text.Contains('return $null') | Should Be $true
         }
     }
 
@@ -676,12 +811,12 @@ Describe 'KNAT Tanium Gateway foundation' {
 
         It 'accepts every shipped query document and keeps each one read-only' {
             $names = & $script:Module { Get-KNATTaniumQueryText -ListNames }
-            @($names).Count | Should Be 15
+            @($names).Count | Should Be 20
             foreach ($name in $names) {
                 $document = & $script:Module { param ($Name) Get-KNATTaniumQueryText -Name $Name } $name
                 $document.Text | Should Match ('^query ' + $name + '\b')
                 { & $script:Module { param ($Text) Assert-KNATTaniumQueryText -Text $Text } $document.Text } | Should Not Throw
-                $document.RootField | Should Match '^(currentUserContext|endpoints|computerGroups|computerGroup|schemaType)$'
+                $document.RootField | Should Match '^(currentUserContext|endpoints|computerGroups|computerGroup|schemaType|sensors)$'
                 # Windows PowerShell 5.1's ConvertFrom-Json reads a "__type" key as a .NET type hint and
                 # fails, so an introspection field must always be aliased.
                 $document.Text | Should Not Match '(?m)^\s*__\w+'

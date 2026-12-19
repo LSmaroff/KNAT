@@ -27,14 +27,19 @@ Describe 'KNAT Tanium Gateway configuration' {
     }
 
     Context 'Shipped defaults' {
-        It 'ships every Tanium API gate closed as the Boolean value false' {
+        It 'ships the API and token persistence on, live questions off, and no server' {
             $configuration = Get-KNATConfiguration -UserConfigurationPath (Join-Path $TestDrive 'none.json') -LastValidConfigurationPath (Join-Path $TestDrive 'none-last.json')
             $configuration.Source | Should Be 'ShippedDefault'
             $api = $configuration.EffectiveConfiguration['Tanium']['api']
+            # 0.24.0: an operator sets Tanium up in the tab, so the API gate and token persistence
+            # ship on. Live questions stay off, and with no server nothing is contacted.
             foreach ($gate in @('enabled', 'allowLiveQuestions', 'allowTokenPersistence')) {
                 ($api[$gate] -is [bool]) | Should Be $true
-                $api[$gate] | Should Be $false
             }
+            $api['enabled'] | Should Be $true
+            $api['allowTokenPersistence'] | Should Be $true
+            $api['allowLiveQuestions'] | Should Be $false
+            $api['tokenExpiryWarningDays'] | Should Be 2
             $configuration.EffectiveConfiguration['Tanium']['enabled'] | Should Be $true
             $api['serverUrl'] | Should BeExactly ''
             $api['clientCertificateMode'] | Should BeExactly 'None'
@@ -198,7 +203,7 @@ Describe 'KNAT Tanium Gateway configuration' {
             $script:utf8 = New-Object Text.UTF8Encoding($false)
         }
 
-        It 'resets the three Tanium API gates to the shipped values and leaves Tanium.enabled alone' {
+        It 'keeps a gate that ships closed closed, never reopens a gate the last-valid copy closed, and leaves Tanium.enabled alone' {
             [IO.File]::WriteAllText($caseUser, '{"Tanium":{"enabled":false,"api":{"enabled":true,"serverUrl":"https://tanium.example.mil","allowTokenPersistence":true,"allowLiveQuestions":true,"liveQuestion":{"sensorAllowList":["Computer Name"]}}}}', $utf8)
             $open = Get-KNATConfiguration -UserConfigurationPath $caseUser -LastValidConfigurationPath $caseLast
             $open.Source | Should Be 'UserOverride'
@@ -208,15 +213,25 @@ Describe 'KNAT Tanium Gateway configuration' {
             $result = Get-KNATConfiguration -UserConfigurationPath $caseUser -LastValidConfigurationPath $caseLast
             $result.Source | Should Be 'LastValid'
             $result.IsFallback | Should Be $true
-            $result.EffectiveConfiguration.Tanium.api.enabled | Should Be $false
-            $result.EffectiveConfiguration.Tanium.api.allowTokenPersistence | Should Be $false
+            # enabled and allowTokenPersistence ship on since 0.24.0, so the last-valid values stay.
+            $result.EffectiveConfiguration.Tanium.api.enabled | Should Be $true
+            $result.EffectiveConfiguration.Tanium.api.allowTokenPersistence | Should Be $true
             $result.EffectiveConfiguration.Tanium.api.allowLiveQuestions | Should Be $false
             $result.EffectiveConfiguration.Tanium.enabled | Should Be $false
             $result.EffectiveConfiguration.Tanium.api.serverUrl | Should BeExactly 'https://tanium.example.mil'
             $warningText = @($result.Warnings) -join ' '
             $warningText | Should Match 'shipped values'
-            $warningText | Should Match ([regex]::Escape('Tanium.api.enabled, Tanium.api.allowTokenPersistence, Tanium.api.allowLiveQuestions'))
+            $warningText | Should Match ([regex]::Escape('so Tanium.api.allowLiveQuestions kept the shipped values'))
             $warningText | Should Not Match 'DRA\.'
+
+            # A site that closed the gates keeps them closed when its file stops loading.
+            [IO.File]::WriteAllText($caseUser, '{"Tanium":{"api":{"enabled":false,"allowTokenPersistence":false}}}', $utf8)
+            (Get-KNATConfiguration -UserConfigurationPath $caseUser -LastValidConfigurationPath $caseLast).Source | Should Be 'UserOverride'
+            [IO.File]::WriteAllText($caseUser, '{"Tanium":{"api":{"enabled":"true"}}}', $utf8)
+            $closed = Get-KNATConfiguration -UserConfigurationPath $caseUser -LastValidConfigurationPath $caseLast
+            $closed.Source | Should Be 'LastValid'
+            $closed.EffectiveConfiguration.Tanium.api.enabled | Should Be $false
+            $closed.EffectiveConfiguration.Tanium.api.allowTokenPersistence | Should Be $false
         }
     }
 }

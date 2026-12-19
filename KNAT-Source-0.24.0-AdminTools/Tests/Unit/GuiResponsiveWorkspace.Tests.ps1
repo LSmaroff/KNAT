@@ -742,7 +742,7 @@ Describe 'KNAT GUI responsive workspace' {
             $allowed = @('EndpointConnectButton', 'EndpointServiceListButton', 'EndpointProcessListButton',
                 'EndpointInventoryButton', 'HealthAssessmentButton', 'DirectorySearchButton', 'DirectoryDetailButton',
                 'DirectoryCompareButton', 'DirectoryReportButton', 'OperationsRefreshButton', 'OperationsDetailButton', 'DRAQueryButton',
-                'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton')
+                'TaniumEndpointButton', 'TaniumInstalledApplicationsButton', 'TaniumGroupsButton', 'TaniumSearchButton')
             foreach ($target in $targets) {
                 ($allowed -contains $target) | Should Be $true
             }
@@ -943,7 +943,7 @@ Describe 'KNAT GUI responsive workspace' {
                 $found = & $script:RwModule { param($n) [bool](Get-Command -Name $n -ErrorAction SilentlyContinue) } $name
                 $found | Should Be $true
             }
-            $exported.Count | Should Be 88
+            $exported.Count | Should Be 95
         }
     }
 }
@@ -983,5 +983,113 @@ Describe 'KNAT 0.24.0 friendly result values and key columns' {
             (@(Get-KNATGuiKeyColumn -Rows $rows -StatusColumn 'Status') -join ',') | Should BeExactly 'Status,Name,Version,Publisher'
             (@(Get-KNATGuiKeyColumn -Rows $rows -MaximumColumns 2) -join ',') | Should BeExactly 'Name,Version'
         }
+    }
+}
+
+Describe 'KNAT 0.24.0 property sheet' {
+    BeforeAll {
+        $script:PsRoot = Split-Path (Split-Path $PSScriptRoot -Parent) -Parent
+        $script:PsModule = Import-Module (Join-Path $script:PsRoot 'Source\KNAT\KNAT.psd1') -Force -PassThru
+    }
+    AfterAll { Remove-Module KNAT -Force -ErrorAction SilentlyContinue }
+
+    It 'groups the fields of a computer summary into cards in a fixed order' {
+        & $script:PsModule {
+            $row = [pscustomobject]@{
+                SchemaVersion = '1.0'; ComputerName = 'PC01'; OperatingSystem = 'Windows 11'; DisplayVersion = '24H2'; BuildNumber = '26100'
+                UpdateBuildRevision = '4652'; LastBoot = '2026-12-01 07:00'; Uptime = '2 d'; Manufacturer = 'Contoso'; Model = 'M1'
+                TotalPhysicalMemoryBytes = '16 GB'; SystemDrive = 'C:'; SystemDriveFreeBytes = '100 GB'; PrimaryIPAddress = '10.0.0.5'
+                Empty = $null; Blank = ' '; CollectedAt = '2026-12-01 08:00'
+            }
+            $groups = @(Get-KNATGuiDetailGroup -Row $row)
+            (@($groups | ForEach-Object { $_.Title }) -join ',') | Should BeExactly 'General,Windows,Hardware,Storage,Dates and times,Record'
+            $byTitle = @{}
+            foreach ($group in $groups) { $byTitle[$group.Title] = (@($group.Items | ForEach-Object { $_.Label }) -join ',') }
+            # One network field does not earn a card: it joins General.
+            $byTitle['General'] | Should BeExactly 'Computer name,Primary IP address'
+            # "Update" must not be read as a date.
+            $byTitle['Windows'] | Should BeExactly 'Operating system,Display version,Build number,Update build revision'
+            $byTitle['Hardware'] | Should BeExactly 'Manufacturer,Model,Total physical memory'
+            $byTitle['Storage'] | Should BeExactly 'System drive,System drive free'
+            $byTitle['Dates and times'] | Should BeExactly 'Last boot,Uptime'
+            $byTitle['Record'] | Should BeExactly 'Schema version,Collected at'
+            @($groups | ForEach-Object { $_.Items } | Where-Object { $_.Label -match 'Empty|Blank' }).Count | Should Be 0
+            (@($groups[0].Items)[0]).Value | Should BeExactly 'PC01'
+        }
+    }
+    It 'names the version card Version when the row is not an operating system, and keeps a one-field Status card' {
+        & $script:PsModule {
+            $row = [pscustomobject]@{ DisplayName = 'App'; DisplayVersion = '1.2'; Architecture = 'x64'; Status = 'OK'; whenCreated = '2026-01-01'; lastLogon = '2026-02-02'; mail = 'a@example.test'; SamAccountName = 'operator1' }
+            $groups = @(Get-KNATGuiDetailGroup -Row $row)
+            (@($groups | ForEach-Object { $_.Title }) -join ',') | Should BeExactly 'General,Status,Version,Users and accounts,Dates and times'
+            @($groups | Where-Object { $_.Title -eq 'Status' })[0].Items.Count | Should Be 1
+            (@(@($groups | Where-Object { $_.Title -eq 'Dates and times' })[0].Items | ForEach-Object { $_.Label }) -join ',') | Should BeExactly 'When created,Last logon'
+        }
+    }
+    It 'returns nothing for a missing row or a value that is not an object' {
+        & $script:PsModule {
+            @(Get-KNATGuiDetailGroup -Row $null).Count | Should Be 0
+            @(Get-KNATGuiDetailGroup -Row 'text').Count | Should Be 0
+            @(Split-KNATGuiDetailGroup -Group @() -ColumnCount 3).Count | Should Be 0
+        }
+    }
+    It 'lays groups out in columns in reading order and keeps every field' {
+        & $script:PsModule {
+            $make = { param([string]$Title, [int]$Count) [pscustomobject]@{ Title = $Title; Items = @(1..$Count | ForEach-Object { [pscustomobject]@{ Label = "$Title$_"; Value = "$_" } }) } }
+            $groups = @((& $make 'A' 2), (& $make 'B' 6), (& $make 'C' 5), (& $make 'D' 4), (& $make 'E' 2), (& $make 'F' 3))
+            $one = @(Split-KNATGuiDetailGroup -Group $groups -ColumnCount 1)
+            $one.Count | Should Be 1
+            (@($one[0].Cards | ForEach-Object { $_.Title }) -join ',') | Should BeExactly 'A,B,C,D,E,F'
+            $three = @(Split-KNATGuiDetailGroup -Group $groups -ColumnCount 3)
+            $three.Count | Should Be 3
+            (@($three | ForEach-Object { (@($_.Cards | ForEach-Object { $_.Title }) -join '+') }) -join ' | ') | Should BeExactly 'A+B | C+D | E+F'
+            @($three | ForEach-Object { $_.Cards } | ForEach-Object { $_.Items }).Count | Should Be 22
+            # Fewer groups than columns: no empty column.
+            @(Split-KNATGuiDetailGroup -Group @((& $make 'A' 2), (& $make 'B' 2)) -ColumnCount 4).Count | Should Be 2
+        }
+    }
+    It 'cuts a tall group across columns and joins parts that share a column' {
+        & $script:PsModule {
+            $make = { param([string]$Title, [int]$Count) [pscustomobject]@{ Title = $Title; Items = @(1..$Count | ForEach-Object { [pscustomobject]@{ Label = "$Title$_"; Value = "$_" } }) } }
+            $columns = @(Split-KNATGuiDetailGroup -Group @((& $make 'General' 4), (& $make 'Hardware' 20)) -ColumnCount 3)
+            $columns.Count | Should Be 3
+            $titles = @($columns | ForEach-Object { $_.Cards } | ForEach-Object { $_.Title })
+            ($titles -join ',') | Should BeExactly 'General,Hardware,Hardware (continued),Hardware (continued)'
+            (@($columns | ForEach-Object { $_.Cards } | ForEach-Object { $_.Items } | ForEach-Object { $_.Label }) -join ',') | Should BeExactly ((@(1..4 | ForEach-Object { "General$_" }) + @(1..20 | ForEach-Object { "Hardware$_" })) -join ',')
+            $narrow = @(Split-KNATGuiDetailGroup -Group @((& $make 'General' 7), (& $make 'Status' 11)) -ColumnCount 2)
+            (@($narrow | ForEach-Object { (@($_.Cards | ForEach-Object { '{0}:{1}' -f $_.Title, @($_.Items).Count }) -join '+') }) -join ' | ') | Should BeExactly 'General:7 | Status:11'
+        }
+    }
+    It 'shows percentages with a sign' {
+        & $script:PsModule {
+            (ConvertTo-KNATGuiFriendlyValue -Name 'SystemDriveFreePercent' -Value 30.2449) | Should BeExactly '30.2%'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'FreePercent' -Value 45) | Should BeExactly '45%'
+            (ConvertTo-KNATGuiFriendlyValue -Name 'Percent' -Value 'n/a') | Should BeExactly 'n/a'
+        }
+    }
+    It 'puts the cards under the table, with a Details switch and compact rows' {
+        $xamlText = [IO.File]::ReadAllText((Join-Path $script:PsRoot 'Source\KNAT\UI\MainWindow.xaml'))
+        [xml]$xaml = $xamlText
+        $ns = New-Object Xml.XmlNamespaceManager $xaml.NameTable
+        $ns.AddNamespace('p', 'http://schemas.microsoft.com/winfx/2006/xaml/presentation')
+        $ns.AddNamespace('x', 'http://schemas.microsoft.com/winfx/2006/xaml')
+        $panel = $xaml.SelectSingleNode("//p:Border[@x:Name='ResultDetailPanel']", $ns)
+        $panel | Should Not BeNullOrEmpty
+        $panel.GetAttribute('Grid.Row') | Should BeExactly '1'
+        $xaml.SelectSingleNode("//p:RowDefinition[@x:Name='ResultTableRow']", $ns) | Should Not BeNullOrEmpty
+        $xaml.SelectSingleNode("//p:RowDefinition[@x:Name='ResultDetailRow']", $ns) | Should Not BeNullOrEmpty
+        $xaml.SelectSingleNode("//*[@x:Name='ResultTableColumn']", $ns) | Should BeNullOrEmpty
+        $details = $xaml.SelectSingleNode("//p:CheckBox[@x:Name='ResultDetailsCheckBox']", $ns)
+        $details.GetAttribute('IsChecked') | Should BeExactly 'True'
+        $details.GetAttribute('AutomationProperties.Name') | Should Not BeNullOrEmpty
+        $list = $xaml.SelectSingleNode("//p:ItemsControl[@x:Name='ResultDetailList']", $ns)
+        $list.SelectSingleNode('.//p:UniformGrid[@Rows="1"]', $ns) | Should Not BeNullOrEmpty
+        $list.SelectSingleNode('.//p:ItemsControl[@ItemsSource="{Binding Cards}"]', $ns) | Should Not BeNullOrEmpty
+        $list.SelectSingleNode('.//p:ItemsControl[@ItemsSource="{Binding Items}"]', $ns) | Should Not BeNullOrEmpty
+        $gridStyle = $xaml.SelectSingleNode("//p:Style[@TargetType='DataGrid' and not(@x:Key)]", $ns)
+        $gridStyle.SelectSingleNode("p:Setter[@Property='RowHeight']", $ns).GetAttribute('Value') | Should BeExactly '22'
+        $core = [IO.File]::ReadAllText((Join-Path $script:PsRoot 'Source\KNAT\Private\UI\Show-KNATMainWindowCore.ps1'))
+        $core | Should Match 'Get-KNATGuiDetailGroup -Row'
+        $core | Should Match 'Split-KNATGuiDetailGroup -Group'
     }
 }

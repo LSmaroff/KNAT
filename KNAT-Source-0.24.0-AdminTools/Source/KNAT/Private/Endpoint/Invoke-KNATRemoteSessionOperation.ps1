@@ -5,8 +5,8 @@ function Invoke-KNATRemoteSessionOperation {
 
     .DESCRIPTION
         The only function that opens a PowerShell remoting session for the 0.24.0 commands
-        (software uninstall, update package install, script run, file copy). Unit tests
-        replace it, so no test changes a computer.
+        (software uninstall, update package install, script run, file copy, drive scan). Unit
+        tests replace it, so no test changes a computer.
 
         Each operation is a fixed script block in this file. Values from the caller arrive
         as arguments, never as code. A local file given with -LocalFile is copied first to
@@ -30,6 +30,12 @@ function Invoke-KNATRemoteSessionOperation {
           DeployPackage         -LocalFolder: a PSAppDeployToolkit package. Runs
                                 Deploy-Application.ps1 or Invoke-AppDeployToolkit.ps1 as SYSTEM
                                 through a temporary scheduled task and returns the toolkit log.
+          ScanStorage           Arguments.Drive, MaximumNodes, MaximumSeconds. Adds up the file
+                                sizes of every folder on the drive and returns the largest
+                                folders and files as text lines. Reads folder listings only:
+                                no file is opened and nothing is changed. Junctions and
+                                folder links are not followed; cloud files that are not
+                                downloaded count as zero.
 
         Returns a KNAT.RemoteSessionOutcome: ExitCode, Output, Details, and StagedPath.
     #>
@@ -38,7 +44,7 @@ function Invoke-KNATRemoteSessionOperation {
     param (
         [Parameter(Mandatory)][ValidatePattern('^[A-Za-z0-9](?:[A-Za-z0-9.-]{0,252})$')][string]$ComputerName,
         [Parameter(Mandatory)][bool]$IsLocal,
-        [Parameter(Mandatory)][ValidateSet('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile', 'RemoveUserProfiles', 'DeployPackage')][string]$Operation,
+        [Parameter(Mandatory)][ValidateSet('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile', 'RemoveUserProfiles', 'DeployPackage', 'ScanStorage')][string]$Operation,
         [AllowNull()][hashtable]$Arguments,
         [AllowNull()][string]$LocalFile,
         [AllowNull()][string]$LocalFolder,
@@ -210,6 +216,287 @@ function Invoke-KNATRemoteSessionOperation {
                     TimedOut         = $timedOut
                     ToolkitLogPath   = $(if ($null -ne $toolkitLog) { $toolkitLog.FullName } else { $null })
                     DurationSeconds  = [int]((Get-Date) - $started).TotalSeconds
+                }
+            }
+        }
+        ScanStorage          = {
+            param ([hashtable]$Arguments)
+            $letter = ([string]$Arguments['Drive']).Substring(0, 1).ToUpperInvariant()
+            $root = $letter + ':\'
+            $maxNodes = [int]$Arguments['MaximumNodes']
+            $maxSeconds = [int]$Arguments['MaximumSeconds']
+            $drive = New-Object System.IO.DriveInfo $letter
+            if (-not $drive.IsReady) { throw ('Drive {0}: was not found or is not ready.' -f $letter) }
+            if ([string]$drive.DriveType -notin @('Fixed', 'Removable')) { throw ('Drive {0}: is a {1} drive. Only drives inside or attached to the computer can be scanned.' -f $letter, $drive.DriveType) }
+            $clock = [Diagnostics.Stopwatch]::StartNew()
+            $method = 'Native'
+            $scan = $null
+            # The quick way: one small compiled class that lists folders through Windows directly.
+            $source = @'
+using System;
+using System.Collections.Generic;
+using System.Diagnostics;
+using System.Runtime.InteropServices;
+using System.Text;
+
+public sealed class KNATStorageScanner1
+{
+    [StructLayout(LayoutKind.Sequential, CharSet = CharSet.Unicode)]
+    private struct FindData
+    {
+        public uint Attributes;
+        public uint CreationLow;
+        public uint CreationHigh;
+        public uint AccessLow;
+        public uint AccessHigh;
+        public uint WriteLow;
+        public uint WriteHigh;
+        public uint SizeHigh;
+        public uint SizeLow;
+        public uint Reserved0;
+        public uint Reserved1;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 260)] public string Name;
+        [MarshalAs(UnmanagedType.ByValTStr, SizeConst = 14)] public string ShortName;
+    }
+
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern IntPtr FindFirstFileExW(string name, int infoLevel, out FindData data, int searchOp, IntPtr filter, int flags);
+    [DllImport("kernel32.dll", CharSet = CharSet.Unicode, SetLastError = true)]
+    private static extern bool FindNextFileW(IntPtr handle, out FindData data);
+    [DllImport("kernel32.dll")]
+    private static extern bool FindClose(IntPtr handle);
+
+    private static readonly IntPtr Invalid = new IntPtr(-1);
+    private readonly List<string> names = new List<string>();
+    private readonly List<int> parents = new List<int>();
+    private readonly List<long> sizes = new List<long>();
+    private readonly List<long> counts = new List<long>();
+    private List<int> fileFolders = new List<int>();
+    private List<string> fileNames = new List<string>();
+    private List<long> fileSizes = new List<long>();
+    private readonly Stack<KeyValuePair<int, string>> pending = new Stack<KeyValuePair<int, string>>();
+    private readonly StringBuilder unreadable = new StringBuilder();
+    private long fileFloor = 1048576;
+
+    public long FileCount;
+    public long UnreadableCount;
+    public long CloudOnlyBytes;
+    public long CloudOnlyFiles;
+    public long LinkCount;
+    public long MeasuredBytes;
+    public long FolderCount { get { return names.Count - 1; } }
+    public string Unreadable { get { return unreadable.ToString(); } }
+
+    public KNATStorageScanner1(string root)
+    {
+        names.Add(root); parents.Add(-1); sizes.Add(0); counts.Add(0);
+        pending.Push(new KeyValuePair<int, string>(0, root));
+    }
+
+    // Lists folders for up to the given time. Returns true when the whole drive is done.
+    public bool Step(int milliseconds)
+    {
+        Stopwatch clock = Stopwatch.StartNew();
+        while (pending.Count > 0)
+        {
+            if (clock.ElapsedMilliseconds >= milliseconds) { return false; }
+            KeyValuePair<int, string> entry = pending.Pop();
+            int folder = entry.Key;
+            string path = entry.Value;
+            FindData data;
+            IntPtr handle = FindFirstFileExW("\\\\?\\" + path + "*", 1, out data, 0, IntPtr.Zero, 2);
+            if (handle == Invalid)
+            {
+                int error = Marshal.GetLastWin32Error();
+                if (error != 2 && error != 18)
+                {
+                    UnreadableCount++;
+                    if (UnreadableCount <= 10) { unreadable.Append(path).Append('\n'); }
+                }
+                continue;
+            }
+            try
+            {
+                do
+                {
+                    uint attributes = data.Attributes;
+                    string name = data.Name;
+                    if ((attributes & 0x10) != 0)
+                    {
+                        if (name == "." || name == "..") { continue; }
+                        // Junctions and folder links point somewhere else; following them would count files twice.
+                        if ((attributes & 0x400) != 0 && (data.Reserved0 & 0x20000000) != 0) { LinkCount++; continue; }
+                        int id = names.Count;
+                        names.Add(name); parents.Add(folder); sizes.Add(0); counts.Add(0);
+                        pending.Push(new KeyValuePair<int, string>(id, path + name + "\\"));
+                    }
+                    else
+                    {
+                        long size = ((long)data.SizeHigh << 32) | (long)data.SizeLow;
+                        // Cloud files that are not downloaded take no room on the drive.
+                        if ((attributes & 0x00401000) != 0) { CloudOnlyBytes += size; CloudOnlyFiles++; size = 0; }
+                        sizes[folder] += size;
+                        counts[folder]++;
+                        FileCount++;
+                        MeasuredBytes += size;
+                        if (size >= fileFloor)
+                        {
+                            fileFolders.Add(folder); fileNames.Add(name); fileSizes.Add(size);
+                            if (fileSizes.Count > 300000) { RaiseFileFloor(); }
+                        }
+                    }
+                }
+                while (FindNextFileW(handle, out data));
+            }
+            finally { FindClose(handle); }
+        }
+        return true;
+    }
+
+    private void RaiseFileFloor()
+    {
+        fileFloor *= 4;
+        List<int> folders = new List<int>(); List<string> keptNames = new List<string>(); List<long> keptSizes = new List<long>();
+        for (int i = 0; i < fileSizes.Count; i++)
+        {
+            if (fileSizes[i] >= fileFloor) { folders.Add(fileFolders[i]); keptNames.Add(fileNames[i]); keptSizes.Add(fileSizes[i]); }
+        }
+        fileFolders = folders; fileNames = keptNames; fileSizes = keptSizes;
+    }
+
+    // The largest folders and files as lines: D<tab>id<tab>parent<tab>bytes<tab>files<tab>name, F<tab>parent<tab>bytes<tab>name.
+    public string GetText(int maximumNodes)
+    {
+        int folderCount = names.Count;
+        long[] totals = sizes.ToArray();
+        long[] files = counts.ToArray();
+        for (int i = folderCount - 1; i > 0; i--) { totals[parents[i]] += totals[i]; files[parents[i]] += files[i]; }
+        long[] all = new long[folderCount - 1 + fileSizes.Count];
+        for (int i = 1; i < folderCount; i++) { all[i - 1] = totals[i]; }
+        for (int i = 0; i < fileSizes.Count; i++) { all[folderCount - 1 + i] = fileSizes[i]; }
+        Array.Sort(all);
+        long floor = 1;
+        if (all.Length > maximumNodes) { floor = Math.Max(1, all[all.Length - maximumNodes]); }
+        StringBuilder text = new StringBuilder();
+        text.Append("D\t0\t-1\t").Append(totals[0]).Append('\t').Append(files[0]).Append('\t').Append(names[0]).Append('\n');
+        for (int i = 1; i < folderCount; i++)
+        {
+            if (totals[i] >= floor)
+            {
+                text.Append("D\t").Append(i).Append('\t').Append(parents[i]).Append('\t').Append(totals[i]).Append('\t').Append(files[i]).Append('\t').Append(names[i]).Append('\n');
+            }
+        }
+        for (int i = 0; i < fileSizes.Count; i++)
+        {
+            if (fileSizes[i] >= floor)
+            {
+                text.Append("F\t").Append(fileFolders[i]).Append('\t').Append(fileSizes[i]).Append('\t').Append(fileNames[i]).Append('\n');
+            }
+        }
+        return text.ToString();
+    }
+}
+'@
+            $truncated = $false
+            try {
+                if ($null -eq ('KNATStorageScanner1' -as [type])) { Add-Type -TypeDefinition $source -ErrorAction Stop }
+                $scanner = New-Object KNATStorageScanner1 $root
+                # Short steps, so a cancelled scan stops within a second.
+                while (-not $scanner.Step(400)) {
+                    if ($clock.Elapsed.TotalSeconds -ge $maxSeconds) { $truncated = $true; break }
+                }
+                $scan = [pscustomobject]@{
+                    Text = $scanner.GetText($maxNodes); MeasuredBytes = $scanner.MeasuredBytes; FileCount = $scanner.FileCount
+                    FolderCount = $scanner.FolderCount; UnreadableCount = $scanner.UnreadableCount; Unreadable = $scanner.Unreadable
+                    CloudOnlyBytes = $scanner.CloudOnlyBytes; CloudOnlyFiles = $scanner.CloudOnlyFiles; LinkCount = $scanner.LinkCount
+                }
+            }
+            catch {
+                if ($null -ne ('KNATStorageScanner1' -as [type])) { throw }
+                $scan = $null
+            }
+            if ($null -eq $scan) {
+                # The slower way, for a computer that does not allow compiling: the same walk in PowerShell.
+                $method = 'PowerShell'
+                $names = New-Object 'System.Collections.Generic.List[string]'
+                $parents = New-Object 'System.Collections.Generic.List[int]'
+                $sizes = New-Object 'System.Collections.Generic.List[long]'
+                $counts = New-Object 'System.Collections.Generic.List[long]'
+                $fileFolders = New-Object 'System.Collections.Generic.List[int]'
+                $fileNames = New-Object 'System.Collections.Generic.List[string]'
+                $fileSizes = New-Object 'System.Collections.Generic.List[long]'
+                $pending = New-Object 'System.Collections.Generic.Stack[object]'
+                $unreadable = New-Object 'System.Collections.Generic.List[string]'
+                $names.Add($root); $parents.Add(-1); $sizes.Add(0); $counts.Add(0)
+                $pending.Push(@(0, $root))
+                $fileCount = [long]0; $unreadableCount = [long]0; $cloudBytes = [long]0; $cloudFiles = [long]0; $linkCount = [long]0; $measured = [long]0
+                $fileFloor = [long]8388608
+                $reparse = [IO.FileAttributes]::ReparsePoint
+                $directory = [IO.FileAttributes]::Directory
+                while ($pending.Count -gt 0) {
+                    if ($clock.Elapsed.TotalSeconds -ge $maxSeconds) { $truncated = $true; break }
+                    $entry = $pending.Pop()
+                    $folder = [int]$entry[0]
+                    $path = [string]$entry[1]
+                    try {
+                        $own = [long]0; $ownCount = [long]0
+                        foreach ($item in (New-Object System.IO.DirectoryInfo $path).EnumerateFileSystemInfos()) {
+                            $attributes = $item.Attributes
+                            if (($attributes -band $directory) -ne 0) {
+                                if (($attributes -band $reparse) -ne 0) { $linkCount++; continue }
+                                $id = $names.Count
+                                $names.Add($item.Name); $parents.Add($folder); $sizes.Add(0); $counts.Add(0)
+                                $pending.Push(@($id, ($path + $item.Name + '\')))
+                            }
+                            else {
+                                $size = [long]$item.Length
+                                if (([int]$attributes -band 0x00401000) -ne 0) { $cloudBytes += $size; $cloudFiles++; $size = 0 }
+                                $own += $size; $ownCount++
+                                if ($size -ge $fileFloor) { $fileFolders.Add($folder); $fileNames.Add($item.Name); $fileSizes.Add($size) }
+                            }
+                        }
+                        $sizes[$folder] = $own; $counts[$folder] = $ownCount
+                        $fileCount += $ownCount; $measured += $own
+                    }
+                    catch {
+                        $unreadableCount++
+                        if ($unreadableCount -le 10) { $unreadable.Add($path) }
+                    }
+                }
+                for ($i = $names.Count - 1; $i -gt 0; $i--) { $sizes[$parents[$i]] += $sizes[$i]; $counts[$parents[$i]] += $counts[$i] }
+                $all = New-Object 'System.Collections.Generic.List[long]'
+                for ($i = 1; $i -lt $names.Count; $i++) { $all.Add($sizes[$i]) }
+                $all.AddRange($fileSizes)
+                $all.Sort()
+                $floor = [long]1
+                if ($all.Count -gt $maxNodes) { $floor = [math]::Max([long]1, $all[$all.Count - $maxNodes]) }
+                $text = New-Object System.Text.StringBuilder
+                $null = $text.Append("D`t0`t-1`t").Append($sizes[0]).Append("`t").Append($counts[0]).Append("`t").Append($names[0]).Append("`n")
+                for ($i = 1; $i -lt $names.Count; $i++) {
+                    if ($sizes[$i] -ge $floor) { $null = $text.Append("D`t").Append($i).Append("`t").Append($parents[$i]).Append("`t").Append($sizes[$i]).Append("`t").Append($counts[$i]).Append("`t").Append($names[$i]).Append("`n") }
+                }
+                for ($i = 0; $i -lt $fileSizes.Count; $i++) {
+                    if ($fileSizes[$i] -ge $floor) { $null = $text.Append("F`t").Append($fileFolders[$i]).Append("`t").Append($fileSizes[$i]).Append("`t").Append($fileNames[$i]).Append("`n") }
+                }
+                $scan = [pscustomobject]@{
+                    Text = $text.ToString(); MeasuredBytes = $measured; FileCount = $fileCount
+                    FolderCount = ($names.Count - 1); UnreadableCount = $unreadableCount; Unreadable = ($unreadable -join "`n")
+                    CloudOnlyBytes = $cloudBytes; CloudOnlyFiles = $cloudFiles; LinkCount = $linkCount
+                }
+            }
+            $label = ''
+            try { $label = [string]$drive.VolumeLabel } catch { $label = '' }
+            [pscustomobject]@{
+                ExitCode = 0
+                Output   = [string]$scan.Text
+                Details  = [pscustomobject]@{
+                    Drive = ($letter + ':'); VolumeLabel = $label; FileSystem = [string]$drive.DriveFormat
+                    TotalBytes = [long]$drive.TotalSize; FreeBytes = [long]$drive.TotalFreeSpace
+                    MeasuredBytes = [long]$scan.MeasuredBytes; FileCount = [long]$scan.FileCount; FolderCount = [long]$scan.FolderCount
+                    UnreadableFolderCount = [long]$scan.UnreadableCount; UnreadableFolders = [string]$scan.Unreadable
+                    CloudOnlyBytes = [long]$scan.CloudOnlyBytes; CloudOnlyFileCount = [long]$scan.CloudOnlyFiles
+                    SkippedLinkCount = [long]$scan.LinkCount; Truncated = [bool]$truncated; Method = $method
+                    DurationSeconds = [math]::Round($clock.Elapsed.TotalSeconds, 1)
                 }
             }
         }

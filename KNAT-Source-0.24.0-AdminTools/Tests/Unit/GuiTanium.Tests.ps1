@@ -50,7 +50,7 @@ Describe 'KNAT GUI Tanium workspace' {
             'Find Tanium Client Certificates', 'Test Tanium Connection', 'Look Up Tanium Endpoints',
             'Get Tanium Installed Applications', 'List Tanium Computer Groups', 'Get Tanium Groups For Computer',
             'Save Tanium API Token', 'Forget Saved Tanium API Token', 'Ask Tanium Live Question',
-            'Wait For Tanium Question Answers'
+            'Wait For Tanium Question Answers', 'Find Tanium Computers', 'List Tanium Sensors'
         )
         $script:NotCancellableActions = @('Save Tanium API Token', 'Forget Saved Tanium API Token', 'Ask Tanium Live Question')
     }
@@ -106,6 +106,8 @@ Describe 'KNAT GUI Tanium workspace' {
             try {
                 $window.FindName('TaniumApiTokenBox').GetType().FullName | Should Be 'System.Windows.Controls.PasswordBox'
                 $window.FindName('TaniumCertificatePanel').Visibility | Should Be ([Windows.Visibility]::Collapsed)
+                $window.FindName('TaniumSmartCardCheckBox').GetType().FullName | Should Be 'System.Windows.Controls.CheckBox'
+                $window.FindName('TaniumSmartCardCheckBox').IsChecked | Should Be $false
                 $window.FindName('TaniumRememberTokenCheckBox').Visibility | Should Be ([Windows.Visibility]::Collapsed)
                 $window.FindName('TaniumQuestionButton').IsEnabled | Should Be $false
                 $window.FindName('TaniumQuestionSensorComboBox').Items.Count | Should Be 0
@@ -185,6 +187,67 @@ Describe 'KNAT GUI Tanium workspace' {
             $paletteBlock | Should Not Match 'TaniumQuestion|TaniumForget|TaniumFindCertificates'
         }
 
+        It 'offers the computer search with every field the command knows, and hides the sensor row until it is needed' {
+            $fields = @($script:Xaml.SelectNodes("//p:ComboBox[@x:Name='TaniumSearchFieldComboBox']/p:ComboBoxItem", $script:Ns) | ForEach-Object { $_.GetAttribute('Tag') })
+            $known = @((Get-Command -Module KNAT -Name Find-KNATTaniumEndpoint).Parameters['By'].Attributes | Where-Object { $_ -is [System.Management.Automation.ValidateSetAttribute] } | ForEach-Object { $_.ValidValues })
+            (@($fields | Sort-Object) -join ',') | Should BeExactly (@($known | Sort-Object) -join ',')
+            $fields[0] | Should BeExactly 'SerialNumber'
+            $fields[-1] | Should BeExactly 'Sensor'
+            $matches = @($script:Xaml.SelectNodes("//p:ComboBox[@x:Name='TaniumSearchMatchComboBox']/p:ComboBoxItem", $script:Ns) | ForEach-Object { $_.GetAttribute('Tag') })
+            ($matches -join ',') | Should BeExactly 'Contains,Equals,StartsWith,EndsWith'
+            $script:Xaml.SelectSingleNode("//p:Grid[@x:Name='TaniumSearchSensorPanel']", $script:Ns).GetAttribute('Visibility') | Should BeExactly 'Collapsed'
+            foreach ($name in @('TaniumSearchFieldComboBox', 'TaniumSearchMatchComboBox', 'TaniumSearchValueTextBox', 'TaniumSearchButton', 'TaniumSearchSensorTextBox', 'TaniumSearchSensorComboBox')) {
+                $script:Xaml.SelectSingleNode("//*[@x:Name='$name']", $script:Ns).GetAttribute('AutomationProperties.Name') | Should Not BeNullOrEmpty
+            }
+            # The search and the sensor list start disabled, like every other Tanium read.
+            foreach ($name in @('TaniumSearchButton', 'TaniumLoadSensorsButton')) {
+                $script:Xaml.SelectSingleNode("//p:Button[@x:Name='$name']", $script:Ns).GetAttribute('IsEnabled') | Should BeExactly 'False'
+            }
+            $enterBlock = [regex]::Match($script:CoreText, '\$enterActions = @\{([\s\S]*?)\n    \}').Groups[1].Value
+            $enterBlock | Should Match "TaniumSearchValueTextBox\s+= 'TaniumSearchButton'"
+            $enterBlock | Should Match "TaniumSearchSensorTextBox\s+= 'TaniumSearchButton'"
+            $actionButtonsText = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$actionButtons'
+            foreach ($name in @('TaniumSearchButton', 'TaniumLoadSensorsButton', 'TaniumSaveServerButton')) {
+                $actionButtonsText.Contains("`$controls.$name") | Should Be $true
+            }
+            $script:CoreText | Should Match 'Find-KNATTaniumEndpoint @parameters'
+            $script:CoreText | Should Match 'Get-KNATTaniumSensor -Configuration \$Configuration -ApiToken \$ApiToken'
+        }
+
+        It 'opens only computer rows in Endpoint, and only plain host names' {
+            $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$getResultComputerName'
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $null = . ([scriptblock]::Create($HarnessText))
+                $rows = [ordered]@{
+                    Tanium   = [pscustomobject]@{ Name = ' pc1.example.mil '; TaniumId = '7'; SerialNumber = 'SN1' }
+                    Short    = [pscustomobject]@{ Name = 'PC-0142'; TaniumId = '8' }
+                    AD       = [pscustomobject]@{ Name = 'PC2'; DNSHostName = 'pc2.example.mil'; SamAccountName = 'PC2$' }
+                    Service  = [pscustomobject]@{ Name = 'Spooler'; DisplayName = 'Print Spooler'; State = 'Running' }
+                    Sensor   = [pscustomobject]@{ Name = 'Chassis Type'; Description = 'x' }
+                    NoName   = [pscustomobject]@{ Name = ''; TaniumId = '9' }
+                    Command  = [pscustomobject]@{ Name = 'pc1; calc.exe'; TaniumId = '10' }
+                    Spaces   = [pscustomobject]@{ Name = 'pc one'; TaniumId = '11' }
+                    Dash     = [pscustomobject]@{ Name = '-pc1'; TaniumId = '12' }
+                    EmptyDns = [pscustomobject]@{ Name = 'PC3'; DNSHostName = '' }
+                }
+                $out = New-Object 'System.Collections.Generic.List[string]'
+                foreach ($key in $rows.Keys) { $out.Add(('{0}={1}' -f $key, [string](& $getResultComputerName $rows[$key]))) }
+                $out.Add(('Null={0}' -f [string](& $getResultComputerName $null)))
+                $out.Add(('Text={0}' -f [string](& $getResultComputerName 'pc1')))
+                $out.ToArray()
+            } $harness
+            ($result -join ' ') | Should BeExactly 'Tanium=pc1.example.mil Short=PC-0142 AD=pc2.example.mil Service= Sensor= NoName= Command= Spaces= Dash= EmptyDns= Null= Text='
+            $menu = $script:Xaml.SelectSingleNode("//p:MenuItem[@x:Name='ResultOpenEndpointMenuItem']", $script:Ns)
+            $menu.GetAttribute('Header') | Should BeExactly 'Open in Endpoint'
+            $script:CoreText | Should Match '\$controls\.ResultDataGrid\.Add_MouseDoubleClick'
+            # Opening a computer goes through the Connect button, so it obeys the same checks.
+            $openText = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$openResultInEndpoint'
+            $openText | Should Match '\$controls\.EndpointConnectButton\.RaiseEvent'
+            $openText | Should Match '\$state\.ActionRunning'
+        }
+
         It 'lists every Tanium button among the action buttons the busy state disables' {
             $actionButtonsText = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$actionButtons'
             foreach ($name in @('TaniumTestConnectionButton', 'TaniumForgetTokenButton', 'TaniumFindCertificatesButton', 'TaniumEndpointButton',
@@ -225,7 +288,7 @@ Describe 'KNAT GUI Tanium workspace' {
             $questionLine = @($refreshText -split "`n" | Where-Object { $_.Contains('TaniumQuestionButton.IsEnabled') })
             $questionLine.Count | Should Be 1
             $questionLine[0] | Should Match '\$taniumLiveQuestionsEnabled'
-            $questionLine[0] | Should Not Match '\$taniumTokenPersistenceEnabled|\$taniumSmartCardMode'
+            $questionLine[0] | Should Not Match '\$taniumTokenPersistenceEnabled|\$testTaniumSmartCard'
         }
 
         It 'maps Ctrl+1 to Ctrl+9 to the tabs that are shown, in the palette and shortcut sheet too' {
@@ -269,13 +332,26 @@ Describe 'KNAT GUI Tanium workspace' {
             (& $evaluate $gateText ([ordered]@{})) | Should BeExactly 'False,False,False'
         }
 
-        It 'keeps the shipped configuration parked' {
+        It 'ships the tab open, with no server address, and still parks it when a site closes the gate' {
             $configuration = Get-KNATConfiguration `
                 -UserConfigurationPath (Join-Path $TestDrive 'none.json') `
                 -LastValidConfigurationPath (Join-Path $TestDrive 'last.json') -DoNotUpdateLastValid
             $configuration.Source | Should Be 'ShippedDefault'
             $settings = & $script:TaniumGuiModule { param($Configuration) Get-KNATTaniumApiSettings -Configuration $Configuration.EffectiveConfiguration } $configuration
-            $settings.GateOpen | Should Be $false
+            # 0.24.0: the shipped gates are open so an operator can set Tanium up in the tab. Until
+            # a server address is saved there is nothing to contact.
+            $settings.GateOpen | Should Be $true
+            $settings.TokenPersistenceAllowed | Should Be $true
+            $settings.LiveQuestionsAllowed | Should Be $false
+            $settings.ServerUrl | Should BeExactly ''
+            $settings.TokenExpiryWarningDays | Should Be 2
+            $closed = & $script:TaniumGuiModule {
+                $data = Read-KNATJsonFile -Path (Join-Path $script:KNATModuleRoot 'Config\default.settings.json')
+                $data['Tanium']['api']['enabled'] = $false
+                Get-KNATTaniumApiSettings -Configuration $data
+            }
+            $closed.GateOpen | Should Be $false
+            $closed.TokenPersistenceAllowed | Should Be $false
             $script:CoreText.Contains("`$controls.TaniumWorkspaceTabItem.Header = if (`$taniumApiEnabled) { 'Tanium' } else { 'Tanium (Parked)' }") | Should Be $true
             $script:CoreText.Contains("`$controls.TaniumWorkspaceTabItem.Tag = `$window.Resources['IconNodes']") | Should Be $true
         }
@@ -327,9 +403,167 @@ Describe 'KNAT GUI Tanium workspace' {
             ($null -eq $result.Pending) | Should Be $true
         }
 
+        It 'asks Test Connection for the step-by-step check and shows the steps in order' {
+            $coreText = $script:CoreAst.Extent.Text
+            $coreText | Should Match 'Test-KNATTaniumConnection -Configuration \$Configuration -ApiToken \$ApiToken `\s+-ClientCertificate \$ClientCertificate -Diagnose '
+            # The steps become the result rows; the single result never carries the nested list.
+            $coreText.Contains('$connectionTest | Select-Object -Property * -ExcludeProperty NetworkChecks') | Should Be $true
+            # The conclusion (last step) is the status line and the selected row.
+            $coreText.Contains('$networkChecks[$networkChecks.Count - 1].Detail') | Should Be $true
+            $coreText.Contains('$controls.ResultDataGrid.SelectedIndex = $networkChecks.Count - 1') | Should Be $true
+            # "Outcome" gets the status pill but is not a grouping column, so step order is kept.
+            $coreText.Contains("'^(Status|Severity|Outcome)$'") | Should Be $true
+            $coreText.Contains('foreach ($candidate in @(''Status'', ''State'', ''Severity'', ''IsMember'', ''Result''))') | Should Be $true
+            $rows = @(& $script:TaniumGuiModule { Test-KNATTaniumNetworkPath -Settings ([pscustomobject]@{ GraphqlUri = ''; ClientCertificateMode = 'None' }) })
+            (@($rows[0].PSObject.Properties | ForEach-Object { $_.Name }) -join ',') | Should BeExactly 'Step,Check,Outcome,Detail'
+        }
+
+        It 'summarizes what Tanium last knew about a computer that did not answer' {
+            $now = [datetimeoffset]'2026-12-18T12:00:00Z'
+            $summarize = {
+                param($Rows, $Now)
+                & $script:TaniumGuiModule { param($Rows, $Now) Get-KNATGuiTaniumEndpointSummary -Record $Rows -Now $Now -Separator ' / ' } $Rows $Now
+            }
+            $found = [pscustomobject]@{
+                Status = 'Found'; Name = 'PC1.example.test'; IPAddress = '10.0.0.5'; OperatingSystem = 'Windows 11 Enterprise'; Model = 'Model X'
+                SerialNumber = 'SN123'; LastSeen = $now.AddDays(-3).AddHours(-1); LastLoggedInUser = 'EXAMPLE\jdoe'; PrimaryUserEmail = 'jdoe@example.test'
+            }
+            $one = & $summarize @($found) $now
+            $one.State | Should BeExactly 'Found'
+            $one.UserText | Should Match '^Tanium last saw it 3 days ago \(\d{4}-\d\d-\d\d \d\d:\d\d\)\. Last user: EXAMPLE\\jdoe\.$'
+            $one.SystemText | Should BeExactly 'PC1.example.test / IP 10.0.0.5 / Windows 11 Enterprise / Model X / serial SN123'
+
+            # Ages, and the primary user when no last user is known.
+            $recent = [pscustomobject]@{ Status = 'Found'; Name = 'PC1'; LastSeen = $now.AddMinutes(-40); LastLoggedInUser = ''; PrimaryUserEmail = 'jdoe@example.test' }
+            (& $summarize @($recent) $now).UserText | Should Match '^Tanium last saw it 40 minutes ago .*Primary user: jdoe@example\.test\.$'
+            $recent.LastSeen = $now.AddHours(-5)
+            (& $summarize @($recent) $now).UserText | Should Match '5 hours ago'
+            $recent.LastSeen = $now.AddHours(-30)
+            (& $summarize @($recent) $now).UserText | Should Match '1 day ago'
+            $recent.LastSeen = $null
+            (& $summarize @($recent) $now).UserText | Should Match 'not when it last saw it'
+
+            # Several matches: the most recently seen is described, and the text says so.
+            $older = [pscustomobject]@{ Status = 'Found'; Name = 'PC1.old.example.test'; LastSeen = $now.AddDays(-90); LastLoggedInUser = 'old' }
+            $many = & $summarize @($older, $found) $now
+            $many.SystemText | Should Match '^PC1\.example\.test'
+            $many.UserText | Should Match '2 computers in Tanium match this name'
+
+            (& $summarize @([pscustomobject]@{ Status = 'NotFound'; Name = $null }) $now).State | Should BeExactly 'NotFound'
+            (& $summarize @([pscustomobject]@{ Status = 'NotFound'; Name = $null }) $now).UserText | Should Match 'no computer with this name'
+            $noAnswer = & $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_CONNECTION_CLOSED'; ErrorMessage = 'x' }) $now
+            $noAnswer.State | Should BeExactly 'Failed'
+            $noAnswer.UserText | Should Match 'did not answer.*Test Connection'
+            (& $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_TOKEN_REJECTED'; ErrorMessage = 'x' }) $now).UserText | Should Match 'rejected the API key'
+            (& $summarize @([pscustomobject]@{ Status = 'Failed'; ErrorCode = 'KNAT_TANIUM_FORBIDDEN'; ErrorMessage = 'The persona does not allow this.' }) $now).UserText | Should Match 'could not be asked about this computer: The persona'
+            (& $summarize @() $now).State | Should BeExactly 'None'
+        }
+
+        It 'looks an unreachable computer up in Tanium only when Tanium is ready, and shows the answer' {
+            $harness = @(
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$testTaniumTokenTyped'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$queueEndpointTaniumLookup'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$applyEndpointTaniumLookup')
+            ) -join [Environment]::NewLine
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $separator = ' / '
+                $taniumApiEnabled = $true
+                $taniumSettings = [pscustomobject]@{ ServerUrl = '' }
+                $state = @{ TaniumSavedTokenState = 'None'; EndpointTaniumTarget = $null; ChainedAction = $null }
+                $controls = @{ TaniumApiTokenBox = New-Object Windows.Controls.PasswordBox }
+                $ui = @{
+                    EndpointStateText  = New-Object Windows.Controls.TextBlock
+                    EndpointUserText   = New-Object Windows.Controls.TextBlock
+                    EndpointSystemText = New-Object Windows.Controls.TextBlock
+                }
+                $startEndpointTaniumLookup = { 'started' }
+                $null = . ([scriptblock]::Create($HarnessText))
+                $seen = [ordered]@{}
+                # No address and no key: nothing is queued, and the page says where to set it up.
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.NotReady = ($null -eq $state.ChainedAction); $seen.NotReadyText = [string]$ui.EndpointUserText.Text
+                $taniumSettings.ServerUrl = 'https://tanium.example.test'
+                $state.TaniumSavedTokenState = 'Available'
+                # The local computer and IP addresses are never looked up.
+                foreach ($skipped in @('.', 'localhost', '10.0.0.5', '', 'bad name')) { & $queueEndpointTaniumLookup $skipped }
+                $seen.Skipped = ($null -eq $state.ChainedAction)
+                & $queueEndpointTaniumLookup ' PC1 '
+                $seen.Queued = ($null -ne $state.ChainedAction); $seen.Target = [string]$state.EndpointTaniumTarget
+                # A typed key is enough without a saved one.
+                $state.ChainedAction = $null; $state.TaniumSavedTokenState = 'None'
+                $controls.TaniumApiTokenBox.Password = 'token-synthetic-test-value'
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.QueuedTyped = ($null -ne $state.ChainedAction)
+                # With the Tanium tab parked nothing happens.
+                $state.ChainedAction = $null; $taniumApiEnabled = $false
+                & $queueEndpointTaniumLookup 'PC1'
+                $seen.Parked = ($null -eq $state.ChainedAction)
+
+                $record = [pscustomobject]@{ Status = 'Found'; Name = 'PC1.example.test'; IPAddress = '10.0.0.5'; LastSeen = [datetimeoffset]::Now.AddDays(-4); LastLoggedInUser = 'EXAMPLE\jdoe' }
+                $outcome = [pscustomobject]@{ Status = 'Completed'; RawResults = @($record) }
+                # Another computer was typed meanwhile: the answer is not shown.
+                $ui.EndpointStateText.Text = 'Not connected'; $ui.EndpointUserText.Text = 'before'
+                & $applyEndpointTaniumLookup $outcome @{ Target = 'PC1' }
+                $seen.Stale = [string]$ui.EndpointUserText.Text
+                $ui.EndpointStateText.Text = 'PC1 was not reached'
+                & $applyEndpointTaniumLookup $outcome @{ Target = 'PC1' }
+                $seen.User = [string]$ui.EndpointUserText.Text; $seen.System = [string]$ui.EndpointSystemText.Text
+                & $applyEndpointTaniumLookup ([pscustomobject]@{ Status = 'Failed'; RawResults = @() }) @{ Target = 'PC1' }
+                $seen.Failed = [string]$ui.EndpointUserText.Text
+                [pscustomobject]$seen
+            } $harness
+            $result.NotReady | Should Be $true
+            $result.NotReadyText | Should Match 'Set up the Tanium tab'
+            $result.Skipped | Should Be $true
+            $result.Queued | Should Be $true
+            $result.Target | Should BeExactly 'PC1'
+            $result.QueuedTyped | Should Be $true
+            $result.Parked | Should Be $true
+            $result.Stale | Should BeExactly 'before'
+            $result.User | Should Match '^Tanium last saw it 4 days ago .* Last user: EXAMPLE\\jdoe\.$'
+            $result.System | Should BeExactly 'PC1.example.test / IP 10.0.0.5'
+            $result.Failed | Should Match 'Tanium could not be asked; open the Tanium tab'
+            # Connect queues the lookup when the computer was not reached; the lookup asks for
+            # the last user and reads cached Tanium data only.
+            $coreText = $script:CoreAst.Extent.Text
+            $coreText.Contains('& $queueEndpointTaniumLookup $targetName') | Should Be $true
+            $coreText | Should Match 'Get-KNATTaniumEndpoint -ComputerName @\(\$lookupName\) -IncludePrimaryUser '
+            $coreText.Contains('$state.ChainedAction = $startEndpointTaniumLookup') | Should Be $true
+        }
+
+        It 'shows the key expiry banner in the tone of its state and hides it without a date' {
+            $harness = Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$showTaniumExpiry'
+            $result = & $script:TaniumGuiModule {
+                param([string]$HarnessText)
+                Set-StrictMode -Version Latest
+                $taniumApiEnabled = $true
+                $state = @{ TaniumProviderState = $null }
+                $controls = @{
+                    TaniumTokenExpiryBanner = New-Object Windows.Controls.Border
+                    TaniumTokenExpiryText   = New-Object Windows.Controls.TextBlock
+                }
+                $null = . ([scriptblock]::Create($HarnessText))
+                $rows = New-Object 'System.Collections.Generic.List[string]'
+                foreach ($expiryState in @('Valid', 'ExpiringSoon', 'Expired', 'Unknown')) {
+                    $state.TaniumProviderState = [pscustomobject]@{ TokenExpiryState = $expiryState; TokenExpiryMessage = "message for $expiryState" }
+                    & $showTaniumExpiry
+                    $rows.Add(('{0}:{1}:{2}' -f $expiryState, $controls.TaniumTokenExpiryBanner.Visibility, $controls.TaniumTokenExpiryText.Text))
+                }
+                $state.TaniumProviderState = $null
+                & $showTaniumExpiry
+                $rows.Add(('none:{0}' -f $controls.TaniumTokenExpiryBanner.Visibility))
+                $rows.ToArray()
+            } $harness
+            ($result -join ' | ') | Should BeExactly 'Valid:Visible:message for Valid | ExpiringSoon:Visible:message for ExpiringSoon | Expired:Visible:message for Expired | Unknown:Collapsed: | none:Collapsed'
+            $script:CoreText | Should Match "'Expired' \{ 'Bad' \} 'ExpiringSoon' \{ 'Warn' \} default \{ 'Ok' \}"
+        }
+
         It 'clears the token box when Tanium rejects the token, and tolerates outcomes without a payload' {
             $harness = @(
                 (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$getTaniumPayload'),
+                (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$setTaniumHelpShown'),
                 (Get-KNATGuiTaniumAssignmentText -Ast $script:CoreAst -Name '$applyTaniumOutcome')
             ) -join [Environment]::NewLine
             $result = & $script:TaniumGuiModule {
@@ -338,24 +572,36 @@ Describe 'KNAT GUI Tanium workspace' {
                 $controls = @{
                     TaniumApiTokenBox          = New-Object Windows.Controls.PasswordBox
                     TaniumConnectionStatusText = New-Object Windows.Controls.TextBlock
+                    TaniumTokenHelpPanel       = New-Object Windows.Controls.Border
+                    TaniumTokenHelpButton      = New-Object Windows.Controls.Button
                 }
+                $controls.TaniumTokenHelpPanel.Visibility = [Windows.Visibility]::Collapsed
                 $null = . ([scriptblock]::Create($HarnessText))
                 $controls.TaniumApiTokenBox.Password = 'token-synthetic-test-value'
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; ErrorMessage = 'x' }) @{}
                 $kept = $controls.TaniumApiTokenBox.SecurePassword.Length
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Completed'; Payload = @{ Warnings = @() } }) @{}
                 $keptAgain = $controls.TaniumApiTokenBox.SecurePassword.Length
+                # A request without an answer keeps the key and points at Test Connection.
+                & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; Payload = @{ TaniumNoAnswer = $true } }) @{}
+                $keptNoAnswer = $controls.TaniumApiTokenBox.SecurePassword.Length
+                $noAnswerStatus = [string]$controls.TaniumConnectionStatusText.Text
                 & $applyTaniumOutcome ([pscustomobject]@{ Status = 'Failed'; Payload = @{ TaniumTokenRejected = $true } }) @{}
                 [pscustomobject]@{
-                    Kept = $kept; KeptAgain = $keptAgain
+                    Kept = $kept; KeptAgain = $keptAgain; KeptNoAnswer = $keptNoAnswer; NoAnswerStatus = $noAnswerStatus
                     After = $controls.TaniumApiTokenBox.SecurePassword.Length
                     Status = [string]$controls.TaniumConnectionStatusText.Text
+                    Help = [string]$controls.TaniumTokenHelpPanel.Visibility
                 }
             } $harness
             $result.Kept | Should Be 26
             $result.KeptAgain | Should Be 26
+            $result.KeptNoAnswer | Should Be 26
+            $result.NoAnswerStatus | Should Match 'did not answer\. Select Test Connection'
             $result.After | Should Be 0
-            $result.Status | Should Match 'rejected the API token'
+            # A rejected key also opens the steps for getting a new one.
+            $result.Help | Should Be 'Visible'
+            $result.Status | Should Match 'rejected the API key'
             $result.Status.Contains('token-synthetic') | Should Be $false
         }
 
@@ -393,7 +639,7 @@ Describe 'KNAT GUI Tanium workspace' {
                 $outcomes.ToArray()
             } $harness
             $result.Count | Should Be 4
-            $result[0] | Should BeExactly 'refused:True:Enter the Tanium API token.'
+            $result[0] | Should BeExactly 'refused:True:Paste your Tanium API key. Select "How to get an API key" for the steps.'
             $result[1] | Should BeExactly 'accepted'
             $result[2] | Should Match '^refused:True:The value is not a Tanium API token\.'
             $result[2].Contains('not a token') | Should Be $false

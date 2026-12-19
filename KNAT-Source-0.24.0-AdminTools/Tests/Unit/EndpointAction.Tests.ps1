@@ -299,9 +299,9 @@ Describe 'KNAT endpoint action catalog and static source checks' {
             }
             (@($callers | Sort-Object -Unique) -join ',') | Should BeExactly 'Invoke-KNATEndpointRemoteCommand.ps1,Invoke-KNATRemoteSessionOperation.ps1'
             $sessionCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATRemoteSessionOperation' } | ForEach-Object Name | Sort-Object)
-            ($sessionCallers -join ',') | Should BeExactly 'Copy-KNATFileToComputer.ps1,Install-KNATUpdatePackage.ps1,Invoke-KNATPackageDeployment.ps1,Invoke-KNATScript.ps1,Remove-KNATUserProfile.ps1,Uninstall-KNATSoftware.ps1'
+            ($sessionCallers -join ',') | Should BeExactly 'Copy-KNATFileToComputer.ps1,Get-KNATStorageMap.ps1,Install-KNATUpdatePackage.ps1,Invoke-KNATPackageDeployment.ps1,Invoke-KNATScript.ps1,Remove-KNATUserProfile.ps1,Uninstall-KNATSoftware.ps1'
             $sessionSeam = [IO.File]::ReadAllText((Join-Path $moduleRoot 'Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1'))
-            $sessionSeam | Should Match "ValidateSet\('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile', 'RemoveUserProfiles', 'DeployPackage'\)"
+            $sessionSeam | Should Match "ValidateSet\('UninstallSoftware', 'InstallUpdatePackage', 'RunScript', 'CopyFile', 'RemoveUserProfiles', 'DeployPackage', 'ScanStorage'\)"
             $sessionSeam | Should Not Match '(?i)Invoke-Expression|\[scriptblock\]::Create|Win32Shutdown|Restart-Computer'
             $remoteCallers = @($allSource | Where-Object { @(Get-KNATEndpointTestCommandNames -Path $_.FullName) -contains 'Invoke-KNATEndpointRemoteCommand' } | ForEach-Object Name)
             ($remoteCallers -join ',') | Should BeExactly 'Invoke-KNATEndpointActionCore.ps1'

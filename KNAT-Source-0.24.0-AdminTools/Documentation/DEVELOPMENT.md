@@ -5,8 +5,25 @@
   falls back to the per-file load, which names the file.
 - `Source\KNAT\Tools` holds scripts that KNAT copies to a computer and runs there (the
   operator's `Remove-InactiveUserProfiles.ps1`). They are not loaded into the module.
+- Tanium setup (0.24.0): the Tanium gates ship open and the operator saves the server address
+  in the tab. `Set-KNATTaniumServerUrl` (in `Public\Configuration`, because Tanium files hold no
+  `$script:` state) and `Set-KNATTaniumClientCertificateMode` (the CAC/PIV switch) are the only
+  code that writes `knat.user.json`; each changes one key and refuses a file it cannot read or
+  would make invalid. The token's expiry is a date in
+  `tanium-api-token.expiry.json` beside the saved token (never the token); Tanium does not
+  report a caller's own expiry, so the operator types it.
+- Tanium search (0.24.0): `Find-KNATTaniumEndpoint` reuses the endpoint documents with one
+  `EndpointFieldFilter` (`{path, op, value}`, or `{sensor: {name}, op, value}` for a sensor) and
+  adds three `KnatEndpointSearchSensor` documents that read `sensorReadings` for the same
+  sensor. `Get-KNATTaniumSensor` pages the `sensors` list with no server-side filter and falls
+  back to `KnatSensorsMinimal` on a schema mismatch. The sensor filter, the `sensors` query, and
+  its `category`, `harvested`, and `hidden` fields were written from the Gateway reference
+  without a server to try them on: see section 15 of `TANIUM-GATEWAY.md`.
 - Results display: `ConvertTo-KNATGuiFriendlyValue`, `ConvertTo-KNATGuiFriendlyLabel`, and
   `Get-KNATGuiKeyColumn`; only the display rows change, never the objects behind JSON and Export.
+  The property sheet groups fields by property name in `Get-KNATGuiDetailGroup` (first matching
+  pattern wins; add a name there when a new result puts a field in the wrong card) and lays the
+  groups out in columns with `Split-KNATGuiDetailGroup`.
 - New remoting seam `Private\Endpoint\Invoke-KNATRemoteSessionOperation.ps1`: the only code
   that opens a PowerShell session for the 0.24.0 commands. Add an operation there as a fixed
   script block and list it in its `ValidateSet`; the static tests in

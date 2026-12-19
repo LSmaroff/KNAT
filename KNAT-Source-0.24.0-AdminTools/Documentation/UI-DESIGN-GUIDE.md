@@ -219,9 +219,9 @@ Body text is Regular. SemiBold marks the primary button, tile titles, group name
 | Tiles | 54 (`Tile`), 40 (`TileSmall`); icon square 30x30 | 6, icon square 6 |
 | Switches | 26 row; track 30x17; knob 11 | track 8.5 (half its height) |
 | Segments | 22, in a track with 3 px padding | 4, track 7 |
-| Table header / rows | 28 / 28 (26 when grouped) | header strip 4, selected row 4, table 6 |
+| Table header / rows | 26 / 22 | header strip 4, selected row 4, table 6 |
 | Result group header | 28 | 4 |
-| Status pills | 22 | 4 |
+| Status pills | 22 (18 in table cells) | 4 |
 | Menu items; drop-down items | 34; 26 | 4; menu and drop-down panel 6 |
 | Right-click and Recent menus | 238 to 420 wide | 6 |
 | Command-list rows | 40; list up to 420 high, panel up to 640 wide | 4, panel 8 |
@@ -291,7 +291,7 @@ The Endpoint tab works on one computer at a time. Top to bottom:
 
 | Tile | Style | Opens | Admin only |
 |---|---|---|---|
-| Remote tools (`EndpointToolsTileButton`, 0.24.0) | `TileSmall` | `EndpointToolsView`: Remote Desktop, Computer Management, Event Viewer, Services console, Open C$ share, Group Policy report, BitLocker recovery key; Your scripts (folder, Browse, List scripts, script, run on the computer or this PC, Run script); copy a file to a folder on the computer | Yes |
+| Remote tools (`EndpointToolsTileButton`, 0.24.0) | `TileSmall` | `EndpointToolsView`: Remote Desktop, Computer Management, Event Viewer, Services console, Open C$ share, Group Policy report, BitLocker recovery key; Your scripts (folder, Browse, List scripts, script, run on the computer or this PC, Run script); copy a file to a folder on the computer; Storage map (drive letter, Scan drive, Show last map: the map opens in its own window, `StorageMapWindow.xaml`, whose block colours are data colours from `Get-KNATGuiStorageMapPalette`, not brush keys) | Yes |
 | Quick fixes (`EndpointQuickFixTileButton`, 0.23.1) | `Tile` | `EndpointQuickFixView`: Flush DNS cache, Update Group Policy, Clear print queue, Restart print spooler, ConfigMgr machine policy, Restart Tanium client (the same actions as the buttons in their own views) | Yes |
 | Remote PowerShell (`EndpointConsoleTileButton`) | `Tile` | A separate PowerShell window connected to the computer (`Start-KNATRemoteConsole`); no view | Yes |
 | Restart / log off (`EndpointPowerTileButton`) | `Tile` | `EndpointPowerView`: Restart, Shut down, the signed-in user list, Refresh users, Log off user | Yes |
@@ -326,12 +326,12 @@ The Endpoint tab works on one computer at a time. Top to bottom:
 
 ### Results
 
-- **Tables** (implicit `DataGrid` styles): no fill of their own (they sit on the results panel), an Overlay header strip 28 high with radius 4, 13 px cells with 14 px left padding. The selected row gets `SelectionBrush` with radius 4; a hovered row gets Hover; a focused cell gets a thin ring (`FocusRingCell`). Long text is trimmed with an ellipsis and the full value in a tooltip (`TrimmedCellText`); names and IDs use `MonoCellText`; status words use `StatusCell` (section 7). Since 0.24.0 the results table shows at most six key columns with word headers when there are several rows, beside the details panel (`ResultDetailPanel`: Base fill, Stroke edge, radius 4, a 190 px Muted label column and wrapped, selectable values); one row shows only the details panel at full width; **All columns** in the results header shows every column.
-- **Flat grid** (a result with no grouping column): 28 px rows with a 1 px `RowLineBrush` line above each row and no zebra striping.
+- **Tables** (implicit `DataGrid` styles): no fill of their own (they sit on the results panel), an Overlay header strip 26 high with radius 4, 12.5 px cells with 14 px left padding. The selected row gets `SelectionBrush` with radius 4; a hovered row gets Hover; a focused cell gets a thin ring (`FocusRingCell`). Long text is trimmed with an ellipsis and the full value in a tooltip (`TrimmedCellText`); names and IDs use `MonoCellText`; status words use `StatusCell` (section 7). Since 0.24.0 the results table shows at most six key columns with word headers when there are several rows. The property sheet (`ResultDetailPanel`) shows every field of one row as cards: Base fill, Stroke edge, radius 6, an `AccentLightBrush` group title, a Muted label column as wide as the longest label (190 px at most) and wrapped, selectable values at 12.5 px. Cards are laid out in columns of about 300 px. One row shows only the cards at full height, under the row's name; several rows show the cards of the selected row under the table, at most 40% of the height. **Details** in the results header hides the cards and **All columns** shows every column.
+- **Flat grid** (a result with no grouping column): 22 px rows with a 1 px `RowLineBrush` line above each row and no zebra striping.
 - **Grouped tree.** `$setResults` asks `$getStatusColumn` for the column to group by: the first of Status, State, Severity, IsMember, and Result that the rows have with 2 to 8 different values. A column where every row has the same value is skipped, and a result with fewer than two rows is never grouped. KNAT then gives the table a `ListCollectionView` with one `PropertyGroupDescription`. The XAML does the rest:
   - `ResultGroupItem` (the `GroupStyle`'s `ContainerStyle`) draws each group as a header and its rows, 4 px apart from the next group. All groups start open.
   - The header is a `ToggleButton` (`ResultGroupToggle`): Overlay, 28 high, a chevron that points right when closed and down when open, the value in SemiBold in its tone colour, and the row count at the right. It is a tab stop with the group's value as its accessible name; Space or a click opens and closes the group.
-  - Grouped rows are 26 high, have no line (a 1 px gap instead), and start with a 32 px cell holding an L-shaped `StrokeBrush` connector. The column headers are indented by the same 32 px.
+  - Grouped rows are 22 high, have no line (a 1 px gap instead), and start with a 32 px cell holding an L-shaped `StrokeBrush` connector. The column headers are indented by the same 32 px.
   - The grouping column is still a column, so its words still show as pills in each row.
 - **Empty state**: under the header strip, "Run an action to see results here" with three `EmptyTip` hints (type a computer name then Enter, Ctrl+K, F1). KNAT swaps the text when a run returns no rows (`$resetEmptyState` restores it).
 - **JSON and Session History**: the JSON view is a read-only text box on Base in `MonoFont`; Session History is a fixed-column table whose Status column uses `StatusCell`.

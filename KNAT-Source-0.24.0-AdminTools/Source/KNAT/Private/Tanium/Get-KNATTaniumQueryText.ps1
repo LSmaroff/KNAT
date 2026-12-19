@@ -13,6 +13,10 @@ function Get-KNATTaniumQueryText {
         The live-question documents bound the server-side wait with the documented source.ts
         option maxWaitTime (guide example exampleFilterDelimitedValues). The NoMaxWait variants
         are the same documents without it, for a Gateway whose schema has no maxWaitTime.
+        0.24.0: the KnatEndpointSearchSensor documents read stored (TDS) endpoints with the
+        reading of one sensor beside each endpoint; the caller's filter names the same sensor.
+        KnatSensors lists the sensors; KnatSensorsMinimal asks for names and descriptions only,
+        for a Gateway whose Sensor type lacks the other fields.
     #>
     [CmdletBinding(DefaultParameterSetName = 'Name')]
     [OutputType([pscustomobject], [string])]
@@ -23,6 +27,11 @@ function Get-KNATTaniumQueryText {
             'KnatEndpointByName',
             'KnatEndpointByNameWithUser',
             'KnatEndpointByNameMinimal',
+            'KnatEndpointSearchSensor',
+            'KnatEndpointSearchSensorWithUser',
+            'KnatEndpointSearchSensorMinimal',
+            'KnatSensors',
+            'KnatSensorsMinimal',
             'KnatInstalledApplications',
             'KnatInstalledApplicationsFiltered',
             'KnatComputerGroups',
@@ -136,6 +145,91 @@ query KnatEndpointByNameMinimal($first: Int, $after: Cursor, $filter: EndpointFi
   endpoints(first: $first, after: $after, filter: $filter) {
     totalRecords
     edges { node { id computerID name eidFirstSeen eidLastSeen } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+'@
+        }
+        KnatEndpointSearchSensor = @{
+            RootField = 'endpoints'
+            Text      = @"
+query KnatEndpointSearchSensor(`$first: Int, `$after: Cursor, `$filter: EndpointFieldFilter, `$sensorName: String!) {
+  endpoints(first: `$first, after: `$after, filter: `$filter) {
+    totalRecords
+    edges {
+      node {
+$endpointNodeFields
+        sensorReadings(sensors: [{name: `$sensorName}]) {
+          columns { name values }
+        }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"@
+        }
+        KnatEndpointSearchSensorWithUser = @{
+            RootField = 'endpoints'
+            Text      = @"
+query KnatEndpointSearchSensorWithUser(`$first: Int, `$after: Cursor, `$filter: EndpointFieldFilter, `$sensorName: String!) {
+  endpoints(first: `$first, after: `$after, filter: `$filter) {
+    totalRecords
+    edges {
+      node {
+$endpointNodeFields
+        primaryUser { email }
+        lastLoggedInUser
+        sensorReadings(sensors: [{name: `$sensorName}]) {
+          columns { name values }
+        }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+"@
+        }
+        KnatEndpointSearchSensorMinimal = @{
+            RootField = 'endpoints'
+            Text      = @'
+query KnatEndpointSearchSensorMinimal($first: Int, $after: Cursor, $filter: EndpointFieldFilter, $sensorName: String!) {
+  endpoints(first: $first, after: $after, filter: $filter) {
+    totalRecords
+    edges {
+      node {
+        id
+        computerID
+        name
+        eidFirstSeen
+        eidLastSeen
+        sensorReadings(sensors: [{name: $sensorName}]) {
+          columns { name values }
+        }
+      }
+    }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+'@
+        }
+        KnatSensors = @{
+            RootField = 'sensors'
+            Text      = @'
+query KnatSensors($first: Int, $after: Cursor) {
+  sensors(first: $first, after: $after) {
+    edges { node { name description category harvested hidden } }
+    pageInfo { hasNextPage endCursor }
+  }
+}
+'@
+        }
+        KnatSensorsMinimal = @{
+            RootField = 'sensors'
+            Text      = @'
+query KnatSensorsMinimal($first: Int, $after: Cursor) {
+  sensors(first: $first, after: $after) {
+    edges { node { name description } }
     pageInfo { hasNextPage endCursor }
   }
 }
